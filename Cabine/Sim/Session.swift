@@ -113,6 +113,10 @@ struct DriverInput: Sendable {
     var closeDoors = false
     /// Any deliberate control movement, used by the vigilance device.
     var activity = false
+    /// The driver moved the traction and brake controller (true only on that step). While the automatic
+    /// driver has the train it works the controller itself, so `notch` alone cannot say that the driver has
+    /// taken hold of it.
+    var controllerMoved = false
 }
 
 struct EmergencyCause: OptionSet, Sendable {
@@ -162,6 +166,9 @@ struct Session: Sendable {
 
     /// True while the automatic driver has the train (PA between stations, CA throughout).
     private(set) var autopilot = false
+    /// What the automatic driver asks of the train while it has it, +1 full power … -1 full service brake:
+    /// the controller on the desk follows it.
+    private(set) var automaticCommand: Double?
     /// Under CA: the driver has taken control back, and DÉPART hands it to the train again.
     private(set) var takenOver = false
     private var selectedMode = DrivingMode.manual
@@ -204,9 +211,7 @@ struct Session: Sendable {
         stationIndex = start
         train = TrainBody(position: stops[start])
         signalling = Signalling(line: line, direction: direction)
-        // The line is fed at every third station.
-        let substations = line.stations.enumerated().filter { $0.offset % 3 == 0 }.map(\.element.center)
-        systems = TrainSystems(substations: substations, clock: Session.startClock, seed: seed)
+        systems = TrainSystems(substations: line.substations, clock: Session.startClock, seed: seed)
 
         // Trains ahead on the same track, and a steady flow coming the other way.
         var ahead = Traffic(line: line, direction: direction, seed: seed)
@@ -256,7 +261,8 @@ struct Session: Sendable {
                                                  restrictions: line.restrictions(ahead: u, direction: dir),
                                                  stopDistance: stops[k + 1] - u,
                                                  grade: line.grade(u: u - TrainSpec.length / 2, direction: dir))
-                body.step(dt: dt, command: command, emergencyBrake: false) { line.grade(u: $0, direction: dir) }
+                body.step(dt: dt, command: command, emergencyBrake: false, grade: { line.grade(u: $0, direction: dir) },
+                          curvature: { line.curvature(u: $0, direction: dir) })
                 time += dt
                 if body.isStopped && stops[k + 1] - body.position < 1 && time > 5 { break }
             }
@@ -389,6 +395,7 @@ struct Session: Sendable {
             // Under CA nothing moves until the train is free to leave the platform.
             if input.mode == .automatic && servingStation && !automaticDepartureDue { command = AutoDriver.standingBrake }
         }
+        automaticCommand = autopilot ? command : nil
         // Traction is locked out unless the doors are proven closed and a direction is selected.
         let tractionEnabled = doors.isClosed && input.reverser != 0 && !emergency
         if emergency && train.speed > 1 { emergencyUsed = true }
@@ -409,8 +416,10 @@ struct Session: Sendable {
         }
 
         let wasMoving = !train.isStopped
+        train.mass = TrainSpec.tare + Double(passengers) * Rame.passengerMass
         train.step(dt: dt, command: command, emergencyBrake: emergency, tractionEnabled: tractionEnabled,
-                   reverse: input.reverser < 0) { line.grade(u: $0, direction: dir) }
+                   reverse: input.reverser < 0, grade: { line.grade(u: $0, direction: dir) },
+                   curvature: { line.curvature(u: $0, direction: dir) })
 
         // Running into the train ahead ends the service on the spot.
         for other in traffic.trains {
@@ -551,8 +560,10 @@ struct Session: Sendable {
 
     // MARK: Automatic driving
 
-    /// What stands in the way of the automatic driver taking the train, if anything: it only ever has it with
-    /// the controller at 0, a forward direction and no emergency brake application.
+    /// What stands in the way of the automatic driver taking the train, if anything: it only takes it with
+    /// the controller at 0, a forward direction and no emergency brake application. Once it has the train it
+    /// works the controller itself, and `input.notch`, the driver's own position, stays at 0 until the
+    /// driver moves it.
     private func automaticDrivingObstacle(_ input: DriverInput) -> LocalizedStringResource? {
         if input.notch != 0 { return "Return the controller to 0 to engage automatic driving" }
         if input.reverser <= 0 { return "Set the reverser to AV to engage automatic driving" }
@@ -563,6 +574,7 @@ struct Session: Sendable {
     /// Hands the train to the automatic driver, and back, according to the CONDUITE selector.
     private mutating func updateAutomaticDriving(dt: Double, input: DriverInput) {
         let mode = input.mode
+        let had = autopilot
         let obstacle = automaticDrivingObstacle(input)
         let ready = obstacle == nil
         if mode != selectedMode {
@@ -620,7 +632,9 @@ struct Session: Sendable {
         }
         if mode != .automatic || autopilot || takenOver { obstacleAnnounced = false }
 
-        if autopilot && (mode == .manual || !ready) {
+        // The driver takes the train back by moving the controller, wherever that leaves it. Putting it to 0
+        // and pressing DÉPART in one movement is handing the train over, not taking it back.
+        if autopilot && (mode == .manual || !ready || (had && input.controllerMoved)) {
             autopilot = false
             systems.record(.automaticDriving(engaged: false))
             if mode == .automatic {
@@ -727,9 +741,14 @@ struct Session: Sendable {
         x.dt = dt
         x.clock = clock
         x.speed = train.speed
+        x.acceleration = train.acceleration
         x.tractionDemand = train.tractionDemand
         x.serviceBrakeDemand = train.serviceBrakeDemand
         x.emergencyBrakeDemand = train.emergencyBrakeDemand
+        x.gradient = train.gradient
+        x.gravity = train.gravity
+        x.resistance = train.resistance
+        x.curveDrag = train.curveDrag
         x.passengers = passengers
         x.doors = doors
         x.curvature = line.alignment.curvature(at: chainage)

@@ -8,17 +8,25 @@
 
 import SwiftUI
 
-/// The line's roundel.
+/// A line's roundel.
 struct LineBadge: View {
+    let line: LineSummary
     var size: CGFloat = 28
 
     var body: some View {
-        Text(Line.designation)
+        Text(verbatim: line.designation)
             .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(hex: line.textColour))
             .frame(width: size, height: size)
-            .background(Color.accentColor, in: .circle)
-            .accessibilityLabel("Line \(Line.designation)")
+            .background(Color(hex: line.colour), in: .circle)
+            .accessibilityLabel("Line \(line.designation)")
+    }
+}
+
+extension Color {
+    /// An sRGB colour from 0xRRGGBB.
+    init(hex: UInt32) {
+        self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 }
 
@@ -130,6 +138,7 @@ struct HUDOverlay: View {
 }
 
 private struct NextStopBadge: View {
+    @Environment(AppModel.self) private var model
     let hud: HUDModel
 
     private var distanceText: String {
@@ -158,7 +167,7 @@ private struct NextStopBadge: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            LineBadge(size: 30)
+            LineBadge(line: model.lineSummary, size: 30)
             VStack(alignment: .leading, spacing: 1) {
                 Text(hud.atPlatform ? "Station" : "Next stop")
                     .font(.caption)

@@ -61,6 +61,13 @@ final class MaterialLibrary {
         return UInt16(materials.count - 1)
     }
 
+    var count: Int { materials.count }
+
+    /// Forgets every material added after the first `count`: those of a world that has been let go.
+    func truncate(to count: Int) {
+        if count < materials.count { materials.removeSubrange(count...) }
+    }
+
     func setEmissive(_ id: UInt16, _ emissive: Vec3) {
         materials[Int(id)].emissive = Vec4(emissive, 0)
     }

@@ -3,8 +3,8 @@
 //  Cabine
 //
 //  The centre line of the double-track route: horizontal curves with easements, gradients with vertical
-//  curves, integrated once into a sampled 3D path. Chainage `s` is measured in metres from the eastern
-//  buffer stops.
+//  curves, integrated once into a sampled 3D path. Chainage `s` is measured in metres from the buffer
+//  stops beyond the line's first station.
 //
 
 import Foundation

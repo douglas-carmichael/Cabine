@@ -102,6 +102,7 @@ extension World {
                     let reach = kinds[i] == .exit ? World.passageWidth / 2 + 0.3 : 1.3
                     if abs(s - center) < reach && offset > Double(World.nosingX) + 2.6 { blocked = true }
                 }
+                for bin in World.binPositions where abs(s - station.start - bin) < 0.75 && offset > World.binOffset - 0.8 { blocked = true }
                 if blocked { continue }
                 placed.append((s, offset))
                 guard s >= c.s0 && s < c.s1 else { continue }

@@ -14,6 +14,10 @@ import simd
 /// What the two desk displays show. Filled in by the game every frame; redrawn only when it changes.
 struct CabDisplayData: Equatable {
     var clock = "00:00:00"
+    /// The line's roundel: its figure, its colour and the colour of the figure.
+    var line = ""
+    var lineColour: UInt32 = 0
+    var lineText: UInt32 = 0xFFFFFF
     var destination = ""
     var nextStop = ""
     var distance = ""
@@ -25,6 +29,17 @@ struct CabDisplayData: Equatable {
     var mode = "CM"
     var message = ""
     var terminus = false
+    /// The signal ahead: its aspect (nil when there is none in sight), its name and how far off it is.
+    var signalAspect: SignalAspect?
+    var signalName = ""
+    var signalDistance = ""
+    /// The next lower limit ahead, in km/h, and how far off it begins; empty when none is in sight.
+    var nextLimit = ""
+    var nextLimitDistance = ""
+    /// Gradient under the train in ‰, positive uphill.
+    var gradient = 0
+    /// Passengers as a percentage of the places aboard.
+    var load = 0
 
     var doorsLeftOpen: Float = 0        // 0 closed … 1 fully open
     var doorsRightOpen: Float = 0
@@ -36,8 +51,10 @@ struct CabDisplayData: Equatable {
 
     var technicalPage = TechnicalPage.doors
     var servicePage = ServicePage.service
-    /// Counts up a few times a second, so that pages of measurements keep themselves fresh.
+    /// Counts up a few times a second, so that pages of measurements keep themselves fresh; `quickRefresh`
+    /// counts faster, for the page that scrolls with the train.
     var refresh = 0
+    var quickRefresh = 0
 
     /// The part of this the technical display depends on with its present page.
     var technicalFace: CabDisplayData {
@@ -62,9 +79,12 @@ struct CabDisplayData: Equatable {
         var face = CabDisplayData()
         face.servicePage = servicePage
         if servicePage.isLive {
-            face.refresh = refresh
+            face.refresh = servicePage == .profile ? quickRefresh : refresh
         } else {
             face.clock = clock
+            face.line = line
+            face.lineColour = lineColour
+            face.lineText = lineText
             face.destination = destination
             face.nextStop = nextStop
             face.distance = distance
@@ -76,6 +96,14 @@ struct CabDisplayData: Equatable {
             face.mode = mode
             face.message = message
             face.terminus = terminus
+            face.signalAspect = signalAspect
+            face.signalName = signalName
+            face.signalDistance = signalDistance
+            face.nextLimit = nextLimit
+            face.nextLimitDistance = nextLimitDistance
+            face.gradient = gradient
+            face.load = load
+            face.passengers = passengers
         }
         return face
     }
@@ -91,9 +119,15 @@ final class Cab {
 
     /// Detent the lever rests in: +4 full power … 0 … -5 full service brake, -6 emergency.
     var notch = 0
-    /// Continuous lever position in notch units; differs from `notch` only while the lever is being dragged.
+    /// Continuous lever position in notch units; differs from `notch` only while the lever is being dragged,
+    /// or while the automatic driver holds it elsewhere.
     var leverTravel: Float = 0
     var isDraggingLever = false
+    /// The detent the automatic driver holds the lever in while it has the train: nil while the lever is the
+    /// driver's. `notch` stays the driver's own position, which is what the simulation is told.
+    private(set) var autoNotch: Int?
+    /// The detent the lever is in, whoever put it there.
+    var leverNotch: Int { autoNotch ?? notch }
     /// 0 = AR (reverse), 1 = N, 2 = AV (forward)
     var reverser = 2
     /// 0 = CM (manual), 1 = PA (automatic between stations), 2 = CA (fully automatic); see `DrivingMode`
@@ -119,6 +153,8 @@ final class Cab {
     var display = CabDisplayData()
     /// Latest state of the train's systems, for the pages that show it.
     var systems: TrainSystems?
+    /// The line round the train, for the pages of the service display that draw it.
+    var route: RouteView?
 
     var hovered: CabControlID?
     /// 0 in a dark tunnel … 1 in a brightly lit station; lamps and displays are driven harder in bright surroundings.
@@ -172,8 +208,30 @@ final class Cab {
         leverTravel = Float(notch)
     }
 
+    /// Puts the lever in a detent, whoever had it.
     func setNotch(_ value: Int) {
+        autoNotch = nil
         notch = clamp(value, CabGeometry.notchRange.lowerBound, CabGeometry.notchRange.upperBound)
+        leverTravel = Float(notch)
+    }
+
+    /// Puts the lever where the automatic driver wants it, or with nil lets it go back to the driver's own
+    /// position.
+    func followAutomatic(_ value: Int?) {
+        if let value {
+            autoNotch = clamp(value, -5, CabGeometry.notchRange.upperBound)
+            leverTravel = Float(leverNotch)
+        } else if autoNotch != nil {
+            autoNotch = nil
+            if !isDraggingLever { leverTravel = Float(notch) }
+        }
+    }
+
+    /// The driver takes hold of a lever the automatic driver was working: it is theirs from where it stands.
+    func takeLever() {
+        guard let held = autoNotch else { return }
+        notch = held
+        autoNotch = nil
         leverTravel = Float(notch)
     }
 
@@ -284,7 +342,9 @@ final class Cab {
             guard var spring = springs[control.node] else { continue }
             spring.target = target(for: control)
             switch control.kind {
-            case .lever: spring.update(dt: dt, frequency: isDraggingLever ? 16 : 7, damping: isDraggingLever ? 1 : 0.62)
+            // A hand on the lever is quick; the automatic driver moves it without hurry or bounce.
+            case .lever: spring.update(dt: dt, frequency: isDraggingLever ? 16 : (autoNotch != nil ? 5 : 7),
+                                       damping: isDraggingLever ? 1 : (autoNotch != nil ? 0.9 : 0.62))
             case .momentary: spring.update(dt: dt, frequency: 22, damping: 0.7)
             case .rotary: spring.update(dt: dt, frequency: 11, damping: 0.6)
             case .mushroom: spring.update(dt: dt, frequency: 16, damping: 0.55)
@@ -393,7 +453,7 @@ final class Cab {
             drawnService = service
             serviceDrawnLast = true
             if let screen = model.infoScreen {
-                textures.update(screen, scale: CabPages.scale) { c in CabPages.drawService(c, d, systems) }
+                textures.update(screen, scale: CabPages.scale) { c in CabPages.drawService(c, d, systems, route) }
             }
             return true
         }

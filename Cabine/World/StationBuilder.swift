@@ -19,9 +19,12 @@ struct StationKit {
     var diffuser: UInt16
     var housing: UInt16
     var passageCeiling: UInt16
-    var signTexture: TextureID
-    var indicatorWest: TextureID
-    var indicatorEast: TextureID
+    /// The name plate and the two next-train indicators: drawn while any of the station is built.
+    var signTexture: TextureID = -1
+    var indicatorForward: TextureID = -1
+    var indicatorReverse: TextureID = -1
+    /// The poster in each advertising bay (`Adverts.plan`), settled when the line is loaded.
+    var adverts: [Int] = []
 }
 
 enum BayKind { case poster, sign, exit }
@@ -63,7 +66,13 @@ extension World {
     }
 
     func stationKit(for station: Station) -> StationKit {
-        if let kit = stationKits[station.id] { return kit }
+        if var kit = stationKits[station.id] {
+            if kit.signTexture < 0 {
+                drawStationTextures(&kit, station: station)
+                stationKits[station.id] = kit
+            }
+            return kit
+        }
         let theme = station.theme
         let m = materials
         let temp = lightTint(theme.lightTemperature)
@@ -71,9 +80,7 @@ extension World {
         let vault: UInt16 = theme.vault == .painted
             ? m.add(color: Vec3(0.80, 0.78, 0.72), roughness: 1.9, layer: .paint)
             : tile
-        let west = line.stations[line.stations.count - 1].name
-        let east = line.stations[0].name
-        let kit = StationKit(
+        var kit = StationKit(
             tile: tile,
             plinth: m.add(color: theme.accent * 0.85 + Vec3(repeating: 0.02), layer: .tile),
             vault: vault,
@@ -81,12 +88,29 @@ extension World {
             accentPlastic: m.add(color: theme.accent * 0.9, roughness: 0.32),
             diffuser: m.add(color: Vec3(0.9, 0.9, 0.9), roughness: 0.5, emissive: temp * (World.stationLineIntensity / 0.22) * 0.9),
             housing: m.add(color: Vec3(0.86, 0.86, 0.84), roughness: 1.2, layer: .paint),
-            passageCeiling: m.add(color: Vec3(0.85, 0.85, 0.82), roughness: 1.6, layer: .paint),
-            signTexture: signage.stationName(station.name),
-            indicatorWest: signage.nextTrainIndicator(destination: west, first: 2 + station.id % 3, second: 6 + (station.id * 2) % 4),
-            indicatorEast: signage.nextTrainIndicator(destination: east, first: 1 + (station.id * 2) % 4, second: 5 + station.id % 3))
+            passageCeiling: m.add(color: Vec3(0.85, 0.85, 0.82), roughness: 1.6, layer: .paint))
+        kit.adverts = Adverts.plan(station: station.id, seed: seed)
+        drawStationTextures(&kit, station: station)
         stationKits[station.id] = kit
         return kit
+    }
+
+    private func drawStationTextures(_ kit: inout StationKit, station: Station) {
+        kit.signTexture = signage.stationName(station.name)
+        kit.indicatorForward = signage.nextTrainIndicator(destination: line.lastTerminus.name, first: 2 + station.id % 3, second: 6 + (station.id * 2) % 4)
+        kit.indicatorReverse = signage.nextTrainIndicator(destination: line.firstTerminus.name, first: 1 + (station.id * 2) % 4, second: 5 + station.id % 3)
+        for advert in Set(kit.adverts) where advert >= 0 { retainAdvert(advert) }
+    }
+
+    /// Lets go of a station's textures once none of it is built; its materials are kept for the next time.
+    func releaseStationTextures(_ id: Int) {
+        guard var kit = stationKits[id] else { return }
+        for texture in [kit.signTexture, kit.indicatorForward, kit.indicatorReverse] { renderer.releaseTexture(texture) }
+        for advert in Set(kit.adverts) where advert >= 0 { releaseAdvert(advert) }
+        kit.signTexture = -1
+        kit.indicatorForward = -1
+        kit.indicatorReverse = -1
+        stationKits[id] = kit
     }
 
     // MARK: Cross-section
@@ -251,17 +275,18 @@ extension World {
 
         if part == 0 {
             buildHeadwall(c, s: station.start, facingForward: true, kit: kit)
-            addStationLights(station)
         }
         if part == parts - 1 {
             buildHeadwall(c, s: station.end, facingForward: false, kit: kit)
         }
         buildLuminaires(c, station: station, kit: kit)
         buildFurniture(c, station: station, kit: kit)
+        buildPlatformFittings(c, station: station, kit: kit)
         buildPeople(c, station: station)
     }
 
-    private func addStationLights(_ station: Station) {
+    /// The station's light strips and passage lamps as lights: made once for the station, by `World.build`.
+    func addStationLights(_ station: Station) {
         let temp = lightTint(station.theme.lightTemperature)
         let sa = station.start + 1.2, sb = station.end - 1.2
         let fa = line.alignment.frame(at: sa), fb = line.alignment.frame(at: sb)
@@ -440,7 +465,7 @@ extension World {
                 case .poster:
                     mb.material = kit.accentGloss
                     wallPanel(c, side: side, center: s, width: 4.06, yBottom: 1.80, yTop: 4.14, inset: 0.016)
-                    let poster = posterTextures.isEmpty ? -1 : posterTextures[(station.id * 3 + i * 5 + (side > 0 ? 0 : 2)) % posterTextures.count]
+                    let poster = advertTexture(kit.adverts[(side > 0 ? 0 : World.bayCount) + i])
                     mb.with(material: p.decalMatte, texture: poster) {
                         wallPanel(c, side: side, center: s, width: 3.78, yBottom: 1.93, yTop: 4.02, inset: 0.03)
                     }
@@ -487,7 +512,7 @@ extension World {
             let sInd = station.center + side * 3.2
             if sInd >= c.s0 && sInd < c.s1 {
                 let x = side * 4.55, y = 3.48
-                let tex = side > 0 ? kit.indicatorWest : kit.indicatorEast
+                let tex = side > 0 ? kit.indicatorForward : kit.indicatorReverse
                 for facing in [Float(1), -1] {
                     mb.transformed(c.placement(sInd, x: x, y: y) * Mat4.scale(Vec3(facing, 1, facing))) {
                         mb.with(material: p.decalLit, texture: tex) {

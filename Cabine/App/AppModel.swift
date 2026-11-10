@@ -19,6 +19,7 @@ enum AppPhase: Equatable {
 
 /// Keys for values stored in UserDefaults (edited in Settings with @AppStorage).
 enum SettingsKey {
+    static let line = "line"
     static let difficulty = "difficulty"
     static let direction = "direction"
     static let showAids = "showDrivingAids"
@@ -35,8 +36,9 @@ enum SettingsKey {
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
+            line: LineCatalog.fictional,
             difficulty: Difficulty.standard.rawValue,
-            direction: Direction.west.rawValue,
+            direction: Direction.forward.rawValue,
             showAids: true,
             showHints: true,
             renderScale: 0,
@@ -78,6 +80,8 @@ final class AppModel {
     var loadError: String?
 
     // Options for the next service
+    /// The line it runs on: one of `LineCatalog.summaries`.
+    private(set) var lineID: String
     var direction: Direction
     var difficulty: Difficulty
     var startStation = 0
@@ -100,8 +104,10 @@ final class AppModel {
     init() {
         SettingsKey.registerDefaults()
         let defaults = UserDefaults.standard
+        let saved = defaults.string(forKey: SettingsKey.line) ?? LineCatalog.fictional
+        lineID = LineCatalog.summary(saved) == nil ? LineCatalog.fictional : saved
         difficulty = Difficulty(rawValue: defaults.integer(forKey: SettingsKey.difficulty)) ?? .standard
-        direction = Direction(rawValue: defaults.integer(forKey: SettingsKey.direction)) ?? .west
+        direction = Direction(rawValue: defaults.integer(forKey: SettingsKey.direction)) ?? .forward
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applySettings() }
         }
@@ -110,9 +116,10 @@ final class AppModel {
     // MARK: Game lifecycle
 
     /// Called once by the Metal view when the renderer and world are ready.
-    func attach(_ game: Game) {
+    /// - Parameter sound: false leaves the sound engine out, for tools that only draw.
+    func attach(_ game: Game, sound: Bool = true) {
         self.game = game
-        audio = SoundEngine()
+        if sound { audio = SoundEngine() }
         applySettings()
         phase = .title
     }
@@ -122,6 +129,20 @@ final class AppModel {
     }
 
     var line: Line? { game?.line }
+
+    /// The selected line, as the catalogue describes it.
+    var lineSummary: LineSummary { LineCatalog.summary(lineID) ?? LineCatalog.summaries[0] }
+
+    /// Chooses the line for the next service. The scene behind the start panel moves to the new line's first
+    /// station at once; nothing changes while a service is running.
+    /// - Parameter remember: false leaves the saved choice alone, for tools that go through the lines.
+    func selectLine(_ id: String, remember: Bool = true) {
+        guard phase == .title, id != lineID, LineCatalog.summary(id) != nil, let game else { return }
+        lineID = id
+        if remember { UserDefaults.standard.set(id, forKey: SettingsKey.line) }
+        startStation = 0
+        game.load(line: id)
+    }
 
     /// Stations a service in the selected direction can start from (every stop except the terminus).
     var startChoices: [Station] {

@@ -271,6 +271,16 @@
         }
       }
     },
+    "A real line of the Paris Métro: %@ km and %lld stations.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une ligne réelle du métro de Paris : %@ km et %lld stations."
+          }
+        }
+      }
+    },
     "A solid service": {
       "localizations": {
         "fr": {
@@ -367,6 +377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Occlusion ambiante dans la cabine"
+          }
+        }
+      }
+    },
+    "An invented line: %@ km and %lld stations.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une ligne imaginaire : %@ km et %lld stations."
           }
         }
       }
@@ -847,6 +867,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Charge (%)"
+          }
+        }
+      }
+    },
+    "Choose the line in the start panel. Ligne 21 is invented. Lignes 1, 4, 6, 11 and 14 are the rubber-tyred lines of the Paris Métro: their stations are where they really are along the track, and the curves between them are the real ones. The MP 89 CC has worked lignes 1, 4 and 6.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez la ligne dans le panneau de départ. La ligne 21 est imaginaire. Les lignes 1, 4, 6, 11 et 14 sont les lignes sur pneus du métro de Paris : leurs stations sont à leur place réelle le long de la voie, et les courbes qui les séparent sont les vraies. Le MP 89 CC a circulé sur les lignes 1, 4 et 6."
           }
         }
       }
@@ -2071,6 +2101,16 @@
         }
       }
     },
+    "Gradients and load": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rampes et charge"
+          }
+        }
+      }
+    },
     "Graphics": {
       "localizations": {
         "fr": {
@@ -2211,16 +2251,6 @@
         }
       }
     },
-    "In either mode, moving the controller or braking in an emergency hands control back to you. Under CA the DÉPART button flashes until you return the controller to 0 and press it to hand the train back.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dans les deux modes, déplacer le manipulateur ou déclencher un freinage d’urgence vous rend la main. En CA, le bouton DÉPART clignote jusqu’à ce que vous rameniez le manipulateur à 0 et appuyiez dessus pour rendre la main au train."
-          }
-        }
-      }
-    },
     "In the rheostats": {
       "localizations": {
         "fr": {
@@ -2277,6 +2307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Onduleurs"
+          }
+        }
+      }
+    },
+    "Its %@ km in the open air are drawn in tunnel for now.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses %@ km à l’air libre sont pour l’instant représentés en tunnel."
           }
         }
       }
@@ -2381,22 +2421,12 @@
         }
       }
     },
-    "Ligne %@ · Porte du Levant – Porte du Couchant": {
+    "Line": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ligne %@ · Porte du Levant – Porte du Couchant"
-          }
-        }
-      }
-    },
-    "Ligne 21 is invented, but the train is not: its systems are modelled on the RATP's MP 89 CC in the five-car formation of Ligne 6. Two driving trailers carry the compressors, static converters and batteries; three motor cars each have a GTO inverter and one asynchronous motor on each bogie, fed at 750 V from the guide bars.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La ligne 21 est imaginaire, mais pas le train : ses systèmes sont modélisés sur le MP 89 CC de la RATP dans sa composition à cinq voitures de la ligne 6. Deux remorques avec cabine portent les compresseurs, les convertisseurs statiques et les batteries ; trois motrices possèdent chacune un onduleur à GTO et un moteur asynchrone par bogie, alimentés en 750 V par les barres de guidage."
+            "value": "Ligne"
           }
         }
       }
@@ -3861,6 +3891,16 @@
         }
       }
     },
+    "Some things are not the real line's. Its gradients are an estimate made from the ground above, every station is drawn straight with a platform on each side, and stretches that are really in the open air, nearly half of ligne 6 among them, run in tunnel.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout n’est pas conforme à la ligne réelle. Les déclivités sont estimées d’après le terrain en surface, chaque station est représentée en alignement droit avec un quai de chaque côté, et les sections réellement à l’air libre, dont près de la moitié de la ligne 6, sont en tunnel."
+          }
+        }
+      }
+    },
     "Sound": {
       "localizations": {
         "fr": {
@@ -4321,6 +4361,46 @@
         }
       }
     },
+    "The MP 89 CC has never worked it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le MP 89 CC n’y a jamais circulé."
+          }
+        }
+      }
+    },
+    "The MP 89 CC has worked it since %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le MP 89 CC y circule depuis %@."
+          }
+        }
+      }
+    },
+    "The MP 89 CC worked it from %@ to %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le MP 89 CC y a circulé de %@ à %@."
+          }
+        }
+      }
+    },
+    "The PROFIL page of the right display draws the line for 1,250 m ahead: the limits, the gradients in thousandths (‰), the curves with their radii, the signals and the platforms. The MARCHE page of the left display shows every force on the train and the distance it needs to stop from its present speed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La page PROFIL de l’écran de droite dessine la ligne sur 1 250 m en avant : les limites, les déclivités en millièmes (‰), les courbes avec leur rayon, les signaux et les quais. La page MARCHE de l’écran de gauche montre chaque effort qui s’exerce sur la rame et la distance qu’il lui faut pour s’arrêter à sa vitesse du moment."
+          }
+        }
+      }
+    },
     "The Train": {
       "localizations": {
         "fr": {
@@ -4371,12 +4451,12 @@
         }
       }
     },
-    "The left display is the technical one: doors, the train at a glance, traction, braking, compressed air, supply, running gear and passengers. The right display shows the service, the energy account and the journal of events. Turn the pages with the two keys beside each display, or with T and Y (hold Shift to go back).": {
+    "The left display is the technical one: doors, the train at a glance, the forces on it, traction, braking, compressed air, supply, running gear and passengers. The right display shows the service, the line ahead, the whole line with its timetable, the energy account, the figures of the service and the journal of events. Turn the pages with the two keys beside each display, or with T and Y (hold Shift to go back).": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’écran de gauche est l’écran technique : portes, synthèse de la rame, traction, freinage, air comprimé, alimentation, roulement et voyageurs. L’écran de droite présente le service, le bilan d’énergie et le journal des événements. Changez de page avec les deux touches situées à côté de chaque écran, ou avec T et Y (Maj pour revenir en arrière)."
+            "value": "L’écran de gauche est l’écran technique : portes, synthèse de la rame, efforts qui s’exercent sur elle, traction, freinage, air comprimé, alimentation, roulement et voyageurs. L’écran de droite présente le service, la ligne en avant, la ligne entière avec son horaire, le bilan d’énergie, les chiffres du service et le journal des événements. Changez de page avec les deux touches situées à côté de chaque écran, ou avec T et Y (Maj pour revenir en arrière)."
           }
         }
       }
@@ -4387,6 +4467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le levier à gauche du pupitre est le manipulateur de traction-freinage. Poussez-le vers l’avant, de T1 à T4, pour la traction ; tirez-le vers l’arrière, de F1 à F5, pour freiner. À fond vers l’arrière, c’est FU, le freinage d’urgence."
+          }
+        }
+      }
+    },
+    "The line is seldom level, and the train weighs from 119 tonnes empty to 158 tonnes full. Uphill the same notch gives less acceleration, and a train left to coast soon loses its speed; downhill it gathers speed with the controller at neutral and needs a longer distance to stop. Curves hold it back a little as well.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La ligne est rarement en palier, et la rame pèse de 119 tonnes à vide à 158 tonnes en pleine charge. En rampe, le même cran donne moins d’accélération, et une rame laissée sur l’erre perd vite sa vitesse ; en pente, elle prend de la vitesse manipulateur au neutre et il lui faut plus de distance pour s’arrêter. Les courbes la retiennent aussi un peu."
           }
         }
       }
@@ -4477,6 +4567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le train ne prend la traction que si les portes sont fermées et verrouillées et l’inverseur sur AV. Accélérez jusqu’à un peu moins que la limite, puis roulez sur l’erre à 0 : sur pneus, le train perd régulièrement de la vitesse ; redonnez donc un cran de traction de temps en temps."
+          }
+        }
+      }
+    },
+    "The train's systems are modelled on the RATP's MP 89 CC in the five-car formation of Ligne 6. Two driving trailers carry the compressors, static converters and batteries; three motor cars each have a GTO inverter and one asynchronous motor on each bogie, fed at 750 V from the guide bars.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les systèmes du train sont modélisés sur le MP 89 CC de la RATP dans sa composition à cinq voitures de la ligne 6. Deux remorques avec cabine portent les compresseurs, les convertisseurs statiques et les batteries ; trois motrices possèdent chacune un onduleur à GTO et un moteur asynchrone par bogie, alimentés en 750 V par les barres de guidage."
           }
         }
       }
@@ -4827,6 +4927,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Où ils se trouvent"
+          }
+        }
+      }
+    },
+    "Where you are driving it": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Où vous le conduisez"
+          }
+        }
+      }
+    },
+    "While the train drives itself, the controller moves on its own to the notch the automatic driver is asking for. In either mode, taking the controller or braking in an emergency hands control back to you, from the notch the lever was in. Under CA the DÉPART button flashes until you return the controller to 0 and press it to hand the train back.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendant que le train se conduit seul, le manipulateur se déplace de lui-même jusqu’au cran que demande le pilote automatique. Dans les deux modes, prendre le manipulateur ou déclencher un freinage d’urgence vous rend la main, à partir du cran où se trouvait le manipulateur. En CA, le bouton DÉPART clignote jusqu’à ce que vous rameniez le manipulateur à 0 et appuyiez dessus pour rendre la main au train."
           }
         }
       }

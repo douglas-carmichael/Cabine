@@ -107,7 +107,8 @@ struct Traffic: Sendable {
                                                  stopDistance: stopAt - u,
                                                  grade: line.grade(u: u - TrainSpec.length / 2, direction: direction))
                 let dir = direction
-                train.body.step(dt: dt, command: command, emergencyBrake: false) { line.grade(u: $0, direction: dir) }
+                train.body.step(dt: dt, command: command, emergencyBrake: false, grade: { line.grade(u: $0, direction: dir) },
+                                curvature: { line.curvature(u: $0, direction: dir) })
 
                 if train.body.isStopped {
                     if train.phase == .running && abs(train.body.position - stops[train.stationIndex]) < 1.5 {

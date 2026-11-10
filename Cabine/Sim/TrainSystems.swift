@@ -25,10 +25,19 @@ struct TrainSystems: Sendable {
         var clock = 0.0
         /// m/s along the direction of travel.
         var speed = 0.0
+        /// m/s² along the direction of travel.
+        var acceleration = 0.0
         /// Demands of the dynamics, m/s² (all positive).
         var tractionDemand = 0.0
         var serviceBrakeDemand = 0.0
         var emergencyBrakeDemand = 0.0
+        /// What the track is doing to the train, from the dynamics: the gradient under it (rise over run), and
+        /// in m/s² the pull of that gradient (negative uphill), the rolling and air resistance, and the drag
+        /// of the curve.
+        var gradient = 0.0
+        var gravity = 0.0
+        var resistance = 0.0
+        var curveDrag = 0.0
         var passengers = 0
         var doors = DoorState()
         /// Curvature of the track under the train, 1/m.
@@ -209,6 +218,36 @@ struct TrainSystems: Sendable {
         var shoeThickness: Double
     }
 
+    /// The train as a whole: how it is moving and every force on it, N at the rail. The efforts and
+    /// resistances are positive; `gradient` is signed, negative when it holds the train back.
+    struct Motion: Sendable {
+        /// m/s and m/s² along the direction of travel.
+        var speed = 0.0
+        var acceleration = 0.0
+        /// kg, with the passengers.
+        var mass = 0.0
+        var traction = 0.0
+        var electricBrake = 0.0
+        var frictionBrake = 0.0
+        var rolling = 0.0
+        var air = 0.0
+        var curve = 0.0
+        var gradient = 0.0
+        /// Rise over run under the train, and the radius of the curve it is on (m; infinite on straight track).
+        var slope = 0.0
+        var radius = Double.infinity
+
+        /// N: what is left to speed the train up or slow it down.
+        var net: Double { traction - electricBrake - frictionBrake - rolling - air - curve + gradient }
+        /// W at the rail: positive from the motors, negative into them.
+        var power: Double { (traction - electricBrake) * abs(speed) }
+        /// Share of the weight on the motor cars' tyres that their effort asks of the grip.
+        var adhesion: Double {
+            let weight = Rame.motorCars.reduce(0.0) { $0 + Rame.cars[$1].tare } * 9.81
+            return max(traction, electricBrake) / max(weight * mass / TrainSpec.tare, 1)
+        }
+    }
+
     /// Joules since the service began.
     struct Energy: Sendable {
         /// Taken from the line at the shoes.
@@ -225,6 +264,11 @@ struct TrainSystems: Sendable {
         var traction = 0.0
         /// Taken from the rail by the motors in braking.
         var electricBraking = 0.0
+        /// Lost to the rolling of the tyres, to the air and to the curves.
+        var resistance = 0.0
+        /// Put into the climb: what the train has gained in height, as energy. Negative once it stands lower
+        /// than it started.
+        var potential = 0.0
 
         var net: Double { drawn - returned }
     }
@@ -313,6 +357,7 @@ struct TrainSystems: Sendable {
     private(set) var bogies: [Bogie]
     private(set) var cabTemperature = 22.4
     private(set) var cabCooling = false
+    private(set) var motion = Motion()
     private(set) var energy = Energy()
     private(set) var statistics = Statistics()
     private(set) var history: [Sample] = []
@@ -609,6 +654,17 @@ struct TrainSystems: Sendable {
         energy.friction += friction * v * dt
         energy.traction += tractionForce * v * dt
         energy.electricBraking += electricForce * v * dt
+
+        // The train as a whole. The dynamics give the gradient and the resistances as accelerations of the
+        // same mass, wheels, gears and rotors included.
+        let rolling = v > 0.02 ? total * TrainSpec.rollingResistance : 0
+        let airDrag = TrainSpec.airResistance * v * v
+        motion = Motion(speed: x.speed, acceleration: x.acceleration, mass: total, traction: tractionForce, electricBrake: electricForce,
+                        frictionBrake: v > 0.02 ? friction : 0, rolling: rolling, air: airDrag, curve: inertia * x.curveDrag,
+                        gradient: inertia * x.gravity, slope: x.gradient,
+                        radius: abs(x.curvature) > 1e-5 ? 1 / abs(x.curvature) : .infinity)
+        energy.resistance += (inertia * (x.resistance + x.curveDrag)) * v * dt
+        energy.potential -= inertia * x.gravity * v * dt
 
         statistics.distance += v * dt
         statistics.maxSpeed = max(statistics.maxSpeed, v)

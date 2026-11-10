@@ -77,6 +77,25 @@ struct Canvas {
         ctx.strokePath()
     }
 
+    /// A line through several points, drawn in one stroke so that its joints are clean.
+    func polyline(_ points: [CGPoint], _ color: CGColor, width: CGFloat) {
+        guard points.count > 1 else { return }
+        ctx.setStrokeColor(color)
+        ctx.setLineWidth(width)
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+        ctx.addLines(between: points)
+        ctx.strokePath()
+    }
+
+    func fillPolygon(_ points: [CGPoint], _ color: CGColor) {
+        guard points.count > 2 else { return }
+        ctx.setFillColor(color)
+        ctx.addLines(between: points)
+        ctx.closePath()
+        ctx.fillPath()
+    }
+
     /// Arc with angles in radians measured clockwise from the +x axis (because y points down).
     func arc(center: CGPoint, radius: CGFloat, from a0: CGFloat, to a1: CGFloat, _ color: CGColor, width: CGFloat) {
         ctx.setStrokeColor(color)
@@ -180,6 +199,16 @@ final class TextureFactory {
         guard let texture = device.makeTexture(descriptor: d) else { return nil }
         texture.label = label
         update(texture, scale: scale, draw: draw)
+        return texture
+    }
+
+    /// Creates an sRGB texture with nothing drawn on it yet, for `update` to fill in when there is time.
+    func blank(width: Int, height: Int, label: String) -> MTLTexture? {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: width, height: height, mipmapped: true)
+        d.usage = [.shaderRead, .renderTarget]
+        d.storageMode = .shared
+        let texture = device.makeTexture(descriptor: d)
+        texture?.label = label
         return texture
     }
 

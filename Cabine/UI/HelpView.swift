@@ -83,7 +83,7 @@ struct HelpView: View {
         section("Automatic driving", symbol: "cpu") {
             Text("The CONDUITE selector has two automatic positions. On PA, press DÉPART with the doors closed, the controller at 0 and the reverser on AV: the train runs to the next station on its own and stops at the marker. You still open and close the doors and give each departure, as drivers do on lines that keep one in the cab.")
             Text("On CA the train runs the whole service by itself, the way driverless lines do: it opens the doors at the marker, closes them when departure is due and sets off again, waiting at the platform while the starting signal is red.")
-            Text("In either mode, moving the controller or braking in an emergency hands control back to you. Under CA the DÉPART button flashes until you return the controller to 0 and press it to hand the train back.")
+            Text("While the train drives itself, the controller moves on its own to the notch the automatic driver is asking for. In either mode, taking the controller or braking in an emergency hands control back to you, from the notch the lever was in. Under CA the DÉPART button flashes until you return the controller to 0 and press it to hand the train back.")
         }
         section("Looking around", symbol: "eye") {
             Text("Drag anywhere outside a control to turn your head. Scroll or pinch to zoom in on the instruments. Press R to face forward again.")
@@ -137,10 +137,18 @@ struct HelpView: View {
 
     @ViewBuilder private var systems: some View {
         section("What you are driving", symbol: "train.side.front.car") {
-            Text("Ligne 21 is invented, but the train is not: its systems are modelled on the RATP's MP 89 CC in the five-car formation of Ligne 6. Two driving trailers carry the compressors, static converters and batteries; three motor cars each have a GTO inverter and one asynchronous motor on each bogie, fed at 750 V from the guide bars.")
+            Text("The train's systems are modelled on the RATP's MP 89 CC in the five-car formation of Ligne 6. Two driving trailers carry the compressors, static converters and batteries; three motor cars each have a GTO inverter and one asynchronous motor on each bogie, fed at 750 V from the guide bars.")
+        }
+        section("Where you are driving it", symbol: "point.topleft.down.to.point.bottomright.curvepath") {
+            Text("Choose the line in the start panel. Ligne 21 is invented. Lignes 1, 4, 6, 11 and 14 are the rubber-tyred lines of the Paris Métro: their stations are where they really are along the track, and the curves between them are the real ones. The MP 89 CC has worked lignes 1, 4 and 6.")
+            Text("Some things are not the real line's. Its gradients are an estimate made from the ground above, every station is drawn straight with a platform on each side, and stretches that are really in the open air, nearly half of ligne 6 among them, run in tunnel.")
+        }
+        section("Gradients and load", symbol: "mountain.2") {
+            Text("The line is seldom level, and the train weighs from 119 tonnes empty to 158 tonnes full. Uphill the same notch gives less acceleration, and a train left to coast soon loses its speed; downhill it gathers speed with the controller at neutral and needs a longer distance to stop. Curves hold it back a little as well.")
+            Text("The PROFIL page of the right display draws the line for 1,250 m ahead: the limits, the gradients in thousandths (‰), the curves with their radii, the signals and the platforms. The MARCHE page of the left display shows every force on the train and the distance it needs to stop from its present speed.")
         }
         section("Desk displays", symbol: "rectangle.on.rectangle") {
-            Text("The left display is the technical one: doors, the train at a glance, traction, braking, compressed air, supply, running gear and passengers. The right display shows the service, the energy account and the journal of events. Turn the pages with the two keys beside each display, or with T and Y (hold Shift to go back).")
+            Text("The left display is the technical one: doors, the train at a glance, the forces on it, traction, braking, compressed air, supply, running gear and passengers. The right display shows the service, the line ahead, the whole line with its timetable, the energy account, the figures of the service and the journal of events. Turn the pages with the two keys beside each display, or with T and Y (hold Shift to go back).")
         }
         section("Reading the instruments", symbol: "gauge.with.dots.needle.50percent") {
             Text("The ammeter shows the current of the leading motor car: to the right in traction, to the left while its motors brake. The duplex gauge shows the main reservoir pipe (CP) and the brake cylinders of the leading car (CF). In a normal stop the motors do the braking and CF stays near zero until the last few metres, when the discs take over and then hold the train.")

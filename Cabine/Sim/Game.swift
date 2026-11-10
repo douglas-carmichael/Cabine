@@ -105,8 +105,12 @@ struct SoundState: Sendable {
 final class Game {
     let renderer: Renderer
     let textures: TextureFactory
-    let line: Line
-    let world: World
+    /// One table of materials for every draw: the cab's and the trains' first, then the world's, which are
+    /// replaced when another line is loaded.
+    let materials = MaterialLibrary()
+    private let worldMaterials: Int
+    private(set) var line: Line
+    private(set) var world: World
     let cab: Cab?
     let rollingStock: RollingStock?
     let hud = HUDModel()
@@ -152,16 +156,41 @@ final class Game {
     private var fpsFrames = 0
     private var blink = 0.0
     private var systemsTimer = 0.0
+    private let worldSeed: UInt64?
+    /// Seconds between two detents when the automatic driver moves the controller, and since it last did.
+    private static let leverStep = 0.07
+    private var leverClock = 0.0
+    /// The refresh tick at which the service display's picture of the line was last taken.
+    private var routeDrawn = -1
+    /// The furthest any world light reaches along the track: a station's light strips.
+    private static let lightReach = 60.0
 
-    init(renderer: Renderer) {
+    /// - Parameter id: the line to build, from `LineCatalog`; an unknown one gives Ligne 21.
+    /// - Parameter seed: what the posters in the stations are drawn from; nil draws them afresh each time a
+    ///   line is loaded, as the app does. The headless tools give one, so that their pictures can be repeated.
+    init(renderer: Renderer, line id: String = LineCatalog.fictional, seed: UInt64? = nil) {
         self.renderer = renderer
+        worldSeed = seed
         textures = TextureFactory(device: renderer.device, queue: renderer.queue)
-        line = Line()
-        world = World(line: line, renderer: renderer, textures: textures)
-        cab = Cab(materials: world.materials, renderer: renderer, textures: textures)
-        rollingStock = RollingStock(materials: world.materials, renderer: renderer, textures: textures, signage: world.signage)
-        session = Session(line: line, direction: .west, difficulty: .standard)
+        line = LineCatalog.line(id)
+        cab = Cab(materials: materials, renderer: renderer, textures: textures)
+        rollingStock = RollingStock(line: line, materials: materials, renderer: renderer, textures: textures)
+        worldMaterials = materials.count
+        world = World(line: line, materials: materials, renderer: renderer, textures: textures, seed: seed ?? .random(in: 0 ... .max))
+        session = Session(line: line, direction: .forward, difficulty: .standard)
         syncCabFromSession(snap: true)
+    }
+
+    /// Replaces the line with another from `LineCatalog`, and returns to the idle scene at its first station.
+    /// Nothing is kept of the old line: its geometry, textures and materials go.
+    func load(line id: String) {
+        guard id != line.id else { return }
+        world.dispose()
+        materials.truncate(to: worldMaterials)
+        line = LineCatalog.line(id)
+        world = World(line: line, materials: materials, renderer: renderer, textures: textures, seed: worldSeed ?? .random(in: 0 ... .max))
+        rollingStock?.show(line)
+        endRun()
     }
 
     // MARK: Runs
@@ -229,7 +258,7 @@ final class Game {
     func endRun() {
         isAttract = true
         paused = false
-        session = Session(line: line, direction: .west, difficulty: .standard)
+        session = Session(line: line, direction: .forward, difficulty: .standard)
         cab?.setNotch(0)
         cab?.emergencyLatched = false
         cameraCutPending = true
@@ -281,10 +310,13 @@ final class Game {
         activity = true
         switch action {
         case .notchUp:
+            takeLever()
             if cab.notch < CabGeometry.notchRange.upperBound { cab.stepNotch(1); pendingClicks += 1 }
         case .notchDown:
+            takeLever()
             if cab.notch > CabGeometry.notchRange.lowerBound { cab.stepNotch(-1); pendingClicks += 1 }
         case .neutral:
+            takeLever()
             if cab.notch != 0 { cab.setNotch(0); pendingClicks += 1 }
         case .emergencyBrake:
             cab.emergencyLatched.toggle()
@@ -397,6 +429,7 @@ final class Game {
     /// `deltaY` is the pointer movement in points (positive up); `viewHeight` the height of the view.
     func pointerDragged(deltaY: Float, viewHeight: Float) {
         guard let cab, draggingLever else { return }
+        takeLever()
         let before = cab.notch
         cab.dragLever(by: deltaY / max(viewHeight * 0.036, 8))
         if cab.notch != before { pendingClicks += 1 }
@@ -404,6 +437,36 @@ final class Game {
     }
 
     var isDraggingControl: Bool { draggingLever || pressedByPointer != nil }
+
+    /// The driver moves the controller. If the automatic driver was working it, it is the driver's from where
+    /// it stands, and the session is told, so that the automatic driver lets go of the train.
+    private func takeLever() {
+        cab?.takeLever()
+        edges.controllerMoved = true
+    }
+
+    /// While the automatic driver has the train it works the controller as a driver would: the lever goes, a
+    /// detent at a time, to the notch nearest what it asks for, and back to the driver's own when it lets go.
+    private func workLever(_ dt: Double) {
+        guard let cab else { return }
+        guard !isAttract, let command = session.automaticCommand else {
+            let before = cab.leverNotch
+            cab.followAutomatic(nil)
+            if cab.leverNotch != before { pendingClicks += 1 }
+            return
+        }
+        // The driver has just taken the lever: the session lets go at its next step.
+        guard !edges.controllerMoved else { return }
+        let held = cab.leverNotch
+        if cab.autoNotch == nil { cab.followAutomatic(held) }
+        leverClock = min(leverClock + dt, Game.leverStep)
+        let wanted = TrainSpec.notch(nearest: command, from: held)
+        if wanted != held && leverClock >= Game.leverStep {
+            leverClock = 0
+            cab.followAutomatic(held + (wanted > held ? 1 : -1))
+            pendingClicks += 1
+        }
+    }
 
     /// Where a control currently appears in the view, in normalised device coordinates.
     func viewPosition(of id: CabControlID, aspect: Float) -> Vec2? {
@@ -490,6 +553,7 @@ final class Game {
 
         if !paused {
             stepSimulation(dt)
+            workLever(dt)
             coach()
         }
         updateCameraMotion(Float(dt))
@@ -530,6 +594,7 @@ final class Game {
                 input.openRight = edges.openRight
                 input.closeDoors = edges.closeDoors
                 input.activity = activity
+                input.controllerMoved = edges.controllerMoved
                 edges = DriverInput()
                 activity = false
                 first = false
@@ -553,7 +618,7 @@ final class Game {
     private func updateCameraMotion(_ dt: Float) {
         let u = session.train.position
         let s = line.chainage(u - 6, session.direction)
-        let sign: Float = session.direction == .west ? 1 : -1
+        let sign: Float = session.direction == .forward ? 1 : -1
         let curvature = Float(line.alignment.curvature(at: s)) * sign
         let v = Float(session.train.speed)
         let scale: Float = reduceMotion ? 0 : 1
@@ -605,7 +670,11 @@ final class Game {
         d.technicalPage = cab.technicalPage
         d.servicePage = cab.servicePage
         d.refresh = Int(time * 3.3)
+        d.quickRefresh = Int(time * 6)
         d.clock = Game.clockString(s.clock)
+        d.line = line.designation
+        d.lineColour = line.colour
+        d.lineText = line.textColour
         d.destination = s.stations.last?.name.uppercased() ?? ""
         d.nextStop = s.currentStation.name
         d.terminus = s.isLastStation
@@ -616,7 +685,7 @@ final class Game {
         let deviation = s.scheduleDeviation
         d.delay = Game.signedTime(deviation)
         d.delayIsLate = deviation > 15
-        d.notch = Game.notchLabel(cab.notch)
+        d.notch = Game.notchLabel(cab.leverNotch)
         d.limit = "\(Int((s.speedLimit(line: line) * 3.6).rounded()))"
         d.mode = mode.code
         if s.emergencyActive || driverEmergency {
@@ -646,6 +715,17 @@ final class Game {
         d.platformSide = d.atPlatform ? "QUAI À DROITE" : "EN LIGNE"
         d.passengers = s.passengers
         d.boarding = Float((s.boarding * 20).rounded() / 20)
+        d.describeRoute(s, line: line)
+        // The pages that draw the line take a fresh picture of it each time they are about to be redrawn.
+        let routeTick = cab.servicePage == .profile ? d.quickRefresh : d.refresh
+        if cab.servicePage == .profile || cab.servicePage == .line {
+            if routeTick != routeDrawn || cab.route == nil {
+                routeDrawn = routeTick
+                cab.route = RouteView.make(session: s, line: line)
+            }
+        } else {
+            cab.route = nil
+        }
         cab.display = d
         if snap { cab.snapAnimation() }
     }
@@ -685,7 +765,7 @@ final class Game {
         hud.set(\.doorsServing, s.servingStation)
         hud.set(\.deviation, Int(s.scheduleDeviation.rounded()))
         hud.set(\.clock, Game.clockString(s.clock))
-        hud.set(\.notch, Game.notchLabel(cab?.notch ?? 0))
+        hud.set(\.notch, Game.notchLabel(cab?.leverNotch ?? 0))
         if let next = s.signalling.next(after: s.train.position) {
             hud.set(\.signal, next.aspect)
             hud.set(\.signalDistance, Int(next.spec.position - s.train.position))
@@ -754,12 +834,19 @@ final class Game {
         // World chunks around the camera (more ahead than behind).
         let s = line.chainage(session.train.position, direction)
         let ahead = 720.0, behind = 130.0
-        let range = direction == .west ? world.chunkRange(from: s - behind, to: s + ahead)
-                                       : world.chunkRange(from: s - ahead, to: s + behind)
+        let near = direction == .forward ? s - behind : s - ahead, far = direction == .forward ? s + ahead : s + behind
+        // The world builds itself round the train: a little more than is drawn, so that the lights of what
+        // lies just beyond reach the last chunks in view. Signals built this frame take their aspects at once.
+        if world.prepare(from: near - Game.lightReach, to: far + Game.lightReach) {
+            world.applySignals(session.signalling.aspects, direction: direction)
+            world.applySignals(session.oncoming.signalling.aspects, direction: direction.opposite)
+        }
+        let range = world.chunkRange(from: near, to: far)
         scene.worldDraws.reserveCapacity(range.count + 16)
         for i in range {
             let chunk = world.chunks[i]
-            scene.worldDraws.append(DrawItem(mesh: chunk.mesh, model: .translation(Vec3(chunk.origin - eye)),
+            guard let mesh = chunk.mesh else { continue }
+            scene.worldDraws.append(DrawItem(mesh: mesh, model: .translation(Vec3(chunk.origin - eye)),
                                              space: SPACE_WORLD, lights: chunk.lightIndices, ambient: chunk.ambient))
         }
 
@@ -791,7 +878,7 @@ final class Game {
 
         addTraffic(to: &scene, eye: eye, ownChainage: s)
 
-        scene.materials = world.materials.materials
+        scene.materials = materials.materials
         let ambient = world.ambient(at: s)
         scene.fogColor = ambient * 0.05 + Vec3(repeating: 0.0012)
         scene.fogDensity = 0.0020
@@ -874,7 +961,7 @@ extension Game {
             return arguments[i + 1]
         }
         if arguments.contains("--no-cab") { showCab = false }
-        let direction: Direction = value("--dir") == "east" ? .east : .west
+        let direction: Direction = value("--dir") == "reverse" ? .reverse : .forward
         let station = value("--station").flatMap { Int($0) } ?? 0
         startRun(direction: direction, difficulty: .standard, startStation: station, seed: 21)
         hud.toasts = []

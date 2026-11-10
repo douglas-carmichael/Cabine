@@ -110,7 +110,9 @@ final class Renderer {
     private var luminanceIndex = 0
     private var exposureValid = false
 
-    private var textures: [MTLTexture] = []
+    /// Registered textures by `TextureID`. A released slot is empty until another texture takes it.
+    private var textures: [MTLTexture?] = []
+    private var freeTextures: [TextureID] = []
 
     private struct Targets {
         var width: Int
@@ -310,13 +312,28 @@ final class Renderer {
 
     @discardableResult
     func registerTexture(_ texture: MTLTexture) -> TextureID {
+        if let id = freeTextures.popLast() {
+            textures[id] = texture
+            return id
+        }
         textures.append(texture)
         return textures.count - 1
+    }
+
+    /// Lets a texture go. Its number may be given to the next one registered, so nothing that is still
+    /// drawn may refer to it.
+    func releaseTexture(_ id: TextureID) {
+        guard id >= 0, id < textures.count, textures[id] != nil else { return }
+        textures[id] = nil
+        freeTextures.append(id)
     }
 
     func texture(_ id: TextureID) -> MTLTexture? {
         id >= 0 && id < textures.count ? textures[id] : nil
     }
+
+    /// How many registered textures have not been released.
+    var liveTextureCount: Int { textures.count - freeTextures.count }
 
     func makeMesh(_ data: MeshData, label: String) -> GPUMesh? {
         GPUMesh(device: device, data: data, label: label)

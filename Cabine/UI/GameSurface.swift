@@ -136,7 +136,7 @@ final class GameMetalView: MTKView {
         do {
             let renderer = try Renderer(device: device, outputFormat: colorPixelFormat)
             self.renderer = renderer
-            model.attach(Game(renderer: renderer))
+            model.attach(Game(renderer: renderer, line: model.lineID))
         } catch {
             model.fail(String(localized: "The renderer could not be started (\(String(describing: error)))."))
         }

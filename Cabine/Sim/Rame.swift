@@ -3,7 +3,7 @@
 //  Cabine
 //
 //  The trainset the technical model is built on: the RATP MP 89 CC in the five-car formation it runs in on
-//  Ligne 6 of the Paris Métro. Ligne 21 and its livery are invented; the machinery under the floor is not.
+//  Ligne 6 of the Paris Métro. Its livery here is invented; the machinery under the floor is not.
 //
 //  Published figures (RATP data as reported in the French and English Wikipedia articles "MP 89" and on
 //  Métropolitor):

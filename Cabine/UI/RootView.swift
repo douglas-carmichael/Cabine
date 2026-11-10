@@ -25,9 +25,9 @@ struct RootView: View {
 
     private var subtitle: String {
         if model.isServiceActive, let game = model.game {
-            return String(localized: "Ligne \(Line.designation) towards \(game.hud.terminus)")
+            return String(localized: "Ligne \(model.lineSummary.designation) towards \(game.hud.terminus)")
         }
-        return String(localized: "Ligne \(Line.designation)")
+        return String(localized: "Ligne \(model.lineSummary.designation)")
     }
 
     var body: some View {

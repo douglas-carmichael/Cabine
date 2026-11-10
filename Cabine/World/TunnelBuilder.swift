@@ -163,7 +163,7 @@ extension World {
     }
 
     /// Refuge niches in a tunnel zone, alternating sides.
-    private func niches(zoneStart: Double, zoneEnd: Double) -> [(start: Double, end: Double, left: Bool)] {
+    func niches(zoneStart: Double, zoneEnd: Double) -> [(start: Double, end: Double, left: Bool)] {
         var out: [(Double, Double, Bool)] = []
         var s = zoneStart + 18
         var k = 0
@@ -223,6 +223,7 @@ extension World {
         buildTrack(c, offset: -Line.trackOffset)
         buildCables(c)
         buildTunnelLamps(c, zoneStart: zoneStart, zoneEnd: zoneEnd)
+        buildTunnelFittings(c, zoneStart: zoneStart, zoneEnd: zoneEnd)
         if c.s0 <= 0.01 { buildLineEnd(c, s: 0.3, facingForward: true) }
         if c.s1 >= line.length - 0.01 { buildLineEnd(c, s: line.length - 0.3, facingForward: false) }
     }

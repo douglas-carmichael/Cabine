@@ -2,9 +2,10 @@
 //  Line.swift
 //  Cabine
 //
-//  The fictional "Ligne 21": eleven stations between Porte du Levant and Porte du Couchant.
-//  Stations sit on gentle humps (trains roll downhill out of a platform and climb into the next one),
-//  as on many classic metro lines.
+//  A line: its alignment, stations and speed limits. Either the invented "Ligne 21", eleven stations between
+//  Porte du Levant and Porte du Couchant on gentle humps (trains roll downhill out of a platform and climb
+//  into the next one, as on many classic metro lines), or a real line of the Paris Métro, whose stations,
+//  curves and levels come from a data file (see LineCatalog).
 //
 
 import Foundation
@@ -45,20 +46,82 @@ struct SpeedZone: Sendable {
 
 final class Line: Sendable {
     static let trackOffset = 1.5                    // metres from the tunnel centre line to each track
-    static let lineSpeed = 70.0 / 3.6
-    static let designation = "21"
+    /// The MP 89 CC's top speed in service, and so the line speed wherever it runs.
+    static let trainSpeed = 70.0 / 3.6
+    /// Tail tracks beyond the platforms of each terminus.
+    static let tail = 170.0
 
+    let id: String
+    /// The figure on the line's roundel.
+    let designation: String
+    /// The roundel's colour, and the colour of the figure on it.
+    let colour: UInt32
+    let textColour: UInt32
+    /// False for the invented Ligne 21.
+    let isReal: Bool
+    /// Years the MP 89 CC has worked the line; empty if it never has.
+    let service: String
+    /// Metres of the real line in the open air, which the game draws in tunnel like the rest.
+    let openAir: Double
+    let lineSpeed: Double
     let alignment: Alignment
     let stations: [Station]
     let speedZones: [SpeedZone]
+    /// Chainages at which the line is fed. Nobody publishes where the real substations are: these are an
+    /// estimate, about as far apart as the RATP's.
+    let substations: [Double]
 
     var length: Double { alignment.length }
-    var eastTerminus: Station { stations[0] }
-    var westTerminus: Station { stations[stations.count - 1] }
+    var firstTerminus: Station { stations[0] }
+    var lastTerminus: Station { stations[stations.count - 1] }
 
-    init() {
+    var summary: LineSummary {
+        LineSummary(id: id, designation: designation, colour: colour, textColour: textColour,
+                    firstTerminus: firstTerminus.name, lastTerminus: lastTerminus.name, stationCount: stations.count,
+                    length: lastTerminus.center - firstTerminus.center, isReal: isReal, service: service, openAir: openAir)
+    }
+
+    /// - Parameters:
+    ///   - comfort: the sideways acceleration (m/s²) a curve may give at its speed limit.
+    ///   - limits: speed limits known from elsewhere, which apply as well as those of the curves.
+    init(id: String, designation: String, colour: UInt32, textColour: UInt32, isReal: Bool, service: String = "",
+         openAir: Double = 0, lineSpeed: Double = Line.trainSpeed, comfort: Double = 0.9, limits: [SpeedZone] = [],
+         alignment: Alignment, stations: [Station]) {
+        self.id = id
+        self.designation = designation
+        self.colour = colour
+        self.textColour = textColour
+        self.isReal = isReal
+        self.service = service
+        self.openAir = openAir
+        self.lineSpeed = lineSpeed
+        self.alignment = alignment
+        self.stations = stations
+        let curves = Line.computeSpeedZones(alignment, lineSpeed: lineSpeed, comfort: comfort)
+        self.speedZones = limits.isEmpty ? curves : Line.merge(curves + limits, lineSpeed: lineSpeed, length: alignment.length)
+        self.substations = isReal ? Line.spreadSubstations(stations) : stations.enumerated().filter { $0.offset % 3 == 0 }.map(\.element.center)
+    }
+
+    /// A substation at the first station, then at each station 1.5 km or more beyond the last one, with more
+    /// between stations wherever that would still leave over 2.5 km unfed.
+    private static func spreadSubstations(_ stations: [Station]) -> [Double] {
+        var feeds: [Double] = []
+        for (i, station) in stations.enumerated() {
+            guard let last = feeds.last else { feeds.append(station.center); continue }
+            let gap = station.center - last
+            if gap >= 1_500 || i == stations.count - 1 && gap >= 900 {
+                let extra = Int(gap / 2_500)
+                for k in 0..<extra { feeds.append(last + gap * Double(k + 1) / Double(extra + 1)) }
+                feeds.append(station.center)
+            }
+        }
+        return feeds
+    }
+
+    /// The invented line.
+    static func ligne21() -> Line {
         var route = RouteBuilder()
-        route.straight(170)                 // eastern tail tracks
+        route.straight(tail)                // eastern tail tracks
         route.station()                     // 0  Porte du Levant
 
         route.grade(-3.0); route.straight(40); route.right(280, 32); route.straight(110)
@@ -102,10 +165,9 @@ final class Line: Sendable {
         route.grade(-2.5); route.straight(80); route.right(150, 50); route.straight(60); route.left(300, 22)
         route.grade(2.5); route.straight(110); route.grade(0); route.straight(30)
         route.station()                     // 10 Porte du Couchant
-        route.straight(170)                 // western tail tracks
+        route.straight(tail)                // western tail tracks
 
         let alignment = Alignment(pieces: route.pieces)
-        self.alignment = alignment
 
         let names = ["Porte du Levant", "Rue des Tanneurs", "Place de l'Horloge", "Jardin d'Hiver", "Pont aux Cygnes",
                      "Halle aux Blés", "Carrefour Saint-Aubin", "Passage des Lanternes", "Cour des Messageries",
@@ -123,13 +185,13 @@ final class Line: Sendable {
                                      accentHex: accents[i])
             stations.append(Station(id: i, name: names[i], center: center, theme: theme))
         }
-        self.stations = stations
-        self.speedZones = Line.computeSpeedZones(alignment)
+        return Line(id: LineCatalog.fictional, designation: "21", colour: 0xE4572E, textColour: 0xFFFFFF, isReal: false,
+                    alignment: alignment, stations: stations)
     }
 
-    /// Curve speed restrictions from lateral comfort (about 0.9 m/s² uncompensated), rounded down to 5 km/h.
-    private static func computeSpeedZones(_ alignment: Alignment) -> [SpeedZone] {
-        let comfort = 0.9
+    /// Curve speed restrictions from lateral comfort, rounded down to 5 km/h. Ligne 21's track is laid flat and
+    /// allows about 0.9 m/s² sideways; the real lines are canted, and their own limits work out at about 1.7.
+    private static func computeSpeedZones(_ alignment: Alignment, lineSpeed: Double, comfort: Double) -> [SpeedZone] {
         var zones: [SpeedZone] = []
         var zoneStart: Double? = nil
         var peak = 0.0
@@ -151,13 +213,43 @@ final class Line: Sendable {
         return zones
     }
 
+    /// Limits that overlap, as zones that do not: each with the lowest limit that applies along it. A sliver
+    /// between two zones, with a limit between theirs, joins the slower of the two.
+    private static func merge(_ zones: [SpeedZone], lineSpeed: Double, length: Double) -> [SpeedZone] {
+        let count = Int(length.rounded(.up)) + 1
+        var limit = [Double](repeating: lineSpeed, count: count)
+        for zone in zones where zone.limit < lineSpeed {
+            let lo = max(0, Int(zone.start.rounded())), hi = min(count, Int(zone.end.rounded()))
+            if lo < hi { for i in lo..<hi { limit[i] = min(limit[i], zone.limit) } }
+        }
+        var runs: [(start: Int, end: Int, limit: Double)] = []
+        var start = 0
+        for i in 1...count where i == count || limit[i] != limit[start] {
+            runs.append((start, i, limit[start]))
+            start = i
+        }
+        for i in runs.indices where i > 0 && i + 1 < runs.count && runs[i].end - runs[i].start < 30 {
+            let lower = min(runs[i - 1].limit, runs[i + 1].limit), higher = max(runs[i - 1].limit, runs[i + 1].limit)
+            if runs[i].limit > lower && runs[i].limit <= higher { runs[i].limit = lower }
+        }
+        var merged: [SpeedZone] = []
+        for run in runs where run.limit < lineSpeed {
+            if let last = merged.last, last.limit == run.limit, last.end == Double(run.start) {
+                merged[merged.count - 1] = SpeedZone(start: last.start, end: Double(run.end), limit: run.limit)
+            } else {
+                merged.append(SpeedZone(start: Double(run.start), end: Double(run.end), limit: run.limit))
+            }
+        }
+        return merged
+    }
+
     func station(containing s: Double, margin: Double = 0) -> Station? {
         stations.first { s >= $0.start - margin && s <= $0.end + margin }
     }
 
     /// Permanent speed limit at a centre-line chainage, ignoring train length.
     func speedLimit(at s: Double) -> Double {
-        var limit = Line.lineSpeed
+        var limit = lineSpeed
         for zone in speedZones where s >= zone.start && s <= zone.end { limit = min(limit, zone.limit) }
         return limit
     }
@@ -200,41 +292,42 @@ private struct RouteBuilder {
 
 // MARK: - Directions of travel
 
-/// Trains run on the right. "West" is the direction of increasing chainage (Levant → Couchant).
+/// Trains run on the right. `forward` is the direction of increasing chainage, from the line's first station
+/// to its last (Levant → Couchant on Ligne 21); `reverse` is the way back.
 enum Direction: Int, Sendable, CaseIterable, Identifiable {
-    case west = 0
-    case east = 1
+    case forward = 0
+    case reverse = 1
 
     var id: Int { rawValue }
-    var opposite: Direction { self == .west ? .east : .west }
+    var opposite: Direction { self == .forward ? .reverse : .forward }
 }
 
 extension Line {
     /// Converts between centre-line chainage and distance travelled along a direction (the mapping is its own inverse).
     @inline(__always) func chainage(_ u: Double, _ direction: Direction) -> Double {
-        direction == .west ? u : length - u
+        direction == .forward ? u : length - u
     }
 
     /// Frame on the running track for a train heading in `direction`, `u` metres into its journey.
     /// The origin is on the track centre at rail level; `tangent` points in the direction of travel.
     func trackFrame(u: Double, direction: Direction) -> TrackFrame {
         var f = alignment.frame(at: chainage(u, direction))
-        if direction == .east { f = f.reversed }
+        if direction == .reverse { f = f.reversed }
         f.position = f.point(x: Line.trackOffset, y: 0)
         return f
     }
 
     /// Stations in the order a train travelling in `direction` meets them.
     func stations(in direction: Direction) -> [Station] {
-        direction == .west ? stations : stations.reversed()
+        direction == .forward ? stations : stations.reversed()
     }
 
     func terminus(for direction: Direction) -> Station {
-        direction == .west ? westTerminus : eastTerminus
+        direction == .forward ? lastTerminus : firstTerminus
     }
 
     /// Travel-distance interval covered by a station's platform for the given direction.
     func platform(_ station: Station, _ direction: Direction) -> ClosedRange<Double> {
-        direction == .west ? station.start...station.end : (length - station.end)...(length - station.start)
+        direction == .forward ? station.start...station.end : (length - station.end)...(length - station.start)
     }
 }

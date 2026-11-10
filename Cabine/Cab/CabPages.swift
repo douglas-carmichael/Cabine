@@ -3,8 +3,10 @@
 //  Cabine
 //
 //  What the two desk displays show. The left one is the technical display: doors, a synopsis of the rame,
-//  and a page for each of its systems. The right one is the service display: next stop and timetable, the
-//  energy account, and the journal. Text on them is French, as it is on the train this one is modelled on.
+//  the forces on it, and a page for each of its systems. The right one is the service display: the next stop
+//  and what lies before it, the profile of the line ahead, the whole line with its trains and times, the
+//  energy account, the figures of the service, and the journal. Text on them is French, as it is on the
+//  train this one is modelled on.
 //
 //  Pages are drawn in a 648 × 396 space whatever the resolution of the texture behind them.
 //
@@ -15,13 +17,14 @@ import CoreText
 
 /// Pages of the technical display, left of the instruments.
 enum TechnicalPage: Int, CaseIterable, Sendable {
-    case doors, train, traction, braking, air, supply, running, comfort
+    case doors, train, motion, traction, braking, air, supply, running, comfort
 
     /// Legend of the page's tab along the bottom of the display.
     var tab: String {
         switch self {
         case .doors: "PORTES"
         case .train: "RAME"
+        case .motion: "MARCHE"
         case .traction: "TRACTION"
         case .braking: "FREIN"
         case .air: "AIR"
@@ -37,12 +40,15 @@ enum TechnicalPage: Int, CaseIterable, Sendable {
 
 /// Pages of the service display, right of the instruments.
 enum ServicePage: Int, CaseIterable, Sendable {
-    case service, energy, journal
+    case service, profile, line, energy, summary, journal
 
     var tab: String {
         switch self {
         case .service: "SERVICE"
+        case .profile: "PROFIL"
+        case .line: "LIGNE"
         case .energy: "ÉNERGIE"
+        case .summary: "BILAN"
         case .journal: "JOURNAL"
         }
     }
@@ -149,6 +155,12 @@ enum CabPages {
         return String(format: "%02d:%02d:%02d", t / 3600, (t / 60) % 60, t % 60)
     }
 
+    /// Minutes and seconds late (+) or early (−).
+    private static func deviation(_ seconds: Double) -> String {
+        let t = Int(abs(seconds).rounded())
+        return String(format: "%@%d:%02d", seconds < 0 ? "−" : "+", t / 60, t % 60)
+    }
+
     // MARK: Furniture shared by every page
 
     /// Background, title band and the row of page tabs.
@@ -243,6 +255,7 @@ enum CabPages {
         switch d.technicalPage {
         case .doors: break
         case .train: train(c, d, s, tabs: tabs)
+        case .motion: motion(c, d, s, tabs: tabs)
         case .traction: traction(c, d, s, tabs: tabs)
         case .braking: braking(c, d, s, tabs: tabs)
         case .air: air(c, d, s, tabs: tabs)
@@ -355,6 +368,81 @@ enum CabPages {
             let x = 22 + CGFloat(i) * 156
             label(c, item.0, x, 322, size: 12)
             value(c, item.1, x, 348, size: 20, color: item.2, align: .left)
+        }
+    }
+
+    /// The train as a whole: how it is moving, what it is running on, and every force on it.
+    private static func motion(_ c: Canvas, _ d: CabDisplayData, _ s: TrainSystems, tabs: [String]) {
+        let m = s.motion
+        let v = abs(m.speed)
+        let braking = m.electricBrake + m.frictionBrake
+        let status: (String, UInt32) = v < 0.05 ? ("À L'ARRÊT", dim)
+            : (m.traction > 1_500 ? ("TRACTION", accent) : (braking > 1_500 ? ("FREINAGE", cyan) : ("MARCHE SUR L'ERRE", green)))
+        frame(c, title: "MARCHE", status: status.0, statusColor: status.1, tabs: tabs, selected: TechnicalPage.motion.rawValue)
+
+        // How it is moving, and what it is on.
+        let slope = m.slope * 1000
+        let curved = m.radius.isFinite && m.radius < 2_500
+        let figures: [(String, String, String, UInt32)] = [
+            ("VITESSE", number(v * 3.6, 1), "km/h", text),
+            ("ACCÉLÉRATION", number(m.acceleration, 2, signed: true), "m/s²", m.acceleration > 0.05 ? accent : (m.acceleration < -0.05 ? cyan : text)),
+            (slope > 0.5 ? "RAMPE" : (slope < -0.5 ? "PENTE" : "PALIER"), number(abs(slope), 1), "‰", slope > 0.5 ? amber : (slope < -0.5 ? cyan : text)),
+            (curved ? "COURBE, RAYON" : "ALIGNEMENT", curved ? number(m.radius) : "—", curved ? "m" : "", curved && m.radius < 150 ? amber : text),
+            ("MASSE", number(m.mass / 1000, 1), "t", text)
+        ]
+        var y: CGFloat = 64
+        for (name, figure, unit, color) in figures {
+            label(c, name, 22, y, size: 11)
+            value(c, figure, 22, y + 24, size: 24, color: color, align: .left)
+            if !unit.isEmpty { label(c, unit, 22 + c.measure(figure, font: digits(24)) + 8, y + 28, size: 12) }
+            y += 50
+        }
+        c.line(from: CGPoint(x: 212, y: 56), to: CGPoint(x: 212, y: 292), Canvas.color(rule), width: 2)
+
+        // Every force at the rail: to the right what drives the train on, to the left what holds it back.
+        let full = 250_000.0
+        let forces: [(String, Double, UInt32)] = [
+            ("MOTEURS", m.traction, accent),
+            ("FREIN ÉLECTRIQUE", -m.electricBrake, cyan),
+            ("FREIN MÉCANIQUE", -m.frictionBrake, amber),
+            ("ROULEMENT", -m.rolling, dim),
+            ("AIR", -m.air, dim),
+            ("COURBE", -m.curve, dim),
+            ("DÉCLIVITÉ", m.gradient, m.gradient < -500 ? amber : (m.gradient > 500 ? green : dim))
+        ]
+        y = 66
+        for (name, force, color) in forces {
+            label(c, name, 228, y, size: 12)
+            value(c, number(force / 1000, 1, signed: true), 446, y, size: 15, color: abs(force) > 250 ? color : faint, align: .right)
+            centredBar(c, CGRect(x: 458, y: y - 5, width: 172, height: 10), fraction: force / full, positive: color, negative: color)
+            y += 27
+        }
+        c.line(from: CGPoint(x: 228, y: y - 12), to: CGPoint(x: size.width - 18, y: y - 12), Canvas.color(rule), width: 1)
+        label(c, "RÉSULTANTE kN", 228, y + 4, size: 12, color: text)
+        value(c, number(m.net / 1000, 1, signed: true), 446, y + 4, size: 17, color: m.net > 500 ? accent : (m.net < -500 ? cyan : text), align: .right)
+        centredBar(c, CGRect(x: 458, y: y - 2, width: 172, height: 12), fraction: m.net / full, positive: accent, negative: cyan)
+
+        // What it would take to stop from here, the gradient and the resistances included.
+        c.line(from: CGPoint(x: 18, y: 304), to: CGPoint(x: size.width - 18, y: 304), Canvas.color(rule), width: 2)
+        let inertia = max(m.mass, 1) * Rame.rotatingMass
+        let helping = (m.mass * TrainSpec.rollingResistance + m.air + m.curve - m.gradient) / inertia
+        func stop(_ brake: Double) -> String {
+            guard v > 0.05 else { return "—" }
+            let deceleration = brake + helping
+            guard deceleration > 0.05 else { return "∞" }
+            let metres = v * v / (2 * deceleration)
+            return number(metres, metres < 10 ? 1 : 0) + " m"
+        }
+        let tiles: [(String, String, UInt32)] = [
+            ("PUISSANCE JANTE", number(m.power / 1000, signed: true) + " kW", m.power > 5_000 ? accent : (m.power < -5_000 ? cyan : text)),
+            ("ADHÉRENCE µ", number(m.adhesion, 2), m.adhesion > 0.35 ? amber : text),
+            ("ARRÊT EN F5", stop(TrainSpec.serviceBrake), text),
+            ("ARRÊT EN FU", stop(TrainSpec.emergencyBrake), text)
+        ]
+        for (i, tile) in tiles.enumerated() {
+            let x = 22 + CGFloat(i) * 156
+            label(c, tile.0, x, 322, size: 11)
+            value(c, tile.1, x, 348, size: 19, color: tile.2, align: .left, maxWidth: 148)
         }
     }
 
@@ -694,16 +782,29 @@ enum CabPages {
 
     // MARK: Service display
 
-    static func drawService(_ c: Canvas, _ d: CabDisplayData, _ systems: TrainSystems?) {
+    static func drawService(_ c: Canvas, _ d: CabDisplayData, _ systems: TrainSystems?, _ route: RouteView?) {
         let tabs = ServicePage.allCases.map(\.tab)
-        guard let s = systems, d.servicePage != .service else {
-            service(c, d, tabs: tabs)
-            return
-        }
         switch d.servicePage {
-        case .service: break
-        case .energy: energy(c, d, s, tabs: tabs)
-        case .journal: journal(c, d, s, tabs: tabs)
+        case .service:
+            service(c, d, tabs: tabs)
+        case .profile, .line:
+            guard let route, !route.stops.isEmpty else {
+                frame(c, title: d.servicePage.tab, status: "", statusColor: text, tabs: tabs, selected: d.servicePage.rawValue)
+                waiting(c)
+                return
+            }
+            if d.servicePage == .profile { profile(c, d, route, tabs: tabs) } else { lineMap(c, d, route, tabs: tabs) }
+        case .energy, .summary, .journal:
+            guard let s = systems else {
+                frame(c, title: d.servicePage.tab, status: "", statusColor: text, tabs: tabs, selected: d.servicePage.rawValue)
+                waiting(c)
+                return
+            }
+            switch d.servicePage {
+            case .energy: energy(c, d, s, tabs: tabs)
+            case .summary: summary(c, d, s, tabs: tabs)
+            default: journal(c, d, s, tabs: tabs)
+            }
         }
     }
 
@@ -711,34 +812,251 @@ enum CabPages {
         let w = size.width
         frame(c, title: "", status: "", statusColor: text, tabs: tabs, selected: ServicePage.service.rawValue, tall: true)
         // Header
-        c.fillCircle(center: CGPoint(x: 38, y: 31), radius: 22, Canvas.color(0xE4572E))
-        c.text(Line.designation, at: CGPoint(x: 38, y: 32), font: strong(26), color: Canvas.gray(1))
+        c.fillCircle(center: CGPoint(x: 38, y: 31), radius: 22, Canvas.color(d.lineColour))
+        c.text(d.line, at: CGPoint(x: 38, y: 32), font: strong(26), color: Canvas.color(d.lineText), maxWidth: 34)
         c.text(d.destination, at: CGPoint(x: 74, y: 32), font: heading(26), color: Canvas.color(text), align: .left, maxWidth: 380)
         c.text(d.clock, at: CGPoint(x: w - 18, y: 32), font: digits(28), color: Canvas.color(text), align: .right)
 
         // Next stop
-        c.text(d.terminus ? "TERMINUS" : "PROCHAIN ARRÊT", at: CGPoint(x: 22, y: 92), font: heading(20), color: Canvas.color(dim), align: .left, tracking: 2)
-        c.text(d.nextStop, at: CGPoint(x: 22, y: 136), font: strong(44), color: Canvas.gray(1), align: .left, maxWidth: w - 190)
-        c.text(d.distance, at: CGPoint(x: w - 20, y: 136), font: digits(40), color: Canvas.color(accent), align: .right)
-        c.line(from: CGPoint(x: 18, y: 176), to: CGPoint(x: w - 18, y: 176), Canvas.color(rule), width: 2)
+        c.text(d.terminus ? "TERMINUS" : "PROCHAIN ARRÊT", at: CGPoint(x: 22, y: 82), font: heading(15), color: Canvas.color(dim), align: .left, tracking: 2)
+        c.text(d.nextStop, at: CGPoint(x: 22, y: 116), font: strong(38), color: Canvas.gray(1), align: .left, maxWidth: w - 200)
+        c.text(d.distance, at: CGPoint(x: w - 20, y: 116), font: digits(36), color: Canvas.color(accent), align: .right)
+        c.line(from: CGPoint(x: 18, y: 146), to: CGPoint(x: w - 18, y: 146), Canvas.color(rule), width: 2)
 
-        // Schedule
-        c.text("DÉPART", at: CGPoint(x: 22, y: 204), font: heading(18), color: Canvas.color(dim), align: .left, tracking: 2)
-        c.text(d.departure, at: CGPoint(x: 22, y: 242), font: digits(34), color: Canvas.color(text), align: .left)
-        c.text("ÉCART", at: CGPoint(x: 250, y: 204), font: heading(18), color: Canvas.color(dim), align: .left, tracking: 2)
-        c.text(d.delay, at: CGPoint(x: 250, y: 242), font: digits(34), color: Canvas.color(d.delayIsLate ? red : green), align: .left)
-        c.text("LIMITE", at: CGPoint(x: 450, y: 204), font: heading(18), color: Canvas.color(dim), align: .left, tracking: 2)
-        c.text(d.limit, at: CGPoint(x: 450, y: 242), font: digits(34), color: Canvas.color(text), align: .left)
-        c.line(from: CGPoint(x: 18, y: 274), to: CGPoint(x: w - 18, y: 274), Canvas.color(rule), width: 2)
+        // The timetable, the limit and the load
+        let first: [(String, String, UInt32, CGFloat)] = [
+            ("DÉPART", d.departure, text, 22), ("ÉCART", d.delay, d.delayIsLate ? red : green, 208),
+            ("LIMITE km/h", d.limit, text, 352), ("VOYAGEURS", "\(d.passengers) · \(d.load) %", d.load >= 100 ? red : (d.load >= 75 ? amber : text), 482)
+        ]
+        for (name, figure, color, x) in first {
+            c.text(name, at: CGPoint(x: x, y: 162), font: heading(13), color: Canvas.color(dim), align: .left, tracking: 1.5)
+            c.text(figure, at: CGPoint(x: x, y: 190), font: digits(26), color: Canvas.color(color), align: .left, maxWidth: x == 482 ? 148 : 170)
+        }
+        c.line(from: CGPoint(x: 18, y: 212), to: CGPoint(x: w - 18, y: 212), Canvas.color(rule), width: 2)
+
+        // What lies ahead: the signal, the next lower limit, and the gradient the train is on
+        c.text("SIGNAL", at: CGPoint(x: 22, y: 228), font: heading(13), color: Canvas.color(dim), align: .left, tracking: 1.5)
+        if let aspect = d.signalAspect {
+            let lamp: UInt32 = aspect == .red ? red : (aspect == .yellow ? amber : green)
+            c.fillCircle(center: CGPoint(x: 34, y: 256), radius: 11, Canvas.color(lamp))
+            c.text(d.signalName, at: CGPoint(x: 54, y: 257), font: digits(22), color: Canvas.color(text), align: .left)
+            c.text(d.signalDistance, at: CGPoint(x: 262, y: 257), font: digits(22), color: Canvas.color(aspect == .red ? red : dim), align: .right)
+        } else {
+            c.text("—", at: CGPoint(x: 22, y: 257), font: digits(22), color: Canvas.color(faint), align: .left)
+        }
+        c.text("PROCHAINE LIMITE", at: CGPoint(x: 290, y: 228), font: heading(13), color: Canvas.color(dim), align: .left, tracking: 1.5)
+        if d.nextLimit.isEmpty {
+            c.text("—", at: CGPoint(x: 290, y: 257), font: digits(22), color: Canvas.color(faint), align: .left)
+        } else {
+            c.text(d.nextLimit, at: CGPoint(x: 290, y: 257), font: digits(26), color: Canvas.color(amber), align: .left)
+            c.text("à " + d.nextLimitDistance, at: CGPoint(x: 336, y: 258), font: digits(18), color: Canvas.color(dim), align: .left)
+        }
+        c.text(d.gradient > 0 ? "RAMPE" : (d.gradient < 0 ? "PENTE" : "PALIER"), at: CGPoint(x: 500, y: 228), font: heading(13), color: Canvas.color(dim), align: .left, tracking: 1.5)
+        let gradientColor: UInt32 = d.gradient > 0 ? amber : (d.gradient < 0 ? cyan : text)
+        c.text((d.gradient > 0 ? "▲ " : (d.gradient < 0 ? "▼ " : "")) + "\(abs(d.gradient)) ‰", at: CGPoint(x: 500, y: 257), font: digits(24),
+               color: Canvas.color(gradientColor), align: .left)
+        c.line(from: CGPoint(x: 18, y: 280), to: CGPoint(x: w - 18, y: 280), Canvas.color(rule), width: 2)
 
         // Footer: controller position, mode, message
-        c.fillRect(CGRect(x: 20, y: 290, width: 112, height: 70), Canvas.color(band), radius: 10)
+        c.fillRect(CGRect(x: 20, y: 294, width: 112, height: 66), Canvas.color(band), radius: 10)
         let notchColor: UInt32 = d.notch.hasPrefix("T") ? green : (d.notch == "0" ? text : (d.notch == "FU" ? red : 0xF2C200))
-        c.text(d.notch, at: CGPoint(x: 76, y: 326), font: digits(44), color: Canvas.color(notchColor))
+        c.text(d.notch, at: CGPoint(x: 76, y: 328), font: digits(42), color: Canvas.color(notchColor))
         let modeColor: UInt32 = d.mode == "PA" ? 0x123A7A : (d.mode == "CA" ? 0x0E5A4C : band)
-        c.fillRect(CGRect(x: 146, y: 290, width: 86, height: 70), Canvas.color(modeColor), radius: 10)
-        c.text(d.mode, at: CGPoint(x: 189, y: 326), font: strong(34), color: Canvas.color(text))
-        c.text(d.message, at: CGPoint(x: 250, y: 326), font: heading(24), color: Canvas.color(accent), align: .left, maxWidth: w - 270)
+        c.fillRect(CGRect(x: 146, y: 294, width: 86, height: 66), Canvas.color(modeColor), radius: 10)
+        c.text(d.mode, at: CGPoint(x: 189, y: 328), font: strong(34), color: Canvas.color(text))
+        c.text(d.message, at: CGPoint(x: 250, y: 328), font: heading(24), color: Canvas.color(accent), align: .left, maxWidth: w - 270)
+    }
+
+    // MARK: The line ahead
+
+    /// The 1 250 m ahead of the train and the 150 m behind it, to one scale: the speed limits as a ceiling
+    /// with the train's own speed against it, the levels with their gradients, the curves, and the track with
+    /// its platforms, signals and the trains ahead.
+    private static func profile(_ c: Canvas, _ d: CabDisplayData, _ r: RouteView, tabs: [String]) {
+        let status: (String, UInt32) = d.gradient > 0 ? ("RAMPE \(d.gradient) ‰", amber) : (d.gradient < 0 ? ("PENTE \(-d.gradient) ‰", cyan) : ("PALIER", green))
+        frame(c, title: "PROFIL", status: status.0, statusColor: status.1, tabs: tabs, selected: ServicePage.profile.rawValue)
+        let left: CGFloat = 52, right = size.width - 14
+        let span = RouteView.behind + RouteView.ahead
+        func x(_ distance: Double) -> CGFloat { left + (right - left) * CGFloat((distance + RouteView.behind) / span) }
+        func distance(_ i: Int) -> Double { -RouteView.behind + Double(i) * RouteView.step }
+        let count = min(r.levels.count, r.curvature.count, r.limits.count)
+        guard count > 2 else { return waiting(c) }
+        /// Stretches of consecutive samples that share a value: first and last sample of each.
+        func runs<T: Equatable>(_ upTo: Int, _ kind: (Int) -> T) -> [(from: Int, to: Int, kind: T)] {
+            var out: [(from: Int, to: Int, kind: T)] = []
+            for i in 0..<upTo {
+                let k = kind(i)
+                if let last = out.last, last.kind == k { out[out.count - 1].to = i } else { out.append((i, i, k)) }
+            }
+            return out
+        }
+        // Where the nose is, down the whole page.
+        c.line(from: CGPoint(x: x(0), y: 52), to: CGPoint(x: x(0), y: 368), Canvas.color(faint), width: 1)
+
+        // 1. Limits: a ceiling, with what is under it filled in.
+        let limitTop: CGFloat = 70, limitBottom: CGFloat = 114
+        func limitY(_ kmh: Double) -> CGFloat { limitBottom - (limitBottom - limitTop) * CGFloat(min(max(kmh, 0), 80) / 80) }
+        label(c, "km/h", left - 8, 57, size: 9, align: .right)
+        for mark in [0.0, 40, 80] { value(c, number(mark), left - 8, limitY(mark), size: 9, color: dim, align: .right) }
+        let limits = runs(count) { r.limits[$0] }
+        var ceiling: [CGPoint] = []
+        for run in limits {
+            let y = limitY(Double(run.kind))
+            ceiling.append(CGPoint(x: x(distance(run.from)), y: y))
+            ceiling.append(CGPoint(x: run.to == count - 1 ? right : x(distance(run.to + 1)), y: y))
+        }
+        c.fillPolygon([CGPoint(x: left, y: limitBottom)] + ceiling + [CGPoint(x: right, y: limitBottom)], Canvas.color(band))
+        c.polyline(ceiling, Canvas.color(text), width: 1.5)
+        for (i, run) in limits.enumerated() {
+            let restricted = Double(run.kind) < r.lineSpeed - 0.5
+            let from = ceiling[i * 2], to = ceiling[i * 2 + 1]
+            if restricted { c.line(from: from, to: to, Canvas.color(amber), width: 2.5) }
+            if to.x - from.x > 20 { value(c, number(Double(run.kind)), from.x + 4, from.y - 8, size: 11, color: restricted ? amber : text, align: .left) }
+        }
+        // The train's speed against it.
+        let over = r.speed > r.limit + 1
+        c.fillCircle(center: CGPoint(x: x(0), y: limitY(r.speed)), radius: 4.5, Canvas.color(over ? red : green))
+        value(c, number(r.speed), x(0) - 8, limitY(r.speed), size: 12, color: over ? red : green, align: .right)
+
+        // 2. Levels: the rail against the level the train is on, each stretch of gradient with its figure.
+        let top: CGFloat = 128, bottom: CGFloat = 226
+        let lowest = Double(r.levels[0..<count].min() ?? 0), highest = Double(r.levels[0..<count].max() ?? 0)
+        let range = max(highest - lowest, 6)
+        let middle = (highest + lowest) / 2
+        func levelY(_ level: Double) -> CGFloat { (top + bottom) / 2 + 4 - (bottom - top - 26) * CGFloat((level - middle) / range) }
+        let surface = (0..<count).map { CGPoint(x: x(distance($0)), y: levelY(Double(r.levels[$0]))) }
+        c.fillPolygon([CGPoint(x: left, y: bottom)] + surface + [CGPoint(x: right, y: bottom)], Canvas.color(cell))
+        c.line(from: CGPoint(x: left, y: levelY(0)), to: CGPoint(x: right, y: levelY(0)), Canvas.color(rule), width: 1)
+        value(c, "0 m", left - 8, levelY(0), size: 9, color: dim, align: .right)
+        for mark in [highest, lowest] where abs(levelY(mark) - levelY(0)) >= 11 {
+            value(c, number(mark, signed: true), left - 8, levelY(mark), size: 9, color: dim, align: .right)
+        }
+        func slope(_ i: Int) -> Int {
+            let gradient = Double(r.levels[i + 1] - r.levels[i]) / RouteView.step * 1000
+            return gradient > 4 ? 1 : (gradient < -4 ? -1 : 0)
+        }
+        for run in runs(count - 1, slope) {
+            let color: UInt32 = run.kind > 0 ? amber : (run.kind < 0 ? cyan : text)
+            c.polyline(Array(surface[run.from...(run.to + 1)]), Canvas.color(color), width: 2)
+            guard run.kind != 0, run.to - run.from >= 5 else { continue }
+            let gradient = Double(r.levels[run.to + 1] - r.levels[run.from]) / (Double(run.to + 1 - run.from) * RouteView.step) * 1000
+            let mid = (run.from + run.to + 1) / 2
+            // The figure sits in the clear corner over the line: before the middle of a climb, after that of a fall.
+            value(c, (run.kind > 0 ? "▲ " : "▼ ") + number(abs(gradient)) + " ‰", x(distance(mid)) + (run.kind > 0 ? -5 : 5), max(surface[mid].y - 10, top + 2),
+                  size: 11, color: color, align: run.kind > 0 ? .right : .left)
+        }
+
+        // 3. Curves: the track as on a plan, bending up the page for a curve to the left and down it for one
+        // to the right, by how sharply it turns; each curve with its radius.
+        let centre: CGFloat = 256
+        label(c, "TRACÉ", 14, centre, size: 9)
+        c.line(from: CGPoint(x: left, y: centre), to: CGPoint(x: right, y: centre), Canvas.color(rule), width: 1)
+        func bend(_ k: Float) -> CGFloat { centre + CGFloat(min(max(Double(k) * 1_700, -17), 17)) }
+        let plan = (0..<count).map { CGPoint(x: x(distance($0)), y: bend(r.curvature[$0])) }
+        for run in runs(count - 1, { max(abs(r.curvature[$0]), abs(r.curvature[$0 + 1])) > 1 / 222 }) {
+            c.polyline(Array(plan[run.from...(run.to + 1)]), Canvas.color(run.kind ? amber : text), width: 2.5)
+        }
+        for run in runs(count, { abs(r.curvature[$0]) > 1 / 600 ? (r.curvature[$0] > 0 ? 1 : -1) : 0 }) where run.kind != 0 {
+            guard let sharpest = (run.from...run.to).max(by: { abs(r.curvature[$0]) < abs(r.curvature[$1]) }) else { continue }
+            let k = r.curvature[sharpest]
+            let at = min(max(x(distance((run.from + run.to) / 2)), left + 26), right - 26)
+            // Always over the line: above the hump of a curve to the left, in the hollow left by one to the right.
+            value(c, "R \(number(1 / Double(abs(k)))) \(k > 0 ? "D" : "G")", at, k > 0 ? centre - 10 : bend(k) - 10, size: 10, color: abs(k) > 1 / 222 ? amber : dim)
+        }
+
+        // 4. The track: this train, the platforms with their stopping points, the signals, the trains ahead.
+        let rail: CGFloat = 322
+        label(c, "VOIE", 14, rail, size: 9)
+        c.line(from: CGPoint(x: left, y: rail), to: CGPoint(x: right, y: rail), Canvas.color(dim), width: 1.5)
+        for mark in stride(from: 0, through: Int(RouteView.ahead), by: 100) {
+            let px = x(Double(mark))
+            c.line(from: CGPoint(x: px, y: rail), to: CGPoint(x: px, y: rail + (mark % 500 == 0 ? 7 : 4)), Canvas.color(dim), width: 1)
+            if mark % 250 == 0 && mark > 0 { value(c, mark == 1_000 ? "1 km" : "\(mark) m", px, rail + 15, size: 9, color: dim) }
+        }
+        var names: [(x: CGFloat, name: String)] = []
+        for platform in r.platforms {
+            let from = max(x(platform.from), left), to = min(x(platform.to), right)
+            guard to > from else { continue }
+            c.fillRect(CGRect(x: from, y: rail - 9, width: to - from, height: 7), Canvas.color(text), radius: 2)
+            if platform.stop > -RouteView.behind && platform.stop < RouteView.ahead {
+                c.line(from: CGPoint(x: x(platform.stop), y: rail - 13), to: CGPoint(x: x(platform.stop), y: rail + 2), Canvas.color(0xF2C200), width: 2)
+            }
+            names.append((min(max((from + to) / 2, left + 44), right - 44), platform.name.uppercased()))
+        }
+        // Names take the room there is between them, so that two close stations never run into each other.
+        for (i, entry) in names.enumerated() {
+            var room = 2 * min(entry.x - left + 8, right - entry.x + 8)
+            if i > 0 { room = min(room, entry.x - names[i - 1].x - 10) }
+            if i + 1 < names.count { room = min(room, names[i + 1].x - entry.x - 10) }
+            c.text(entry.name, at: CGPoint(x: entry.x, y: rail + 31), font: heading(11), color: Canvas.color(text), tracking: 0.8, maxWidth: min(max(room, 40), 170))
+        }
+        for train in r.trains {
+            let from = max(x(train.lowerBound), left), to = min(x(train.upperBound), right)
+            if to > from { c.fillRect(CGRect(x: from, y: rail - 3, width: to - from, height: 6), Canvas.color(red), radius: 2) }
+        }
+        c.fillRect(CGRect(x: x(-TrainSpec.length), y: rail - 4, width: x(0) - x(-TrainSpec.length), height: 8), Canvas.color(accent), radius: 3)
+        for signal in r.signals {
+            let px = x(signal.distance)
+            let lamp: UInt32 = signal.aspect == .red ? red : (signal.aspect == .yellow ? amber : green)
+            c.line(from: CGPoint(x: px, y: rail - 1), to: CGPoint(x: px, y: rail - 22), Canvas.color(dim), width: 1)
+            c.fillCircle(center: CGPoint(x: px, y: rail - 25), radius: 4.5, Canvas.color(lamp))
+            value(c, signal.name, px, rail - 37, size: 8, color: signal.distance > 0 ? dim : faint)
+        }
+    }
+
+    // MARK: The whole line
+
+    /// The line from end to end with every train on it, and the times of the stations to come.
+    private static func lineMap(_ c: Canvas, _ d: CabDisplayData, _ r: RouteView, tabs: [String]) {
+        frame(c, title: "LIGNE \(d.line)", status: "DIRECTION " + d.destination, statusColor: text, tabs: tabs, selected: ServicePage.line.rawValue)
+        let w = size.width
+        guard let first = r.stops.first?.position, let last = r.stops.last?.position, last > first else { return waiting(c) }
+        let x0: CGFloat = 30, x1 = w - 30, y: CGFloat = 74
+        func x(_ u: Double) -> CGFloat { x0 + (x1 - x0) * CGFloat(min(max((u - first) / (last - first), 0), 1)) }
+        // The trains on the other track, coming the other way, under the line; those on this one over it.
+        for u in r.otherTrack where u >= first && u <= last {
+            c.fillRect(CGRect(x: x(u) - 4, y: y + 9, width: 8, height: 5), Canvas.color(faint), radius: 1.5)
+        }
+        c.line(from: CGPoint(x: x0, y: y), to: CGPoint(x: x1, y: y), Canvas.color(d.lineColour), width: 5, cap: .round)
+        for (i, stop) in r.stops.enumerated() {
+            let passed = i < r.index
+            let here = i == r.index
+            c.fillCircle(center: CGPoint(x: x(stop.position), y: y), radius: here ? 5.5 : 4, Canvas.color(passed ? faint : background))
+            c.strokeCircle(center: CGPoint(x: x(stop.position), y: y), radius: here ? 5.5 : 4, Canvas.color(here ? accent : (passed ? faint : text)), width: here ? 2.5 : 1.5)
+        }
+        for u in r.ownTrack where u >= first && u <= last {
+            c.fillRect(CGRect(x: x(u) - 4, y: y - 14, width: 8, height: 5), Canvas.color(text), radius: 1.5)
+        }
+        c.text("▼", at: CGPoint(x: x(r.position), y: y - 13), font: strong(13), color: Canvas.color(accent))
+        label(c, r.stops[0].name.uppercased(), x0 - 8, y + 25, size: 10, maxWidth: 230)
+        label(c, r.stops[r.stops.count - 1].name.uppercased(), x1 + 8, y + 25, size: 10, align: .right, maxWidth: 230)
+        value(c, number((last - first) / 1000, 1) + " km · \(r.stops.count) stations", w / 2, y + 25, size: 10, color: dim)
+
+        // The stations to come, from the one before this one.
+        let columns: [(String, CGFloat, TextAlign)] = [("STATION", 22, .left), ("DISTANCE", 356, .right), ("ARRIVÉE", 446, .right), ("DÉPART", 536, .right), ("ÉCART", w - 22, .right)]
+        for (name, cx, align) in columns { label(c, name, cx, 124, size: 10, align: align) }
+        c.line(from: CGPoint(x: 18, y: 135), to: CGPoint(x: w - 18, y: 135), Canvas.color(rule), width: 1)
+        let rows = 9
+        let from = min(max(r.index - 1, 0), max(r.stops.count - rows, 0))
+        var rowY: CGFloat = 152
+        for i in from..<min(from + rows, r.stops.count) {
+            let stop = r.stops[i]
+            let here = i == r.index, passed = i < r.index
+            if here { c.fillRect(CGRect(x: 14, y: rowY - 12, width: w - 28, height: 24), Canvas.color(band), radius: 5) }
+            let color: UInt32 = here ? text : (passed ? faint : dim)
+            c.text(stop.name, at: CGPoint(x: 22, y: rowY), font: here ? strong(15) : heading(14), color: Canvas.color(here ? 0xFFFFFF : color), align: .left, maxWidth: 250)
+            let ahead = stop.position - r.position
+            let gap = passed ? "—" : (here && r.serving ? "À QUAI" : RouteView.distanceLabel(ahead))
+            value(c, gap, 356, rowY, size: 14, color: color, align: .right)
+            value(c, i == 0 ? "—" : clock(Session.startClock + stop.arrival), 446, rowY, size: 14, color: color, align: .right)
+            value(c, i == r.stops.count - 1 ? "—" : clock(Session.startClock + stop.departure), 536, rowY, size: 14, color: color, align: .right)
+            if let delay = stop.delay {
+                value(c, deviation(delay), w - 22, rowY, size: 14, color: delay > 15 ? red : (passed ? faint : green), align: .right)
+            } else if here {
+                value(c, d.delay, w - 22, rowY, size: 14, color: d.delayIsLate ? red : green, align: .right)
+            }
+            rowY += 24.5
+        }
     }
 
     private static func energy(_ c: Canvas, _ d: CabDisplayData, _ s: TrainSystems, tabs: [String]) {
@@ -808,6 +1126,74 @@ enum CabPages {
             let x = 18 + CGFloat(i) * 155
             label(c, item.0, x, 318, size: 11)
             value(c, item.1, x, 344, size: 17, align: .left, maxWidth: 148)
+        }
+    }
+
+    /// The service in figures: how far and how fast, where the time went, where the energy went at the rail,
+    /// and the most that was asked of the train.
+    private static func summary(_ c: Canvas, _ d: CabDisplayData, _ s: TrainSystems, tabs: [String]) {
+        let stats = s.statistics, e = s.energy
+        let km = stats.distance / 1000
+        let elapsed = stats.moving + stats.standing
+        func duration(_ seconds: Double) -> String { String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) }
+        frame(c, title: "BILAN", status: number(km, 2) + " km · " + duration(elapsed), statusColor: text, tabs: tabs, selected: ServicePage.summary.rawValue)
+        let w = size.width
+
+        // Where the time went.
+        label(c, "TEMPS", 22, 64, size: 11)
+        let phases: [(String, Double, UInt32)] = [("TRACTION", stats.powering, accent), ("ERRE", stats.coasting, green), ("FREINAGE", stats.braking, cyan), ("ARRÊT", stats.standing, faint)]
+        let strip = CGRect(x: 22, y: 76, width: w - 44, height: 12)
+        c.fillRect(strip, Canvas.color(band), radius: 4)
+        var px = strip.minX
+        for (_, seconds, color) in phases where elapsed > 1 {
+            let width = strip.width * CGFloat(seconds / elapsed)
+            if width > 0.5 { c.fillRect(CGRect(x: px, y: strip.minY, width: width, height: strip.height), Canvas.color(color)) }
+            px += width
+        }
+        for (i, phase) in phases.enumerated() {
+            let x = 22 + CGFloat(i) * 152
+            c.fillRect(CGRect(x: x, y: 100, width: 8, height: 8), Canvas.color(phase.2), radius: 2)
+            label(c, phase.0, x + 14, 104, size: 10)
+            value(c, duration(phase.1), x + 140, 104, size: 13, align: .right)
+        }
+        c.line(from: CGPoint(x: 18, y: 120), to: CGPoint(x: w - 18, y: 120), Canvas.color(rule), width: 1)
+
+        // The run, and the most asked of the train.
+        let figures: [(String, String)] = [
+            ("V. COMMERCIALE", number(elapsed > 1 ? km / (elapsed / 3600) : 0, 1) + " km/h"),
+            ("V. MAXIMALE", number(stats.maxSpeed * 3.6, 1) + " km/h"),
+            ("FREINAGES", "\(stats.serviceBrakings) + \(stats.emergencyBrakings) FU"),
+            ("CYCLES PORTES", "\(stats.doorCycles)"),
+            ("PUISSANCE MAX.", number(stats.peakPower / 1000) + " kW"),
+            ("COURANT MAX.", number(stats.peakCurrent) + " A"),
+            ("TENSION LIGNE", number(stats.minVoltage) + "–" + number(stats.maxVoltage) + " V"),
+            ("COMPRESSEURS", "\(stats.compressorStarts) dém."),
+            ("T° BOBINAGES", number(stats.maxWinding) + " °C"),
+            ("T° RHÉOSTATS", number(stats.maxRheostat) + " °C"),
+            ("T° DISQUES", number(stats.maxDisc) + " °C"),
+            ("COMPTEUR", grouped(s.odometer) + " km")
+        ]
+        for (i, item) in figures.enumerated() {
+            let x = 22 + CGFloat(i % 4) * 152, y = 136 + CGFloat(i / 4) * 40
+            label(c, item.0, x, y, size: 10)
+            value(c, item.1, x, y + 18, size: 14, align: .left, maxWidth: 146)
+        }
+        c.line(from: CGPoint(x: 18, y: 258), to: CGPoint(x: w - 18, y: 258), Canvas.color(rule), width: 1)
+
+        // Where the motors' work went, at the rail.
+        label(c, "TRAVAIL À LA JANTE kWh", 22, 272, size: 11)
+        let kWh = { (joules: Double) in joules / 3.6e6 }
+        let kinetic = 0.5 * s.motion.mass * Rame.rotatingMass * s.motion.speed * s.motion.speed
+        let shares: [(String, Double, UInt32)] = [
+            ("MOTEURS", kWh(e.traction), accent), ("FREIN ÉLEC.", kWh(e.electricBraking), cyan), ("FREIN MÉCA.", kWh(e.friction), amber),
+            ("RÉSISTANCES", kWh(e.resistance), dim), ("DÉNIVELÉ", kWh(e.potential), e.potential < 0 ? green : amber), ("VITESSE", kWh(kinetic), text)
+        ]
+        let scale = max(kWh(e.traction), 1)
+        for (i, share) in shares.enumerated() {
+            let x = 22 + CGFloat(i % 3) * 204, y = 292 + CGFloat(i / 3) * 38
+            label(c, share.0, x, y, size: 10)
+            value(c, number(share.1, 1, signed: i == 4), x + 190, y, size: 14, color: share.2, align: .right)
+            centredBar(c, CGRect(x: x, y: y + 12, width: 190, height: 7), fraction: i == 0 ? share.1 / scale : -share.1 / scale, positive: share.2, negative: share.2)
         }
     }
 

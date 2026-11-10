@@ -36,19 +36,35 @@ struct StartPanel: View {
         PanelCard(width: 520) {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(spacing: 14) {
-                    LineBadge(size: 54)
+                    LineBadge(line: model.lineSummary, size: 54)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Cabine")
                             .font(.largeTitle.bold())
-                        Text("Ligne \(Line.designation) · Porte du Levant – Porte du Couchant")
+                        Text(verbatim: "Ligne \(model.lineSummary.designation) · \(model.lineSummary.firstTerminus) – \(model.lineSummary.lastTerminus)")
                             .foregroundStyle(.secondary)
                     }
                 }
 
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 14) {
                     GridRow {
-                        Text("Towards")
+                        Text("Line")
                             .gridColumnAlignment(.trailing)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Picker("Line", selection: Binding(get: { model.lineID }, set: { model.selectLine($0) })) {
+                                ForEach(LineCatalog.summaries) { line in
+                                    Text(verbatim: line.designation).tag(line.id)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            Text(verbatim: model.lineSummary.blurb)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    GridRow {
+                        Text("Towards")
                         Picker("Towards", selection: $model.direction) {
                             ForEach(Direction.allCases) { direction in
                                 Text(verbatim: model.line?.terminus(for: direction).name ?? "").tag(direction)
@@ -56,6 +72,9 @@ struct StartPanel: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                        // A segmented control keeps the titles it was made with, and the two directions are
+                        // the same two choices on every line: a new line has to be given a new control.
+                        .id(model.lineID)
                     }
                     GridRow {
                         Text("Start at")

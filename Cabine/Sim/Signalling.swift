@@ -31,14 +31,19 @@ extension Line {
 
     /// Slope along the direction of travel (rise over run).
     func grade(u: Double, direction: Direction) -> Double {
-        alignment.grade(at: chainage(u, direction)) * (direction == .west ? 1 : -1)
+        alignment.grade(at: chainage(u, direction)) * (direction == .forward ? 1 : -1)
+    }
+
+    /// Curvature of the track (1/m, either sign) at a distance travelled.
+    func curvature(u: Double, direction: Direction) -> Double {
+        alignment.curvature(at: chainage(u, direction))
     }
 
     /// Lowest permanent limit under a train whose nose is at `u`.
     func speedLimit(head u: Double, direction: Direction, length: Double = TrainSpec.length) -> Double {
         let a = chainage(u, direction), b = chainage(u - length, direction)
         let lo = min(a, b), hi = max(a, b)
-        var limit = Line.lineSpeed
+        var limit = lineSpeed
         for zone in speedZones where zone.end >= lo && zone.start <= hi { limit = min(limit, zone.limit) }
         return limit
     }
@@ -46,7 +51,7 @@ extension Line {
     /// Speed zones expressed along a direction of travel: (entry, exit, limit).
     func zones(in direction: Direction) -> [(entry: Double, exit: Double, limit: Double)] {
         let mapped = speedZones.map { zone -> (entry: Double, exit: Double, limit: Double) in
-            direction == .west ? (zone.start, zone.end, zone.limit) : (length - zone.end, length - zone.start, zone.limit)
+            direction == .forward ? (zone.start, zone.end, zone.limit) : (length - zone.end, length - zone.start, zone.limit)
         }
         return mapped.sorted { $0.entry < $1.entry }
     }
@@ -76,7 +81,7 @@ extension Line {
             }
         }
         positions.sort { $0.0 < $1.0 }
-        let prefix = direction == .west ? "A" : "B"
+        let prefix = direction == .forward ? "A" : "B"
         return positions.enumerated().map { i, item in
             SignalSpec(index: i, direction: direction, position: item.0, kind: item.1, name: String(format: "%@ %02d", prefix, i + 1))
         }

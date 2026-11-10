@@ -20,19 +20,24 @@ final class RollingStock {
     let middleCar: GPUMesh
     let cabCar: GPUMesh
     let lamps: GPUMesh
+    /// The stripe and the roundel on the front, which take the line's colour and figure.
+    private let materials: MaterialLibrary
+    private let textures: TextureFactory
+    private let stripe: UInt16
+    private let badge: MTLTexture?
 
     private struct Paints {
         var body: UInt16, skirt: UInt16, roof: UInt16, door: UInt16, stripe: UInt16
         var glass: UInt16, windowLit: UInt16, tyre: UInt16, under: UInt16, lamp: UInt16, badge: UInt16
     }
 
-    init?(materials: MaterialLibrary, renderer: Renderer, textures: TextureFactory, signage: Signage) {
+    init?(line: Line, materials: MaterialLibrary, renderer: Renderer, textures: TextureFactory) {
         let paints = Paints(
             body: materials.add(color: Vec3(0.80, 0.80, 0.78), layer: .paint),
             skirt: materials.add(color: Vec3(0.09, 0.095, 0.10), layer: .paint),
             roof: materials.add(color: Vec3(0.30, 0.31, 0.32), roughness: 1.6, layer: .paint),
             door: materials.add(color: srgb(0x12355B), layer: .paint),
-            stripe: materials.add(color: srgb(0xE4572E), layer: .paint),
+            stripe: materials.add(color: srgb(line.colour), layer: .paint),
             glass: materials.add(color: Vec3(0.008, 0.01, 0.012), roughness: 0.07),
             windowLit: materials.add(color: Vec3(0.12, 0.12, 0.12), roughness: 0.12, emissive: Vec3(0.85, 0.85, 0.85),
                                      flags: MATERIAL_FLAG_DECAL_ALBEDO | MATERIAL_FLAG_DECAL_EMISSIVE),
@@ -42,7 +47,12 @@ final class RollingStock {
             badge: materials.add(color: Vec3(1, 1, 1), roughness: 0.4, emissive: Vec3(0.9, 0.9, 0.9),
                                  flags: MATERIAL_FLAG_DECAL_ALBEDO | MATERIAL_FLAG_DECAL_EMISSIVE))
         let interior = RollingStock.interiorTexture(textures: textures, renderer: renderer)
-        let badge = signage.lineBadge(color: 0xE4572E)
+        let roundel = textures.make(width: 256, height: 256, label: "badge") { Signage.drawLineBadge($0, line: line) }
+        let badge = roundel.map(renderer.registerTexture) ?? -1
+        self.materials = materials
+        self.textures = textures
+        stripe = paints.stripe
+        self.badge = roundel
 
         guard let middle = renderer.makeMesh(RollingStock.buildCar(cab: false, paints: paints, interior: interior, badge: badge), label: "car.middle"),
               let cab = renderer.makeMesh(RollingStock.buildCar(cab: true, paints: paints, interior: interior, badge: badge), label: "car.cab"),
@@ -51,6 +61,12 @@ final class RollingStock {
         middleCar = middle
         cabCar = cab
         lamps = lampMesh
+    }
+
+    /// Repaints the trains for another line.
+    func show(_ line: Line) {
+        materials.setColor(stripe, srgb(line.colour))
+        if let badge { textures.update(badge) { Signage.drawLineBadge($0, line: line) } }
     }
 
     /// A strip of saloon interior seen through the windows: light walls, seat backs, poles and a few heads.
