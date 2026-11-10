@@ -1,0 +1,402 @@
+//
+//  Cab.swift
+//  Cabine
+//
+//  Runtime behaviour of the driver's cab: the logical position of every control, spring animation of the
+//  moving parts, lamp and display updates, and ray picking for the pointer.
+//
+
+import Foundation
+import Metal
+import CoreGraphics
+import simd
+
+/// What the two desk displays show. Filled in by the game every frame; redrawn only when it changes.
+struct CabDisplayData: Equatable {
+    var clock = "00:00:00"
+    var destination = ""
+    var nextStop = ""
+    var distance = ""
+    var departure = ""
+    var delay = ""
+    var delayIsLate = false
+    var notch = "0"
+    var limit = ""
+    var mode = "CM"
+    var message = ""
+    var terminus = false
+
+    var doorsLeftOpen: Float = 0        // 0 closed … 1 fully open
+    var doorsRightOpen: Float = 0
+    var doorStatus = "PORTES FERMÉES"
+    var platformSide = ""
+    var passengers = 0
+    var boarding: Float = 0             // 0 … 1 progress of the station stop
+    var atPlatform = false
+
+    var technicalPage = TechnicalPage.doors
+    var servicePage = ServicePage.service
+    /// Counts up a few times a second, so that pages of measurements keep themselves fresh.
+    var refresh = 0
+
+    /// The part of this the technical display depends on with its present page.
+    var technicalFace: CabDisplayData {
+        var face = CabDisplayData()
+        face.technicalPage = technicalPage
+        if technicalPage.isLive {
+            face.refresh = refresh
+        } else {
+            face.doorsLeftOpen = doorsLeftOpen
+            face.doorsRightOpen = doorsRightOpen
+            face.doorStatus = doorStatus
+            face.platformSide = platformSide
+            face.passengers = passengers
+            face.boarding = boarding
+            face.atPlatform = atPlatform
+        }
+        return face
+    }
+
+    /// The part of this the service display depends on with its present page.
+    var serviceFace: CabDisplayData {
+        var face = CabDisplayData()
+        face.servicePage = servicePage
+        if servicePage.isLive {
+            face.refresh = refresh
+        } else {
+            face.clock = clock
+            face.destination = destination
+            face.nextStop = nextStop
+            face.distance = distance
+            face.departure = departure
+            face.delay = delay
+            face.delayIsLate = delayIsLate
+            face.notch = notch
+            face.limit = limit
+            face.mode = mode
+            face.message = message
+            face.terminus = terminus
+        }
+        return face
+    }
+}
+
+@MainActor
+final class Cab {
+    private(set) var model: CabModel
+    private let library: MaterialLibrary
+    private let textures: TextureFactory
+
+    // MARK: Control positions (written by input, read by the simulation)
+
+    /// Detent the lever rests in: +4 full power … 0 … -5 full service brake, -6 emergency.
+    var notch = 0
+    /// Continuous lever position in notch units; differs from `notch` only while the lever is being dragged.
+    var leverTravel: Float = 0
+    var isDraggingLever = false
+    /// 0 = AR (reverse), 1 = N, 2 = AV (forward)
+    var reverser = 2
+    /// 0 = CM (manual), 1 = PA (automatic between stations), 2 = CA (fully automatic); see `DrivingMode`
+    var mode = 0
+    var headlights = true
+    var cabLight = false
+    /// 0 off, 1 dim, 2 bright
+    var panelLight = 1
+    var emergencyLatched = false
+    /// Pages showing on the two displays.
+    var technicalPage = TechnicalPage.doors
+    var servicePage = ServicePage.service
+    private(set) var pressed: Set<CabControlID> = []
+
+    // MARK: Indications (written by the simulation)
+
+    var speedKmh: Float = 0
+    var mainReservoirBar: Float = 8.6
+    var brakeCylinderBar: Float = 0
+    var tractionAmps: Float = 0
+    var lampLevels = [Float](repeating: 0, count: CabLamp.allCases.count)
+    var buttonLevels: [CabControlID: Float] = [:]
+    var display = CabDisplayData()
+    /// Latest state of the train's systems, for the pages that show it.
+    var systems: TrainSystems?
+
+    var hovered: CabControlID?
+    /// 0 in a dark tunnel … 1 in a brightly lit station; lamps and displays are driven harder in bright surroundings.
+    var ambientLevel: Float = 0
+
+    // MARK: Animation state
+
+    private var springs: [Int: Spring] = [:]            // per node index
+    private var needleSprings: [Spring]
+    private var drawnTechnical: CabDisplayData?
+    private var drawnService: CabDisplayData?
+    private var serviceDrawnLast = false
+    private var displayTimer: Float = 0
+    private var hoverLevels: [CabControlID: Float] = [:]
+
+    /// Colours of the illuminated push buttons when lit.
+    private static let buttonColors: [CabControlID: Vec3] = [
+        .vigilance: Vec3(0.15, 0.4, 1.0), .depart: Vec3(1.0, 0.95, 0.85), .doorOpenLeft: Vec3(0.15, 1.0, 0.3),
+        .doorOpenRight: Vec3(0.15, 1.0, 0.3), .doorClose: Vec3(1.0, 0.12, 0.05),
+        .technicalPrevious: Vec3(1.0, 0.72, 0.45), .technicalNext: Vec3(1.0, 0.72, 0.45),
+        .servicePrevious: Vec3(1.0, 0.72, 0.45), .serviceNext: Vec3(1.0, 0.72, 0.45)
+    ]
+
+    init?(materials: MaterialLibrary, renderer: Renderer, textures: TextureFactory) {
+        let builder = CabBuilder(materials: materials, renderer: renderer, textures: textures)
+        guard let model = builder.build() else { return nil }
+        self.model = model
+        library = materials
+        self.textures = textures
+        needleSprings = CabNeedle.allCases.map { _ in Spring(0) }
+        for control in model.controls { springs[control.node] = Spring(0) }
+        leverTravel = Float(notch)
+        snapAnimation()
+    }
+
+    func control(_ id: CabControlID) -> CabControl? {
+        model.controls.first { $0.id == id }
+    }
+
+    // MARK: Input
+
+    func setPressed(_ id: CabControlID, _ down: Bool) {
+        if down { pressed.insert(id) } else { pressed.remove(id) }
+    }
+
+    func isPressed(_ id: CabControlID) -> Bool { pressed.contains(id) }
+
+    /// Moves the lever by whole detents.
+    func stepNotch(_ delta: Int) {
+        notch = clamp(notch + delta, CabGeometry.notchRange.lowerBound, CabGeometry.notchRange.upperBound)
+        leverTravel = Float(notch)
+    }
+
+    func setNotch(_ value: Int) {
+        notch = clamp(value, CabGeometry.notchRange.lowerBound, CabGeometry.notchRange.upperBound)
+        leverTravel = Float(notch)
+    }
+
+    /// Continuous movement while dragging; the lever falls into the nearest detent as it passes.
+    func dragLever(by notches: Float) {
+        leverTravel = clamp(leverTravel + notches, Float(CabGeometry.notchRange.lowerBound), Float(CabGeometry.notchRange.upperBound))
+        notch = Int(leverTravel.rounded())
+    }
+
+    func endLeverDrag() {
+        isDraggingLever = false
+        leverTravel = Float(notch)
+    }
+
+    /// Turns to the next or previous page of a display, going round at the ends.
+    func turnTechnicalPage(by delta: Int) {
+        let count = TechnicalPage.allCases.count
+        technicalPage = TechnicalPage(rawValue: ((technicalPage.rawValue + delta) % count + count) % count) ?? .doors
+    }
+
+    func turnServicePage(by delta: Int) {
+        let count = ServicePage.allCases.count
+        servicePage = ServicePage(rawValue: ((servicePage.rawValue + delta) % count + count) % count) ?? .service
+    }
+
+    /// Cycles a rotary control. Returns true when the position changed.
+    @discardableResult
+    func stepRotary(_ id: CabControlID, by delta: Int) -> Bool {
+        switch id {
+        case .reverser:
+            let v = clamp(reverser + delta, 0, 2)
+            defer { reverser = v }
+            return v != reverser
+        case .modeSelector:
+            let v = clamp(mode + delta, 0, 2)
+            defer { mode = v }
+            return v != mode
+        case .headlights:
+            let v = delta > 0
+            defer { headlights = v }
+            return v != headlights
+        case .cabLight:
+            let v = delta > 0
+            defer { cabLight = v }
+            return v != cabLight
+        case .panelLight:
+            let v = clamp(panelLight + delta, 0, 2)
+            defer { panelLight = v }
+            return v != panelLight
+        default:
+            return false
+        }
+    }
+
+    /// Position index of a rotary control.
+    func rotaryPosition(_ id: CabControlID) -> Int {
+        switch id {
+        case .reverser: reverser
+        case .modeSelector: mode
+        case .headlights: headlights ? 1 : 0
+        case .cabLight: cabLight ? 1 : 0
+        case .panelLight: panelLight
+        default: 0
+        }
+    }
+
+    // MARK: Animation
+
+    private func target(for control: CabControl) -> Float {
+        switch control.kind {
+        case .lever:
+            return -CabGeometry.leverAngle(forNotch: leverTravel)
+        case .momentary:
+            return pressed.contains(control.id) ? -0.0034 : 0
+        case let .rotary(angles):
+            let index = clamp(rotaryPosition(control.id), 0, angles.count - 1)
+            return -angles[index]
+        case .mushroom:
+            return emergencyLatched ? -0.0085 : 0
+        }
+    }
+
+    private func needleTarget(_ needle: CabNeedle) -> Float {
+        switch needle {
+        case .speed: -GaugeScale.speed(speedKmh)
+        case .mainReservoir: -GaugeScale.pressure(mainReservoirBar)
+        case .brakeCylinder: -GaugeScale.pressure(brakeCylinderBar)
+        case .current: -GaugeScale.current(tractionAmps)
+        }
+    }
+
+    /// Jumps every moving part to its target (used after loading or teleporting).
+    func snapAnimation() {
+        for control in model.controls {
+            let t = target(for: control)
+            springs[control.node]?.snap(t)
+            model.nodes[control.node].value = t
+        }
+        for needle in CabNeedle.allCases {
+            let t = needleTarget(needle)
+            needleSprings[needle.rawValue].snap(t)
+            model.nodes[model.needles[needle.rawValue]].value = t
+        }
+    }
+
+    func update(dt: Float) {
+        for control in model.controls {
+            guard var spring = springs[control.node] else { continue }
+            spring.target = target(for: control)
+            switch control.kind {
+            case .lever: spring.update(dt: dt, frequency: isDraggingLever ? 16 : 7, damping: isDraggingLever ? 1 : 0.62)
+            case .momentary: spring.update(dt: dt, frequency: 22, damping: 0.7)
+            case .rotary: spring.update(dt: dt, frequency: 11, damping: 0.6)
+            case .mushroom: spring.update(dt: dt, frequency: 16, damping: 0.55)
+            }
+            springs[control.node] = spring
+            model.nodes[control.node].value = spring.value
+        }
+        for needle in CabNeedle.allCases {
+            var spring = needleSprings[needle.rawValue]
+            spring.target = needleTarget(needle)
+            spring.update(dt: dt, frequency: needle == .speed ? 2.6 : 3.4, damping: 0.85)
+            needleSprings[needle.rawValue] = spring
+            model.nodes[model.needles[needle.rawValue]].value = spring.value
+        }
+        for id in CabControlID.allCases {
+            let goal: Float = hovered == id ? 1 : 0
+            let current = hoverLevels[id] ?? 0
+            hoverLevels[id] = current + (goal - current) * damp(18, dt)
+        }
+        updateMaterials()
+        displayTimer -= dt
+        if displayTimer <= 0 && redrawDisplay() { displayTimer = 0.1 }
+    }
+
+    /// Lamp levels, button illumination and instrument lighting are expressed through emissive materials.
+    private func updateMaterials() {
+        let m = model.materials
+        for lamp in CabLamp.allCases {
+            let level = lampLevels[lamp.rawValue]
+            library.setEmissive(m.lamps[lamp.rawValue], lamp.color * (level * (1.5 + 3.0 * ambientLevel)))
+        }
+        for (id, material) in m.buttonCaps {
+            let color = Cab.buttonColors[id] ?? Vec3(1, 1, 1)
+            library.setEmissive(material, color * ((buttonLevels[id] ?? 0) * (1.3 + 2.6 * ambientLevel)))
+        }
+        let panel: Float = panelLight == 0 ? 0 : (panelLight == 1 ? 0.045 : 0.13)
+        let warm = lightTint(3300, strength: 0.7)
+        library.setEmissive(m.dialFace, warm * panel)
+        library.setEmissive(m.needleWhite, warm * panel * 1.3)
+        library.setEmissive(m.needleRed, Vec3(1, 0.22, 0.08) * panel * 1.6)
+        library.setEmissive(m.domeLamp, cabLight ? lightTint(4000) * 9 : .zero)
+        let screenLevel: Float = panelLight == 0 ? 0.35 : (panelLight == 1 ? 0.6 : 0.95)
+        library.setEmissive(m.screen, Vec3(repeating: screenLevel * (1 + 2.2 * ambientLevel)))
+    }
+
+    /// Intensity of the shadow-casting ceiling lamp (plus a faint desk wash from the instrument lighting).
+    var lampColor: Vec3 {
+        var c = Vec3.zero
+        if cabLight { c += lightTint(4000) * 14 }
+        if panelLight > 0 { c += lightTint(3300, strength: 0.7) * (panelLight == 1 ? 1.5 : 3.4) }
+        return c
+    }
+
+    // MARK: Drawing
+
+    func drawItems(cabToCamera: Mat4, lights: [UInt32]) -> [DrawItem] {
+        var items: [DrawItem] = []
+        items.reserveCapacity(model.nodes.count + 1)
+        items.append(DrawItem(mesh: model.staticMesh, model: cabToCamera, space: SPACE_CAB, lights: lights))
+        for node in model.nodes {
+            let highlight = node.control.flatMap { hoverLevels[$0] } ?? 0
+            items.append(DrawItem(mesh: node.mesh, model: cabToCamera * node.transform, space: SPACE_CAB, lights: lights, highlight: highlight))
+        }
+        return items
+    }
+
+    // MARK: Picking
+
+    /// Centre of a control's pick sphere in cab space.
+    func hitCenter(_ control: CabControl) -> Vec3 {
+        model.nodes[control.node].transform.transformPoint(control.hitCenter)
+    }
+
+    /// Nearest control hit by a ray given in cab space.
+    func pick(origin: Vec3, direction: Vec3) -> CabControlID? {
+        var best: (CabControlID, Float)?
+        for control in model.controls {
+            let c = hitCenter(control)
+            let oc = origin - c
+            let b = simd_dot(oc, direction)
+            let disc = b * b - (simd_dot(oc, oc) - control.hitRadius * control.hitRadius)
+            if disc < 0 { continue }
+            let t = -b - sqrt(disc)
+            if t > 0, best == nil || t < best!.1 { best = (control.id, t) }
+        }
+        return best?.0
+    }
+
+    // MARK: Displays
+
+    /// Redraws whichever display has something new to show: one a call, taking turns, so that the two never
+    /// land in the same frame. Returns true when it drew.
+    private func redrawDisplay() -> Bool {
+        let d = display
+        let technical = d.technicalFace, service = d.serviceFace
+        let technicalStale = technical != drawnTechnical, serviceStale = service != drawnService
+        if technicalStale && (serviceDrawnLast || !serviceStale) {
+            drawnTechnical = technical
+            serviceDrawnLast = false
+            if let screen = model.doorScreen {
+                textures.update(screen, scale: CabPages.scale) { c in CabPages.drawTechnical(c, d, systems) }
+            }
+            return true
+        }
+        if serviceStale {
+            drawnService = service
+            serviceDrawnLast = true
+            if let screen = model.infoScreen {
+                textures.update(screen, scale: CabPages.scale) { c in CabPages.drawService(c, d, systems) }
+            }
+            return true
+        }
+        return false
+    }
+}

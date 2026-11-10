@@ -1,0 +1,4976 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ %% returned to the line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %% restitués à la ligne"
+          }
+        }
+      }
+    },
+    "%@ A through them": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ A au captage"
+          }
+        }
+      }
+    },
+    "%@ V at the shoes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ V aux frotteurs"
+          }
+        }
+      }
+    },
+    "%@ aboard": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ à bord"
+          }
+        }
+      }
+    },
+    "%@ early": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ d’avance"
+          }
+        }
+      }
+    },
+    "%@ kN at the rail": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kN à la jante"
+          }
+        }
+      }
+    },
+    "%@ kW from the line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kW prélevés sur la ligne"
+          }
+        }
+      }
+    },
+    "%@ kWh/km net": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kWh/km nets"
+          }
+        }
+      }
+    },
+    "%@ km on the set": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ km au compteur"
+          }
+        }
+      }
+    },
+    "%@ late": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de retard"
+          }
+        }
+      }
+    },
+    "%@ m long": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ m trop loin"
+          }
+        }
+      }
+    },
+    "%@ m short": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ m trop court"
+          }
+        }
+      }
+    },
+    "%@ past": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trop loin"
+          }
+        }
+      }
+    },
+    "%@ was not served": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’a pas été desservie"
+          }
+        }
+      }
+    },
+    "%@, %@ · +%lld points": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@ · +%lld points"
+          }
+        }
+      }
+    },
+    "%@, %@, %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@, %@"
+          }
+        }
+      }
+    },
+    "%@, %lld metres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %lld mètres"
+          }
+        }
+      }
+    },
+    "%@: passengers are boarding. Wait for the DÉPART lamp.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ : les voyageurs montent. Attendez le voyant DÉPART."
+          }
+        }
+      }
+    },
+    "%lld kilometres per hour": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld kilomètres à l’heure"
+          }
+        }
+      }
+    },
+    "100%": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100 %"
+          }
+        }
+      }
+    },
+    "400 V three-phase (kW)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "400 V triphasé (kW)"
+          }
+        }
+      }
+    },
+    "50%": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "50 %"
+          }
+        }
+      }
+    },
+    "67%": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "67 %"
+          }
+        }
+      }
+    },
+    "72 V DC (kW)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "72 V continu (kW)"
+          }
+        }
+      }
+    },
+    "75%": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "75 %"
+          }
+        }
+      }
+    },
+    "750 V Supply": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alimentation 750 V"
+          }
+        }
+      }
+    },
+    "A difficult run": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un parcours difficile"
+          }
+        }
+      }
+    },
+    "A solid service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un service solide"
+          }
+        }
+      }
+    },
+    "A · X · B": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A · X · B"
+          }
+        }
+      }
+    },
+    "Accuracy": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Précision"
+          }
+        }
+      }
+    },
+    "Acknowledge Vigilance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acquitter la vigilance"
+          }
+        }
+      }
+    },
+    "Acknowledge the vigilance device when its lamp flashes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acquittez la veille automatique lorsque son voyant clignote."
+          }
+        }
+      }
+    },
+    "Adds the driver vigilance device and a tighter timetable.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute la veille automatique et un horaire plus serré."
+          }
+        }
+      }
+    },
+    "Air around the train": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Air autour de la rame"
+          }
+        }
+      }
+    },
+    "Air springs, front (bar)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coussins d’air avant (bar)"
+          }
+        }
+      }
+    },
+    "Air springs, rear (bar)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coussins d’air arrière (bar)"
+          }
+        }
+      }
+    },
+    "Ambient occlusion in the cab": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Occlusion ambiante dans la cabine"
+          }
+        }
+      }
+    },
+    "Arrival": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrivée"
+          }
+        }
+      }
+    },
+    "Arrived at %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrivée à %@"
+          }
+        }
+      }
+    },
+    "Aspects": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspects"
+          }
+        }
+      }
+    },
+    "Asynchronous PWM": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLI asynchrone"
+          }
+        }
+      }
+    },
+    "At platform": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À quai"
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique"
+          }
+        }
+      }
+    },
+    "Automatic driving": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilotage automatique"
+          }
+        }
+      }
+    },
+    "Automatic driving engaged": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilotage automatique enclenché"
+          }
+        }
+      }
+    },
+    "Automatic driving is unavailable during an emergency brake application": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilotage automatique indisponible pendant un freinage d’urgence"
+          }
+        }
+      }
+    },
+    "Automatic driving released: press DÉPART (D) to hand control back": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduite automatique relâchée : appuyez sur DÉPART (D) pour rendre la main au train"
+          }
+        }
+      }
+    },
+    "Automatic driving released: you have control": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilotage automatique relâché : vous avez la main"
+          }
+        }
+      }
+    },
+    "Automatic picks a resolution that suits the window and display. Lower values run cooler and use less energy.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le mode automatique choisit une résolution adaptée à la fenêtre et à l’écran. Des valeurs plus basses chauffent moins et consomment moins d’énergie."
+          }
+        }
+      }
+    },
+    "Auxiliaries": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auxiliaires"
+          }
+        }
+      }
+    },
+    "Auxiliary Supplies": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alimentations auxiliaires"
+          }
+        }
+      }
+    },
+    "Batteries": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batteries"
+          }
+        }
+      }
+    },
+    "Batteries %@ V": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batteries %@ V"
+          }
+        }
+      }
+    },
+    "Bearing (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roulement (°C)"
+          }
+        }
+      }
+    },
+    "Bearings (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roulements (°C)"
+          }
+        }
+      }
+    },
+    "Blocked": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqué"
+          }
+        }
+      }
+    },
+    "Boarding is complete. Close the doors (C).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La montée est terminée. Fermez les portes (C)."
+          }
+        }
+      }
+    },
+    "Bogie": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bogie"
+          }
+        }
+      }
+    },
+    "Bogies": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bogies"
+          }
+        }
+      }
+    },
+    "Brake Cylinders, Last Two Minutes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cylindres de frein, deux dernières minutes"
+          }
+        }
+      }
+    },
+    "Brake applications": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freinages"
+          }
+        }
+      }
+    },
+    "Brake early and gently. From 60 km/h, F3 needs about 170 m to stop. Ease off as the train slows so that it comes to rest smoothly at the marker: passengers notice a harsh stop, and so does your comfort score.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freinez tôt et en douceur. À 60 km/h, il faut environ 170 m pour s’arrêter en F3. Desserrez à mesure que le train ralentit afin qu’il s’immobilise sans à-coup au repère : les voyageurs remarquent un arrêt brutal, et votre note de confort aussi."
+          }
+        }
+      }
+    },
+    "Brakes released. Proceed with caution.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freins desserrés. Reprenez la marche avec prudence."
+          }
+        }
+      }
+    },
+    "Braking": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freinage"
+          }
+        }
+      }
+    },
+    "Braking Effort": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effort de freinage"
+          }
+        }
+      }
+    },
+    "Breaker": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disjoncteur"
+          }
+        }
+      }
+    },
+    "Burnt in the rheostats": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dissipée dans les rhéostats"
+          }
+        }
+      }
+    },
+    "By Car": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par voiture"
+          }
+        }
+      }
+    },
+    "CM: you drive. PA: the train drives itself between stations and you work the doors. CA: it runs the whole service by itself.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CM : vous conduisez. PA : le train roule seul entre les stations et vous gérez les portes. CA : il assure seul tout le service."
+          }
+        }
+      }
+    },
+    "CONDUITE selector on %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commutateur CONDUITE sur %@"
+          }
+        }
+      }
+    },
+    "Cab Light": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éclairage de la cabine"
+          }
+        }
+      }
+    },
+    "Cab air conditioning": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Climatisation de la cabine"
+          }
+        }
+      }
+    },
+    "Cab light": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éclairage de la cabine"
+          }
+        }
+      }
+    },
+    "Cab movement": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouvements de la cabine"
+          }
+        }
+      }
+    },
+    "Cab movement sways the view as the train accelerates, brakes and takes curves. It is always off when Reduce Motion is on in System Settings.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mouvements de la cabine font osciller la vue lorsque le train accélère, freine et prend les courbes. Ils sont toujours désactivés lorsque « Réduire les animations » est activé dans Réglages Système."
+          }
+        }
+      }
+    },
+    "Cab temperature": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Température de la cabine"
+          }
+        }
+      }
+    },
+    "Cabine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cabine"
+          }
+        }
+      }
+    },
+    "Cabine Can't Start": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de démarrer Cabine"
+          }
+        }
+      }
+    },
+    "Cabine Help": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aide de Cabine"
+          }
+        }
+      }
+    },
+    "Capacity": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capacité"
+          }
+        }
+      }
+    },
+    "Car": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voiture"
+          }
+        }
+      }
+    },
+    "Caution": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avertissement"
+          }
+        }
+      }
+    },
+    "Caution. The next signal is at danger: be ready to stop at it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avertissement. Le signal suivant est fermé : soyez prêt à vous y arrêter."
+          }
+        }
+      }
+    },
+    "Change Driving Mode": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer de mode de conduite"
+          }
+        }
+      }
+    },
+    "Charge (%)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Charge (%)"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voie libre"
+          }
+        }
+      }
+    },
+    "Clear. Proceed at line speed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voie libre. Roulez à la vitesse de la ligne."
+          }
+        }
+      }
+    },
+    "Click buttons, click either side of a selector to turn it, and drag or scroll over the controller to move it. Controls glow and show their name when the pointer is over them.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur les boutons, cliquez d’un côté ou de l’autre d’un commutateur pour le tourner, et faites glisser ou défiler sur le manipulateur pour le déplacer. Les commandes s’illuminent et affichent leur nom au passage du pointeur."
+          }
+        }
+      }
+    },
+    "Close Doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer les portes"
+          }
+        }
+      }
+    },
+    "Close doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermeture des portes"
+          }
+        }
+      }
+    },
+    "Close the doors before departure": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermez les portes avant le départ"
+          }
+        }
+      }
+    },
+    "Closed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermé"
+          }
+        }
+      }
+    },
+    "Closed and locked": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermées et verrouillées"
+          }
+        }
+      }
+    },
+    "Coasting": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marche sur l’erre"
+          }
+        }
+      }
+    },
+    "Collection from the Guide Bars": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captage sur les barres de guidage"
+          }
+        }
+      }
+    },
+    "Collector Shoes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frotteurs"
+          }
+        }
+      }
+    },
+    "Collision with the train ahead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collision avec le train précédent"
+          }
+        }
+      }
+    },
+    "Collision! The service is terminated.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collision ! Le service est interrompu."
+          }
+        }
+      }
+    },
+    "Comfort": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confort"
+          }
+        }
+      }
+    },
+    "Commercial speed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse commerciale"
+          }
+        }
+      }
+    },
+    "Compressed Air": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Air comprimé"
+          }
+        }
+      }
+    },
+    "Compressor %@ started": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compresseur %@ en marche"
+          }
+        }
+      }
+    },
+    "Compressor %@ stopped": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compresseur %@ à l’arrêt"
+          }
+        }
+      }
+    },
+    "Compressor running": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compresseur en marche"
+          }
+        }
+      }
+    },
+    "Compressor starts": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrages des compresseurs"
+          }
+        }
+      }
+    },
+    "Compressors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compresseurs"
+          }
+        }
+      }
+    },
+    "Compressors at rest": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compresseurs à l’arrêt"
+          }
+        }
+      }
+    },
+    "Controller": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manipulateur"
+          }
+        }
+      }
+    },
+    "Controller Back": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manipulateur vers l’arrière"
+          }
+        }
+      }
+    },
+    "Controller Forward": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manipulateur vers l’avant"
+          }
+        }
+      }
+    },
+    "Controller forward (right) and back (left)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manipulateur vers l’avant (droite) et vers l’arrière (gauche)"
+          }
+        }
+      }
+    },
+    "Controller to neutral": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manipulateur au point mort"
+          }
+        }
+      }
+    },
+    "Controls": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commandes"
+          }
+        }
+      }
+    },
+    "Current (A)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courant (A)"
+          }
+        }
+      }
+    },
+    "Cycles": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cycles"
+          }
+        }
+      }
+    },
+    "Cycles this service: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cycles pendant ce service : %lld"
+          }
+        }
+      }
+    },
+    "Cylinders": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cylindres"
+          }
+        }
+      }
+    },
+    "Cylinders %@ bar": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cylindres %@ bar"
+          }
+        }
+      }
+    },
+    "Cylinders (bar)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cylindres (bar)"
+          }
+        }
+      }
+    },
+    "Delivery (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refoulement (°C)"
+          }
+        }
+      }
+    },
+    "Depart": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Départ"
+          }
+        }
+      }
+    },
+    "Departed %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Départ de %@"
+          }
+        }
+      }
+    },
+    "Departed %lld seconds early": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Départ avec %lld secondes d’avance"
+          }
+        }
+      }
+    },
+    "Departs in %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Départ dans %@"
+          }
+        }
+      }
+    },
+    "Departure due": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Départ imminent"
+          }
+        }
+      }
+    },
+    "Desk displays": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrans du pupitre"
+          }
+        }
+      }
+    },
+    "Did not stop at %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas d’arrêt à %@"
+          }
+        }
+      }
+    },
+    "Direction of travel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sens de marche"
+          }
+        }
+      }
+    },
+    "Direction of travel: reverse, neutral or forward. Traction needs a direction.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sens de marche : arrière, neutre ou avant. La traction exige un sens de marche."
+          }
+        }
+      }
+    },
+    "Disc brakes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freins à disques"
+          }
+        }
+      }
+    },
+    "Discs (kN)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disques (kN)"
+          }
+        }
+      }
+    },
+    "Discs (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disques (°C)"
+          }
+        }
+      }
+    },
+    "Displays": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrans"
+          }
+        }
+      }
+    },
+    "Distance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance"
+          }
+        }
+      }
+    },
+    "Door": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Porte"
+          }
+        }
+      }
+    },
+    "Door Operators": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mécanismes de porte"
+          }
+        }
+      }
+    },
+    "Door State": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "État des portes"
+          }
+        }
+      }
+    },
+    "Door cycles": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cycles de portes"
+          }
+        }
+      }
+    },
+    "Doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes"
+          }
+        }
+      }
+    },
+    "Doors closed and locked": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes fermées et verrouillées"
+          }
+        }
+      }
+    },
+    "Doors closed before boarding finished": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes fermées avant la fin de la montée"
+          }
+        }
+      }
+    },
+    "Doors closed on boarding passengers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes fermées sur des voyageurs"
+          }
+        }
+      }
+    },
+    "Doors locked. Push the controller forward (W) to move off.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes verrouillées. Poussez le manipulateur vers l’avant (W) pour démarrer."
+          }
+        }
+      }
+    },
+    "Doors open": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes ouvertes"
+          }
+        }
+      }
+    },
+    "Doors opened away from a platform": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes ouvertes hors quai"
+          }
+        }
+      }
+    },
+    "Doors opened in the tunnel!": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes ouvertes en tunnel !"
+          }
+        }
+      }
+    },
+    "Doors opened off the platform": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes ouvertes en dehors du quai"
+          }
+        }
+      }
+    },
+    "Doors opened on the left": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture des portes à gauche"
+          }
+        }
+      }
+    },
+    "Doors opened on the right": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture des portes à droite"
+          }
+        }
+      }
+    },
+    "Doors opened on the track side!": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes ouvertes côté voie !"
+          }
+        }
+      }
+    },
+    "Doors opened on the wrong side": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes ouvertes du mauvais côté"
+          }
+        }
+      }
+    },
+    "Doors opened with part of the train off the platform": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes ouvertes avec une partie du train hors quai"
+          }
+        }
+      }
+    },
+    "Doors stay locked while the train is moving": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les portes restent verrouillées tant que le train roule"
+          }
+        }
+      }
+    },
+    "Doors, the train at a glance, traction, braking, air, supply, running gear and passengers.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes, synthèse de la rame, traction, freinage, air, alimentation, roulement et voyageurs."
+          }
+        }
+      }
+    },
+    "Drag anywhere outside a control to look around. Scroll or pinch to zoom.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faites glisser en dehors d’une commande pour regarder autour de vous. Faites défiler ou pincez pour zoomer."
+          }
+        }
+      }
+    },
+    "Drag anywhere outside a control to turn your head. Scroll or pinch to zoom in on the instruments. Press R to face forward again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faites glisser en dehors d’une commande pour tourner la tête. Faites défiler ou pincez pour zoomer sur les instruments. Appuyez sur R pour regarder de nouveau devant."
+          }
+        }
+      }
+    },
+    "Drag the lever, scroll over it, or use W and S (or the up and down arrow keys). N returns it to neutral.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faites glisser le levier, faites défiler dessus, ou utilisez W et S (ou les flèches haut et bas). N le ramène au point mort."
+          }
+        }
+      }
+    },
+    "Drawn from the line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prélevée sur la ligne"
+          }
+        }
+      }
+    },
+    "Drive": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduite"
+          }
+        }
+      }
+    },
+    "Drive Again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommencer"
+          }
+        }
+      }
+    },
+    "Driver took control": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprise en conduite manuelle"
+          }
+        }
+      }
+    },
+    "Driver's cab": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cabine de conduite"
+          }
+        }
+      }
+    },
+    "Driving": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduite"
+          }
+        }
+      }
+    },
+    "Driving Aids": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aides à la conduite"
+          }
+        }
+      }
+    },
+    "Driving aids add a speed readout, the current limit and the next signal above the cab view. Everything they show is also on the desk.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les aides à la conduite affichent la vitesse, la limite en vigueur et le prochain signal au-dessus de la vue. Toutes ces informations figurent aussi sur le pupitre."
+          }
+        }
+      }
+    },
+    "Driving mode": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode de conduite"
+          }
+        }
+      }
+    },
+    "Driving trailer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remorque avec cabine"
+          }
+        }
+      }
+    },
+    "Duty": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rôle"
+          }
+        }
+      }
+    },
+    "Each bogie runs on four nitrogen-filled load tyres, each beside a steel safety wheel, and is steered by four horizontal guide tyres bearing on the guide bars. Pressures rise as the tyres warm up. The set has run %@ km.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque bogie roule sur quatre pneus porteurs gonflés à l’azote, chacun doublé d’une roue de sécurité en acier, et est guidé par quatre pneus horizontaux qui s’appuient sur les barres de guidage. Les pressions montent à mesure que les pneus s’échauffent. La rame a parcouru %@ km."
+          }
+        }
+      }
+    },
+    "Each end car carries a static converter that turns 750 V into 400 V three-phase for the compressors and fans, and 72 V DC for lighting, control and the door operators. A battery floats on each one.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque voiture d’extrémité porte un convertisseur statique qui transforme le 750 V en 400 V triphasé pour les compresseurs et les ventilateurs, et en 72 V continu pour l’éclairage, la commande et les mécanismes de porte. Une batterie est maintenue en charge par chacun d’eux."
+          }
+        }
+      }
+    },
+    "Each motor car has one GTO inverter feeding the asynchronous motor of each of its bogies. Below base speed the inverter chops with fewer and fewer pulses as the frequency rises; above it the motors run on a plain six-step wave with weakened flux.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque motrice possède un onduleur à GTO qui alimente le moteur asynchrone de chacun de ses bogies. En dessous de la vitesse de base, l’onduleur découpe avec de moins en moins d’impulsions à mesure que la fréquence monte ; au-delà, les moteurs fonctionnent en pleine onde, à flux réduit."
+          }
+        }
+      }
+    },
+    "Each platform has a yellow stop marker near its far end and a painted bar on the platform edge. Stop with the marker beside your right-hand window. Within half a metre is a perfect stop.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque quai comporte un repère d’arrêt jaune près de son extrémité et une bande peinte sur le bord du quai. Arrêtez-vous avec le repère à hauteur de votre vitre de droite. À moins d’un demi-mètre, l’arrêt est parfait."
+          }
+        }
+      }
+    },
+    "Effort": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effort"
+          }
+        }
+      }
+    },
+    "Effort (kN)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effort (kN)"
+          }
+        }
+      }
+    },
+    "Effort at the rail": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effort à la jante"
+          }
+        }
+      }
+    },
+    "Electric %@ kN · discs %@ kN": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Électrique %@ kN · disques %@ kN"
+          }
+        }
+      }
+    },
+    "Electric brake": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frein électrique"
+          }
+        }
+      }
+    },
+    "Emergency Brake": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freinage d’urgence"
+          }
+        }
+      }
+    },
+    "Emergency applications": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freinages d’urgence"
+          }
+        }
+      }
+    },
+    "Emergency brake applied": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freinage d’urgence"
+          }
+        }
+      }
+    },
+    "Emergency brake released": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desserrage du frein d’urgence"
+          }
+        }
+      }
+    },
+    "Emergency stop": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt d’urgence"
+          }
+        }
+      }
+    },
+    "End Service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminer le service"
+          }
+        }
+      }
+    },
+    "End Service…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminer le service…"
+          }
+        }
+      }
+    },
+    "End this service?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminer ce service ?"
+          }
+        }
+      }
+    },
+    "Energy Since the Start of the Service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Énergie depuis le début du service"
+          }
+        }
+      }
+    },
+    "Energy and Statistics": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Énergie et statistiques"
+          }
+        }
+      }
+    },
+    "Entries: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrées : %lld"
+          }
+        }
+      }
+    },
+    "Events, Newest First": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Événements, du plus récent au plus ancien"
+          }
+        }
+      }
+    },
+    "Every car has three double-leaf doors a side, %@ m wide, worked by electric screw-drive operators from the 72 V supply.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque voiture compte trois portes à deux vantaux par face, larges de %@ m, manœuvrées par des mécanismes électriques à vis alimentés en 72 V."
+          }
+        }
+      }
+    },
+    "Every stop scores up to 100 points each for accuracy, punctuality and comfort. Penalties are deducted for passing a signal at danger, speeding, opening doors unsafely, shutting doors on boarding passengers and running through a station.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque arrêt rapporte jusqu’à 100 points pour la précision, la ponctualité et le confort. Des pénalités sanctionnent le franchissement d’un signal fermé, l’excès de vitesse, l’ouverture dangereuse des portes, la fermeture sur des voyageurs qui montent et le passage sans arrêt en station."
+          }
+        }
+      }
+    },
+    "Exceed a limit by more than 5 km/h and the SURVITESSE lamp flashes; by more than 10 km/h and the brakes are applied for you.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au-delà de 5 km/h au-dessus d’une limite, le voyant SURVITESSE clignote ; au-delà de 10 km/h, le freinage est déclenché automatiquement."
+          }
+        }
+      }
+    },
+    "Exemplary driving": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduite exemplaire"
+          }
+        }
+      }
+    },
+    "Expert": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expert"
+          }
+        }
+      }
+    },
+    "Face Forward": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regarder devant"
+          }
+        }
+      }
+    },
+    "Face forward": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regarder devant"
+          }
+        }
+      }
+    },
+    "Filter voltage (V)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tension filtre (V)"
+          }
+        }
+      }
+    },
+    "Flow": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flux"
+          }
+        }
+      }
+    },
+    "Frequency (Hz)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fréquence (Hz)"
+          }
+        }
+      }
+    },
+    "Front left": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avant gauche"
+          }
+        }
+      }
+    },
+    "Front right": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avant droit"
+          }
+        }
+      }
+    },
+    "Full wave": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pleine onde"
+          }
+        }
+      }
+    },
+    "Fully automatic driving engaged": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduite automatique enclenchée"
+          }
+        }
+      }
+    },
+    "Game Controller": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manette de jeu"
+          }
+        }
+      }
+    },
+    "Game controller": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manette de jeu"
+          }
+        }
+      }
+    },
+    "Gear oil (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huile du pont (°C)"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Général"
+          }
+        }
+      }
+    },
+    "Graphics": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphismes"
+          }
+        }
+      }
+    },
+    "Guide tyres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pneus de guidage"
+          }
+        }
+      }
+    },
+    "Guide tyres (bar)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pneus de guidage (bar)"
+          }
+        }
+      }
+    },
+    "Headlights": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phares"
+          }
+        }
+      }
+    },
+    "Heat in the discs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaleur dans les disques"
+          }
+        }
+      }
+    },
+    "Help": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aide"
+          }
+        }
+      }
+    },
+    "High": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande vitesse"
+          }
+        }
+      }
+    },
+    "Horn": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avertisseur"
+          }
+        }
+      }
+    },
+    "Hottest (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le plus chaud (°C)"
+          }
+        }
+      }
+    },
+    "Hottest disc": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disque le plus chaud"
+          }
+        }
+      }
+    },
+    "Hottest rheostat": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rhéostat le plus chaud"
+          }
+        }
+      }
+    },
+    "Hottest winding": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enroulement le plus chaud"
+          }
+        }
+      }
+    },
+    "Hours": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heures"
+          }
+        }
+      }
+    },
+    "How to Drive": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment conduire"
+          }
+        }
+      }
+    },
+    "In either mode, moving the controller or braking in an emergency hands control back to you. Under CA the DÉPART button flashes until you return the controller to 0 and press it to hand the train back.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans les deux modes, déplacer le manipulateur ou déclencher un freinage d’urgence vous rend la main. En CA, le bouton DÉPART clignote jusqu’à ce que vous rameniez le manipulateur à 0 et appuyiez dessus pour rendre la main au train."
+          }
+        }
+      }
+    },
+    "In the rheostats": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans les rhéostats"
+          }
+        }
+      }
+    },
+    "Input at 750 V (A)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrée 750 V (A)"
+          }
+        }
+      }
+    },
+    "Instrument Lighting": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éclairage du pupitre"
+          }
+        }
+      }
+    },
+    "Instrument lighting": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éclairage du pupitre"
+          }
+        }
+      }
+    },
+    "Inverter (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onduleur (°C)"
+          }
+        }
+      }
+    },
+    "Inverters": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onduleurs"
+          }
+        }
+      }
+    },
+    "Journal": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Journal"
+          }
+        }
+      }
+    },
+    "Keyboard": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clavier"
+          }
+        }
+      }
+    },
+    "Latches the emergency brake. Press again to release.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enclenche le freinage d’urgence. Appuyez de nouveau pour le relâcher."
+          }
+        }
+      }
+    },
+    "Lead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilote"
+          }
+        }
+      }
+    },
+    "Left": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche"
+          }
+        }
+      }
+    },
+    "Left %@ early": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Départ en avance de %@"
+          }
+        }
+      }
+    },
+    "Light bloom": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halo lumineux"
+          }
+        }
+      }
+    },
+    "Lighting": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éclairage"
+          }
+        }
+      }
+    },
+    "Ligne %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligne %@"
+          }
+        }
+      }
+    },
+    "Ligne %@ towards %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligne %@ direction %@"
+          }
+        }
+      }
+    },
+    "Ligne %@ · Porte du Levant – Porte du Couchant": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligne %@ · Porte du Levant – Porte du Couchant"
+          }
+        }
+      }
+    },
+    "Ligne 21 is invented, but the train is not: its systems are modelled on the RATP's MP 89 CC in the five-car formation of Ligne 6. Two driving trailers carry the compressors, static converters and batteries; three motor cars each have a GTO inverter and one asynchronous motor on each bogie, fed at 750 V from the guide bars.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La ligne 21 est imaginaire, mais pas le train : ses systèmes sont modélisés sur le MP 89 CC de la RATP dans sa composition à cinq voitures de la ligne 6. Deux remorques avec cabine portent les compresseurs, les convertisseurs statiques et les batteries ; trois motrices possèdent chacune un onduleur à GTO et un moteur asynchrone par bogie, alimentés en 750 V par les barres de guidage."
+          }
+        }
+      }
+    },
+    "Line %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligne %@"
+          }
+        }
+      }
+    },
+    "Line Breakers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disjoncteurs"
+          }
+        }
+      }
+    },
+    "Line Voltage, Last Two Minutes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tension ligne, deux dernières minutes"
+          }
+        }
+      }
+    },
+    "Line current": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courant de ligne"
+          }
+        }
+      }
+    },
+    "Line current (A)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courant de ligne (A)"
+          }
+        }
+      }
+    },
+    "Line not receptive: rheostatic braking": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligne non réceptive : freinage rhéostatique"
+          }
+        }
+      }
+    },
+    "Line receptivity": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réceptivité de la ligne"
+          }
+        }
+      }
+    },
+    "Line voltage": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tension ligne"
+          }
+        }
+      }
+    },
+    "Line voltage low: %lld V": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tension ligne basse : %lld V"
+          }
+        }
+      }
+    },
+    "Line voltage range": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plage de tension ligne"
+          }
+        }
+      }
+    },
+    "Linings (mm)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garnitures (mm)"
+          }
+        }
+      }
+    },
+    "Load": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Charge"
+          }
+        }
+      }
+    },
+    "Load (%)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Charge (%)"
+          }
+        }
+      }
+    },
+    "Load tyres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pneus porteurs"
+          }
+        }
+      }
+    },
+    "Load tyres (bar)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pneus porteurs (bar)"
+          }
+        }
+      }
+    },
+    "Load tyres from %@ bar": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pneus porteurs à partir de %@ bar"
+          }
+        }
+      }
+    },
+    "Locked": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrouillée"
+          }
+        }
+      }
+    },
+    "Look around; click to face forward": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regarder autour ; cliquer pour regarder devant"
+          }
+        }
+      }
+    },
+    "Look sensitivity": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensibilité du regard"
+          }
+        }
+      }
+    },
+    "Look straight ahead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regarder droit devant"
+          }
+        }
+      }
+    },
+    "Looking around": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regarder autour de soi"
+          }
+        }
+      }
+    },
+    "Low": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Petite vitesse"
+          }
+        }
+      }
+    },
+    "Main Reservoir Pipe": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduite principale"
+          }
+        }
+      }
+    },
+    "Main Reservoir, Last Two Minutes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduite principale, deux dernières minutes"
+          }
+        }
+      }
+    },
+    "Main reservoir %@ bar": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conduite principale %@ bar"
+          }
+        }
+      }
+    },
+    "Mass (t)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masse (t)"
+          }
+        }
+      }
+    },
+    "Mass of the train": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masse de la rame"
+          }
+        }
+      }
+    },
+    "Menu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu"
+          }
+        }
+      }
+    },
+    "Mixed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixte"
+          }
+        }
+      }
+    },
+    "Modulation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modulation"
+          }
+        }
+      }
+    },
+    "Motion blur": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flou de mouvement"
+          }
+        }
+      }
+    },
+    "Motion blur is off because Reduce Motion is on in System Settings.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le flou de mouvement est désactivé, car « Réduire les animations » est activé dans Réglages Système."
+          }
+        }
+      }
+    },
+    "Motor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moteur"
+          }
+        }
+      }
+    },
+    "Motor car": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motrice"
+          }
+        }
+      }
+    },
+    "Motors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moteurs"
+          }
+        }
+      }
+    },
+    "Motors (kN)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moteurs (kN)"
+          }
+        }
+      }
+    },
+    "Moving": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En mouvement"
+          }
+        }
+      }
+    },
+    "Nearest substation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous-station la plus proche"
+          }
+        }
+      }
+    },
+    "Net consumption": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consommation nette"
+          }
+        }
+      }
+    },
+    "Neutral": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point mort"
+          }
+        }
+      }
+    },
+    "New Service…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau service…"
+          }
+        }
+      }
+    },
+    "Next Service Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page de service suivante"
+          }
+        }
+      }
+    },
+    "Next Technical Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page technique suivante"
+          }
+        }
+      }
+    },
+    "Next signal": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prochain signal"
+          }
+        }
+      }
+    },
+    "Next stop": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prochain arrêt"
+          }
+        }
+      }
+    },
+    "Next stop and timetable, energy, and the journal of events.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prochain arrêt et horaire, énergie et journal des événements."
+          }
+        }
+      }
+    },
+    "Next stop: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prochain arrêt : %@"
+          }
+        }
+      }
+    },
+    "No Train in Service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune rame en service"
+          }
+        }
+      }
+    },
+    "No station stops yet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun arrêt en station pour l’instant"
+          }
+        }
+      }
+    },
+    "Not berthed correctly: draw up to the stop marker": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mauvais positionnement : avancez jusqu’au repère d’arrêt"
+          }
+        }
+      }
+    },
+    "Not connected": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non connectée"
+          }
+        }
+      }
+    },
+    "Odometer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compteur kilométrique"
+          }
+        }
+      }
+    },
+    "Off, dim or bright.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éteint, faible ou fort."
+          }
+        }
+      }
+    },
+    "On CA the train runs the whole service by itself, the way driverless lines do: it opens the doors at the marker, closes them when departure is due and sets off again, waiting at the platform while the starting signal is red.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur CA, le train assure seul tout le service, à la manière des lignes sans conducteur : il ouvre les portes au repère, les referme à l’heure du départ et repart, en attendant à quai tant que le signal de sortie est rouge."
+          }
+        }
+      }
+    },
+    "On time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À l’heure"
+          }
+        }
+      }
+    },
+    "Once stopped, press OUVERTURE DROITE (E). Platforms on this line are always on the right. Boarding takes a few seconds; the door display on the left of the desk shows its progress.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois à l’arrêt, appuyez sur OUVERTURE DROITE (E). Les quais de cette ligne sont toujours à droite. L’échange de voyageurs prend quelques secondes ; l’écran des portes, à gauche du pupitre, en indique la progression."
+          }
+        }
+      }
+    },
+    "Only when stopped. Every platform on this line is on the right.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uniquement à l’arrêt. Tous les quais de cette ligne sont à droite."
+          }
+        }
+      }
+    },
+    "Open": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvert"
+          }
+        }
+      }
+    },
+    "Open Left Doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir les portes à gauche"
+          }
+        }
+      }
+    },
+    "Open Right Doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir les portes à droite"
+          }
+        }
+      }
+    },
+    "Open left doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture des portes à gauche"
+          }
+        }
+      }
+    },
+    "Open right doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture des portes à droite"
+          }
+        }
+      }
+    },
+    "Open right doors · open left doors · close doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir à droite · ouvrir à gauche · fermer les portes"
+          }
+        }
+      }
+    },
+    "Opening (%)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture (%)"
+          }
+        }
+      }
+    },
+    "Opens the platform-side doors once the train is stopped at the marker.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre les portes côté quai une fois le train arrêté au repère."
+          }
+        }
+      }
+    },
+    "Operation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exploitation"
+          }
+        }
+      }
+    },
+    "Operator current (A)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courant du mécanisme (A)"
+          }
+        }
+      }
+    },
+    "Overspeed: the limit here is %lld km/h": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Survitesse : la limite est ici de %lld km/h"
+          }
+        }
+      }
+    },
+    "PA: starts the run to the next station. CA: hands control back to the train after you have taken over.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PA : lance la marche jusqu’à la station suivante. CA : rend la main au train après une reprise en manuel."
+          }
+        }
+      }
+    },
+    "Passengers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voyageurs"
+          }
+        }
+      }
+    },
+    "Passengers aboard": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voyageurs à bord"
+          }
+        }
+      }
+    },
+    "Passengers and Comfort": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voyageurs et confort"
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
+    "Pause or resume": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre en pause ou reprendre"
+          }
+        }
+      }
+    },
+    "Pause the service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre le service en pause"
+          }
+        }
+      }
+    },
+    "Pause when Cabine is in the background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre en pause lorsque Cabine est en arrière-plan"
+          }
+        }
+      }
+    },
+    "Peak line current": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courant de ligne maximal"
+          }
+        }
+      }
+    },
+    "Peak power": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puissance maximale"
+          }
+        }
+      }
+    },
+    "Penalties": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pénalités"
+          }
+        }
+      }
+    },
+    "Phase current (A)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courant de phase (A)"
+          }
+        }
+      }
+    },
+    "Pointer and trackpad": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pointeur et trackpad"
+          }
+        }
+      }
+    },
+    "Power (kW)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puissance (kW)"
+          }
+        }
+      }
+    },
+    "Power and coasting": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traction et marche sur l’erre"
+          }
+        }
+      }
+    },
+    "Power at the DC links": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puissance aux bus continus"
+          }
+        }
+      }
+    },
+    "Power at the Shoes, Last Two Minutes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puissance aux frotteurs, deux dernières minutes"
+          }
+        }
+      }
+    },
+    "Power at the shoes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puissance aux frotteurs"
+          }
+        }
+      }
+    },
+    "Powering": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En traction"
+          }
+        }
+      }
+    },
+    "Preparing the line…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation de la ligne…"
+          }
+        }
+      }
+    },
+    "Pressure": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pression"
+          }
+        }
+      }
+    },
+    "Previous Service Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page de service précédente"
+          }
+        }
+      }
+    },
+    "Previous Technical Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page technique précédente"
+          }
+        }
+      }
+    },
+    "Push forward for power (T1–T4), pull back to brake (F1–F5). Fully back is the emergency brake.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poussez pour la traction (T1–T4), tirez pour freiner (F1–F5). À fond vers l’arrière : freinage d’urgence."
+          }
+        }
+      }
+    },
+    "Rame %@ · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rame %@ · %@"
+          }
+        }
+      }
+    },
+    "Reading the instruments": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire les instruments"
+          }
+        }
+      }
+    },
+    "Rear left": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrière gauche"
+          }
+        }
+      }
+    },
+    "Rear right": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrière droit"
+          }
+        }
+      }
+    },
+    "Regenerative": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupération"
+          }
+        }
+      }
+    },
+    "Relaxed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détendu"
+          }
+        }
+      }
+    },
+    "Rendering resolution": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résolution de rendu"
+          }
+        }
+      }
+    },
+    "Restart Service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommencer le service"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre"
+          }
+        }
+      }
+    },
+    "Resume the service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre le service"
+          }
+        }
+      }
+    },
+    "Return the controller to 0 to engage automatic driving": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ramenez le manipulateur à 0 pour enclencher le pilotage automatique"
+          }
+        }
+      }
+    },
+    "Return to 0 (N) to coast. Speed limits are on boards on the right-hand wall.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenez à 0 (N) pour rouler sur l’erre. Les limitations sont indiquées sur des tableaux à droite."
+          }
+        }
+      }
+    },
+    "Returned": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restituée"
+          }
+        }
+      }
+    },
+    "Returned to the line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restituée à la ligne"
+          }
+        }
+      }
+    },
+    "Reverser": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverseur"
+          }
+        }
+      }
+    },
+    "Reverser Back": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverseur vers l’arrière"
+          }
+        }
+      }
+    },
+    "Reverser Forward": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverseur vers l’avant"
+          }
+        }
+      }
+    },
+    "Rheostat (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rhéostat (°C)"
+          }
+        }
+      }
+    },
+    "Rheostatic": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rhéostatique"
+          }
+        }
+      }
+    },
+    "Right": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droite"
+          }
+        }
+      }
+    },
+    "Right stick": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stick droit"
+          }
+        }
+      }
+    },
+    "Room to improve": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peut mieux faire"
+          }
+        }
+      }
+    },
+    "Rules": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Règles"
+          }
+        }
+      }
+    },
+    "Run this service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marche pendant ce service"
+          }
+        }
+      }
+    },
+    "Running": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En marche"
+          }
+        }
+      }
+    },
+    "Running Gear": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roulement"
+          }
+        }
+      }
+    },
+    "Saloon": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salle"
+          }
+        }
+      }
+    },
+    "Saloon (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salle (°C)"
+          }
+        }
+      }
+    },
+    "Saloons up to %@ °C": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salles jusqu’à %@ °C"
+          }
+        }
+      }
+    },
+    "Score": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Score"
+          }
+        }
+      }
+    },
+    "Scoring": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notation"
+          }
+        }
+      }
+    },
+    "Seconds ago": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secondes écoulées"
+          }
+        }
+      }
+    },
+    "Service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service"
+          }
+        }
+      }
+    },
+    "Service Paused": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service en pause"
+          }
+        }
+      }
+    },
+    "Service display: next page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran de service : page suivante"
+          }
+        }
+      }
+    },
+    "Service display: previous page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran de service : page précédente"
+          }
+        }
+      }
+    },
+    "Set the reverser to AV to engage automatic driving": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Placez l’inverseur sur AV pour enclencher le pilotage automatique"
+          }
+        }
+      }
+    },
+    "Settings…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages…"
+          }
+        }
+      }
+    },
+    "Shaft power (kW)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puissance à l’arbre (kW)"
+          }
+        }
+      }
+    },
+    "Shoulders": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gâchettes hautes"
+          }
+        }
+      }
+    },
+    "Show Controls Reference": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher le guide des commandes"
+          }
+        }
+      }
+    },
+    "Show control hints under the pointer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les indications des commandes sous le pointeur"
+          }
+        }
+      }
+    },
+    "Show driving aids": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les aides à la conduite"
+          }
+        }
+      }
+    },
+    "Show every system of the train in detail": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher en détail tous les systèmes de la rame"
+          }
+        }
+      }
+    },
+    "Show or hide the speed, limit and signal readouts": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher ou masquer la vitesse, la limite et le signal"
+          }
+        }
+      }
+    },
+    "Show or hide the timetable and score": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher ou masquer l’horaire et le score"
+          }
+        }
+      }
+    },
+    "Shows this system in detail": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche ce système en détail"
+          }
+        }
+      }
+    },
+    "Side": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Côté"
+          }
+        }
+      }
+    },
+    "Signal %@ passed at danger: emergency brake": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signal %@ franchi fermé : freinage d’urgence"
+          }
+        }
+      }
+    },
+    "Signal passed at danger": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Franchissement d’un signal fermé"
+          }
+        }
+      }
+    },
+    "Signals": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaux"
+          }
+        }
+      }
+    },
+    "Signals are on the right-hand tunnel wall at eye level: one before each platform, one just beyond it, and others between stations. With Standard or Expert rules, passing a red signal applies the emergency brake.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les signaux se trouvent sur le piédroit de droite, à hauteur des yeux : un avant chaque quai, un juste après, et d’autres en interstation. Avec les règles Standard ou Expert, franchir un signal rouge déclenche le freinage d’urgence."
+          }
+        }
+      }
+    },
+    "Slip (Hz)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glissement (Hz)"
+          }
+        }
+      }
+    },
+    "Sound": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son"
+          }
+        }
+      }
+    },
+    "Sound Horn": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actionner l’avertisseur"
+          }
+        }
+      }
+    },
+    "Sound a warning.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Émet un avertissement sonore."
+          }
+        }
+      }
+    },
+    "Sounds the buzzer, then closes and locks the doors.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actionne le signal sonore, puis ferme et verrouille les portes."
+          }
+        }
+      }
+    },
+    "Speed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse"
+          }
+        }
+      }
+    },
+    "Speed (rpm)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse (tr/min)"
+          }
+        }
+      }
+    },
+    "Speed limit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse limite"
+          }
+        }
+      }
+    },
+    "Speed limits": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limitations de vitesse"
+          }
+        }
+      }
+    },
+    "Speed supervision and signal protection apply the emergency brake when you break the rules.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le contrôle de vitesse et la protection des signaux déclenchent le freinage d’urgence en cas d’infraction."
+          }
+        }
+      }
+    },
+    "Speed supervision brake application": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freinage par le contrôle de vitesse"
+          }
+        }
+      }
+    },
+    "Speed supervision: emergency brake": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrôle de vitesse : freinage d’urgence"
+          }
+        }
+      }
+    },
+    "Speed, Last Two Minutes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse, deux dernières minutes"
+          }
+        }
+      }
+    },
+    "Standard": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard"
+          }
+        }
+      }
+    },
+    "Standby": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secours"
+          }
+        }
+      }
+    },
+    "Standing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À l’arrêt"
+          }
+        }
+      }
+    },
+    "Start Service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrer le service"
+          }
+        }
+      }
+    },
+    "Start a service to follow what the train's systems are doing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancez un service pour suivre le fonctionnement des systèmes de la rame."
+          }
+        }
+      }
+    },
+    "Start at": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Départ de"
+          }
+        }
+      }
+    },
+    "Starts": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrages"
+          }
+        }
+      }
+    },
+    "State": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "État"
+          }
+        }
+      }
+    },
+    "Static Converters": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertisseurs statiques"
+          }
+        }
+      }
+    },
+    "Station": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station"
+          }
+        }
+      }
+    },
+    "Station ahead: brake (S) and stop with the yellow marker beside your window.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station en vue : freinez (S) et arrêtez-vous avec le repère jaune à hauteur de votre vitre."
+          }
+        }
+      }
+    },
+    "Station announcements": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annonces des stations"
+          }
+        }
+      }
+    },
+    "Stations": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stations"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt"
+          }
+        }
+      }
+    },
+    "Stop. A train is in the section ahead. Wait for the signal to clear.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt. Un train occupe le canton suivant. Attendez l’ouverture du signal."
+          }
+        }
+      }
+    },
+    "Stopped": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À l’arrêt"
+          }
+        }
+      }
+    },
+    "Stopped at the platform. Open the right-hand doors (E).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt à quai. Ouvrez les portes à droite (E)."
+          }
+        }
+      }
+    },
+    "Stopping": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt en station"
+          }
+        }
+      }
+    },
+    "Stops": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêts"
+          }
+        }
+      }
+    },
+    "Suspension and Load Weighing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suspension et pesage"
+          }
+        }
+      }
+    },
+    "Switch the ceiling lamp on or off.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allume ou éteint le plafonnier."
+          }
+        }
+      }
+    },
+    "Switch the headlights on or off.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allume ou éteint les phares."
+          }
+        }
+      }
+    },
+    "Synchronous, 3 pulses": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLI synchrone, 3 impulsions"
+          }
+        }
+      }
+    },
+    "Synchronous, 5 pulses": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLI synchrone, 5 impulsions"
+          }
+        }
+      }
+    },
+    "Synchronous, 9 pulses": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLI synchrone, 9 impulsions"
+          }
+        }
+      }
+    },
+    "Synopsis": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synthèse"
+          }
+        }
+      }
+    },
+    "Systems": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systèmes"
+          }
+        }
+      }
+    },
+    "Taken from the line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prélevé sur la ligne"
+          }
+        }
+      }
+    },
+    "Technical display: next page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran technique : page suivante"
+          }
+        }
+      }
+    },
+    "Technical display: previous page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écran technique : page précédente"
+          }
+        }
+      }
+    },
+    "Temperature (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Température (°C)"
+          }
+        }
+      }
+    },
+    "Terminus": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminus"
+          }
+        }
+      }
+    },
+    "Terminus. Service complete.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminus. Service terminé."
+          }
+        }
+      }
+    },
+    "The CONDUITE selector has two automatic positions. On PA, press DÉPART with the doors closed, the controller at 0 and the reverser on AV: the train runs to the next station on its own and stops at the marker. You still open and close the doors and give each departure, as drivers do on lines that keep one in the cab.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le commutateur CONDUITE comporte deux positions automatiques. Sur PA, appuyez sur DÉPART, portes fermées, manipulateur à 0 et inverseur sur AV : le train roule seul jusqu’à la station suivante et s’arrête au repère. L’ouverture et la fermeture des portes ainsi que l’ordre de départ restent à votre charge, comme sur les lignes qui conservent un conducteur en cabine."
+          }
+        }
+      }
+    },
+    "The Train": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La rame"
+          }
+        }
+      }
+    },
+    "The ammeter shows the current of the leading motor car: to the right in traction, to the left while its motors brake. The duplex gauge shows the main reservoir pipe (CP) and the brake cylinders of the leading car (CF). In a normal stop the motors do the braking and CF stays near zero until the last few metres, when the discs take over and then hold the train.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’ampèremètre indique le courant de la motrice de tête : à droite en traction, à gauche lorsque ses moteurs freinent. Le manomètre double indique la conduite principale (CP) et les cylindres de frein de la voiture de tête (CF). Lors d’un arrêt normal, les moteurs assurent le freinage et CF reste proche de zéro jusqu’aux derniers mètres, où les disques prennent le relais puis immobilisent la rame."
+          }
+        }
+      }
+    },
+    "The controller": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le manipulateur"
+          }
+        }
+      }
+    },
+    "The display on the right shows your next stop, the scheduled departure and how far ahead or behind you are. Leaving more than ten seconds early is penalised; arriving more than ten seconds late costs punctuality points.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’écran de droite indique le prochain arrêt, l’heure de départ prévue et votre avance ou votre retard. Partir avec plus de dix secondes d’avance est pénalisé ; arriver avec plus de dix secondes de retard coûte des points de ponctualité."
+          }
+        }
+      }
+    },
+    "The lead compressor starts at %@ bar, the second joins it at %@ bar, and both stop at %@ bar.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le compresseur pilote démarre à %@ bar, le second le rejoint à %@ bar et tous deux s’arrêtent à %@ bar."
+          }
+        }
+      }
+    },
+    "The left display is the technical one: doors, the train at a glance, traction, braking, compressed air, supply, running gear and passengers. The right display shows the service, the energy account and the journal of events. Turn the pages with the two keys beside each display, or with T and Y (hold Shift to go back).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’écran de gauche est l’écran technique : portes, synthèse de la rame, traction, freinage, air comprimé, alimentation, roulement et voyageurs. L’écran de droite présente le service, le bilan d’énergie et le journal des événements. Changez de page avec les deux touches situées à côté de chaque écran, ou avec T et Y (Maj pour revenir en arrière)."
+          }
+        }
+      }
+    },
+    "The lever on the left of the desk is the traction and brake controller. Push it forward through T1 to T4 for power; pull it back through F1 to F5 to brake. All the way back is FU, the emergency brake.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le levier à gauche du pupitre est le manipulateur de traction-freinage. Poussez-le vers l’avant, de T1 à T4, pour la traction ; tirez-le vers l’arrière, de F1 à F5, pour freiner. À fond vers l’arrière, c’est FU, le freinage d’urgence."
+          }
+        }
+      }
+    },
+    "The line speed is 70 km/h. Square boards on the right show lower limits through curves; a board with a diagonal bar ends the restriction once the whole train is clear. The red band on the speedometer starts at the line speed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vitesse de la ligne est de 70 km/h. Des tableaux carrés, à droite, indiquent les limites plus basses dans les courbes ; un tableau barré en diagonale marque la fin de la restriction une fois le train entièrement dégagé. La zone rouge du tachymètre commence à la vitesse de la ligne."
+          }
+        }
+      }
+    },
+    "The motors do as much of the service braking as they can, returning the energy to the line when another train can use it and burning it in the rheostats when none can. The discs take over as the train comes to rest, hold it there, and do all the work in an emergency application.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les moteurs assurent autant qu’ils le peuvent le freinage de service : l’énergie est restituée à la ligne lorsqu’un autre train peut l’utiliser, et dissipée dans les rhéostats dans le cas contraire. Les disques prennent le relais en fin d’arrêt, maintiennent la rame immobile et assurent seuls le freinage d’urgence."
+          }
+        }
+      }
+    },
+    "The next station is announced in French as the train leaves each platform.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La station suivante est annoncée en français au départ de chaque quai."
+          }
+        }
+      }
+    },
+    "The platform is on the right": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le quai est à droite"
+          }
+        }
+      }
+    },
+    "The renderer could not be started (%@).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le moteur de rendu n’a pas pu démarrer (%@)."
+          }
+        }
+      }
+    },
+    "The run will stop here and its score will be discarded.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le parcours s’arrêtera ici et son score sera perdu."
+          }
+        }
+      }
+    },
+    "The saloons are ventilated, not refrigerated: every passenger adds about a hundred watts, and the fans go to full speed when a car is warm or busy.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les salles sont ventilées, non réfrigérées : chaque voyageur apporte une centaine de watts, et les ventilateurs passent en grande vitesse lorsqu’une voiture est chaude ou chargée."
+          }
+        }
+      }
+    },
+    "The system is asking apps to use fewer resources, so Cabine is running with reduced effects.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le système demande aux apps d’économiser les ressources ; Cabine fonctionne donc avec des effets réduits."
+          }
+        }
+      }
+    },
+    "The train will not take power until the doors are closed and locked and the reverser is set to AV. Accelerate to just under the limit, then coast at 0: on rubber tyres the train loses speed steadily, so add a notch of power now and then.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le train ne prend la traction que si les portes sont fermées et verrouillées et l’inverseur sur AV. Accélérez jusqu’à un peu moins que la limite, puis roulez sur l’erre à 0 : sur pneus, le train perd régulièrement de la vitesse ; redonnez donc un cran de traction de temps en temps."
+          }
+        }
+      }
+    },
+    "There is no platform here": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n’y a pas de quai ici"
+          }
+        }
+      }
+    },
+    "This Mac does not have a Metal-capable graphics processor.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce Mac ne dispose pas d’un processeur graphique compatible avec Metal."
+          }
+        }
+      }
+    },
+    "This Service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce service"
+          }
+        }
+      }
+    },
+    "Timekeeping": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Régularité"
+          }
+        }
+      }
+    },
+    "Timetable": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horaire"
+          }
+        }
+      }
+    },
+    "Timing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horaire"
+          }
+        }
+      }
+    },
+    "Top speed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse maximale"
+          }
+        }
+      }
+    },
+    "Topic": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rubrique"
+          }
+        }
+      }
+    },
+    "Torque (N·m)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couple (N·m)"
+          }
+        }
+      }
+    },
+    "Total": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
+          }
+        }
+      }
+    },
+    "Towards": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direction"
+          }
+        }
+      }
+    },
+    "Traction": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traction"
+          }
+        }
+      }
+    },
+    "Traction Chains": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaînes de traction"
+          }
+        }
+      }
+    },
+    "Traction and brake controller": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manipulateur de traction-freinage"
+          }
+        }
+      }
+    },
+    "Train Systems": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systèmes de la rame"
+          }
+        }
+      }
+    },
+    "Train Systems window": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenêtre Systèmes de la rame"
+          }
+        }
+      }
+    },
+    "Train put into service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mise en service de la rame"
+          }
+        }
+      }
+    },
+    "Triggers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gâchettes"
+          }
+        }
+      }
+    },
+    "Tyres of One Bogie": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pneus d’un bogie"
+          }
+        }
+      }
+    },
+    "Use the Drive menu or the keyboard to operate the train.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez le menu Conduite ou le clavier pour conduire le train."
+          }
+        }
+      }
+    },
+    "Ventilation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ventilation"
+          }
+        }
+      }
+    },
+    "Very good": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très bien"
+          }
+        }
+      }
+    },
+    "View": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue"
+          }
+        }
+      }
+    },
+    "View > Train Systems (⌘T) opens every system in detail in its own window: each motor and inverter, the blend of electric and disc braking, the compressors, all thirty doors, the eighty tyres, and the statistics of the service. Click a system in the synopsis to open it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Présentation > Systèmes de la rame (⌘T) ouvre dans une fenêtre le détail de chaque système : chaque moteur et chaque onduleur, la conjugaison du frein électrique et des disques, les compresseurs, les trente portes, les quatre-vingts pneus et les statistiques du service. Cliquez sur un système dans la synthèse pour l’ouvrir."
+          }
+        }
+      }
+    },
+    "Vigilance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vigilance"
+          }
+        }
+      }
+    },
+    "Vigilance (left) · depart (right)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vigilance (gauche) · départ (droite)"
+          }
+        }
+      }
+    },
+    "Vigilance device not acknowledged": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veille automatique non acquittée"
+          }
+        }
+      }
+    },
+    "Vigilance: emergency brake": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vigilance : freinage d’urgence"
+          }
+        }
+      }
+    },
+    "Voltage (V)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tension (V)"
+          }
+        }
+      }
+    },
+    "Volume": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume"
+          }
+        }
+      }
+    },
+    "Warnings only. Unsafe door openings are blocked and nothing brakes the train for you.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avertissements seulement. Les ouvertures de portes dangereuses sont bloquées et rien ne freine le train à votre place."
+          }
+        }
+      }
+    },
+    "Wear strip left (mm)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bande d’usure restante (mm)"
+          }
+        }
+      }
+    },
+    "Weighed load (%)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Charge pesée (%)"
+          }
+        }
+      }
+    },
+    "What you are driving": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que vous conduisez"
+          }
+        }
+      }
+    },
+    "When the DÉPART lamp lights, press FERMETURE (C). The buzzer sounds, the doors close and lock, and the PORTES lamp goes out. Then you may take power.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lorsque le voyant DÉPART s’allume, appuyez sur FERMETURE (C). Le signal sonore retentit, les portes se ferment et se verrouillent, et le voyant PORTES s’éteint. Vous pouvez alors prendre la traction."
+          }
+        }
+      }
+    },
+    "Where they are": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Où ils se trouvent"
+          }
+        }
+      }
+    },
+    "Winding (°C)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enroulement (°C)"
+          }
+        }
+      }
+    },
+    "Windings up to %@ °C": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enroulements jusqu’à %@ °C"
+          }
+        }
+      }
+    },
+    "With Expert rules, the vigilance device expects some sign of life. If you have not touched a control for a while the VIGILANCE lamp flashes: press the VIGILANCE button (Space) or move the controller, or the train will stop.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avec les règles Expert, la veille automatique attend un signe de vie. Si vous n’avez touché aucune commande depuis un moment, le voyant VIGILANCE clignote : appuyez sur le bouton VIGILANCE (Espace) ou déplacez le manipulateur, sans quoi le train s’arrêtera."
+          }
+        }
+      }
+    },
+    "Y": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Y"
+          }
+        }
+      }
+    },
+    "You left %@ without opening the doors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez quitté %@ sans ouvrir les portes"
+          }
+        }
+      }
+    },
+    "You passed signal %@ at danger": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez franchi le signal %@ fermé"
+          }
+        }
+      }
+    },
+    "You ran through %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez brûlé la station %@"
+          }
+        }
+      }
+    },
+    "Zoom In": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom avant"
+          }
+        }
+      }
+    },
+    "Zoom Out": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom arrière"
+          }
+        }
+      }
+    },
+    "kW": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kW"
+          }
+        }
+      }
+    },
+    "km/h": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "km/h"
+          }
+        }
+      }
+    },
+    "of %lld · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sur %lld · %@"
+          }
+        }
+      }
+    },
+    "on the mark": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "au repère"
+          }
+        }
+      }
+    },
+    "—": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "—"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

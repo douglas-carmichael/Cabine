@@ -1,0 +1,168 @@
+//
+//  SettingsView.swift
+//  Cabine
+//
+//  The app's Settings window (Cabine > Settings…).
+//
+
+import SwiftUI
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            Tab("General", systemImage: "gearshape") {
+                GeneralSettings()
+            }
+            Tab("Graphics", systemImage: "sparkles.tv") {
+                GraphicsSettings()
+            }
+            Tab("Sound", systemImage: "speaker.wave.2") {
+                SoundSettings()
+            }
+            Tab("Controls", systemImage: "gamecontroller") {
+                ControlSettings()
+            }
+        }
+        .scenePadding()
+        .frame(width: 500)
+    }
+}
+
+private struct GeneralSettings: View {
+    @AppStorage(SettingsKey.showAids) private var showAids = true
+    @AppStorage(SettingsKey.showHints) private var showHints = true
+    @AppStorage(SettingsKey.pauseInBackground) private var pauseInBackground = true
+    @AppStorage(SettingsKey.cabSway) private var cabSway = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Show driving aids", isOn: $showAids)
+                Toggle("Show control hints under the pointer", isOn: $showHints)
+            } footer: {
+                Text("Driving aids add a speed readout, the current limit and the next signal above the cab view. Everything they show is also on the desk.")
+            }
+            Section {
+                Toggle("Pause when Cabine is in the background", isOn: $pauseInBackground)
+                Toggle("Cab movement", isOn: $cabSway)
+            } footer: {
+                Text("Cab movement sways the view as the train accelerates, brakes and takes curves. It is always off when Reduce Motion is on in System Settings.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct GraphicsSettings: View {
+    @AppStorage(SettingsKey.renderScale) private var renderScale = 0
+    @AppStorage(SettingsKey.motionBlur) private var motionBlur = true
+    @AppStorage(SettingsKey.ambientOcclusion) private var ambientOcclusion = true
+    @AppStorage(SettingsKey.bloom) private var bloom = 1.0
+    @Environment(\.systemPrefersReducedResourceUsage) private var reducedResources
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Rendering resolution", selection: $renderScale) {
+                    Text("Automatic").tag(0)
+                    Divider()
+                    Text("50%").tag(50)
+                    Text("67%").tag(67)
+                    Text("75%").tag(75)
+                    Text("100%").tag(100)
+                }
+            } footer: {
+                Text("Automatic picks a resolution that suits the window and display. Lower values run cooler and use less energy.")
+            }
+            Section {
+                Toggle("Motion blur", isOn: $motionBlur)
+                    .disabled(reduceMotion)
+                Toggle("Ambient occlusion in the cab", isOn: $ambientOcclusion)
+                LabeledContent("Light bloom") {
+                    Slider(value: $bloom, in: 0...2) {
+                        Text("Light bloom")
+                    } minimumValueLabel: {
+                        Image(systemName: "sun.min")
+                    } maximumValueLabel: {
+                        Image(systemName: "sun.max")
+                    }
+                    .labelsHidden()
+                    .frame(width: 220)
+                }
+            } footer: {
+                if reducedResources {
+                    Label("The system is asking apps to use fewer resources, so Cabine is running with reduced effects.", systemImage: "leaf")
+                } else if reduceMotion {
+                    Text("Motion blur is off because Reduce Motion is on in System Settings.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct SoundSettings: View {
+    @AppStorage(SettingsKey.volume) private var volume = 0.8
+    @AppStorage(SettingsKey.announcements) private var announcements = true
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Volume") {
+                    Slider(value: $volume, in: 0...1) {
+                        Text("Volume")
+                    } minimumValueLabel: {
+                        Image(systemName: "speaker.fill")
+                    } maximumValueLabel: {
+                        Image(systemName: "speaker.wave.3.fill")
+                    }
+                    .labelsHidden()
+                    .frame(width: 240)
+                }
+            }
+            Section {
+                Toggle("Station announcements", isOn: $announcements)
+            } footer: {
+                Text("The next station is announced in French as the train leaves each platform.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct ControlSettings: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage(SettingsKey.lookSensitivity) private var lookSensitivity = 1.0
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Look sensitivity") {
+                    Slider(value: $lookSensitivity, in: 0.3...2.5) {
+                        Text("Look sensitivity")
+                    }
+                    .labelsHidden()
+                    .frame(width: 240)
+                }
+            } footer: {
+                Text("Drag anywhere outside a control to look around. Scroll or pinch to zoom.")
+            }
+            Section {
+                LabeledContent("Game controller") {
+                    if let name = model.controllerName {
+                        Label(name, systemImage: "gamecontroller.fill")
+                    } else {
+                        Text("Not connected")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Button("Show Controls Reference") {
+                    openWindow(id: WindowID.help)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
