@@ -3,3 +3,7 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 .DS_Store
+
+# Downloads kept by Tools/import_lines.py, and Python's own cache
+Tools/cache/
+__pycache__/
