@@ -26,8 +26,9 @@ status that returns: no window, no menu bar and no sound engine. `Headless.run` 
 3. Otherwise it creates a Metal device, the `Renderer` and the whole `Game` (the world included), then runs
    `--capture` if it is present and the self-test if not.
 
-An option may appear anywhere, and its value is the argument after it. A tool whose value is missing falls
-through to the next case, so `--pages` or `--make-icon` as the last argument runs the self-test.
+An option may appear anywhere, and its value is the argument after it. `--make-icon`, `--pages` or `--capture`
+with nothing after it, or followed by another option, says what it needs on standard error and exits with
+status 64 before anything is built.
 
 `--ui-snapshot` is not one of these: the app starts as usual, and `RootView` hands over to `UISnapshot` once
 the game has loaded.
@@ -40,7 +41,7 @@ the game has loaded.
 | 3 | The renderer could not be set up (the error is printed on standard error) |
 | 4 | `--capture`: the offscreen render target could not be created |
 | 5 | `--capture`: the PNG could not be written |
-| 64 | `--capture` without a file name |
+| 64 | `--capture` without a file name, or `--pages` or `--make-icon` without a directory |
 
 `--ui-snapshot` always quits normally; look at the image it wrote.
 
@@ -340,7 +341,8 @@ The screenshots in `docs/images/` are made with the commands in
   [`Sim/Game.swift`](../Cabine/Sim/Game.swift). Options that set up the cab go after its `guard let cab`;
   `--frozen` is applied last.
 - **A headless mode.** Add its flag to `Headless.isRequested`, dispatch it in `Headless.run` (before the Metal
-  device is created if it needs no GPU, as `--pages` does), and return an exit status.
+  device is created if it needs no GPU, as `--pages` does), and return an exit status. If it takes a value,
+  add it to the check at the top of `Headless.run`, so that it cannot run without one.
 - **A self-test check.** Write a function that prints a line for each problem and returns the number of
   failures, and add it to `selfTest`; the final line and the exit status follow from the total.
 - **A script step or snapshot phase.** Add a case to the switch in `UISnapshot.run(script:model:)` or in

@@ -33,6 +33,15 @@ enum Headless {
     }
 
     static func run(_ arguments: [String]) -> Int32 {
+        // A tool given nothing to work on (no argument after it, or another option) stops here, rather than
+        // falling through to another mode.
+        for (name, needs) in [("--make-icon", "a directory"), ("--pages", "a directory"), ("--capture", "a file name")] {
+            guard let i = arguments.firstIndex(of: name) else { continue }
+            if i + 1 >= arguments.count || arguments[i + 1].hasPrefix("--") {
+                FileHandle.standardError.write(Data("\(name) needs \(needs)\n".utf8))
+                return 64
+            }
+        }
         if let directory = value("--make-icon", in: arguments) {
             return IconMaker.run(directory: directory)
         }
