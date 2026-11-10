@@ -227,7 +227,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.dcutilities.Cabine;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = "Cabine/Engine/ShaderTypes.h";
+				SWIFT_OBJC_BRIDGING_HEADER = Cabine/Engine/ShaderTypes.h;
 			};
 			name = Debug;
 		};
@@ -257,7 +257,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.dcutilities.Cabine;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = "Cabine/Engine/ShaderTypes.h";
+				SWIFT_OBJC_BRIDGING_HEADER = Cabine/Engine/ShaderTypes.h;
 			};
 			name = Release;
 		};
