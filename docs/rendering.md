@@ -23,14 +23,18 @@ scene itself, the renderer remembers only the previous camera (for motion blur) 
 1. Time, `dt`, `cameraCut` (set at launch and when a run starts or ends), the render scale and `Game.post`,
    whose `motionBlur` `AppModel.applySettings()` takes from the Motion blur setting, off under Reduce Motion
    or reduced resource usage.
-2. The camera: the leading car's pose plus `CabFrame.eye`, a faint shake that grows with speed, the look
-   rotation (yaw, pitch, cab sway, a glance into curves), `view.fov`, a 4 cm near plane.
+2. The camera: the leading car's pose plus `CabFrame.eye` and `view.lean`, the lean of the driver's head
+   towards a display being read, a faint shake that grows with speed, the look rotation (yaw, pitch, cab
+   sway, a glance into curves), `view.fov`, a 4 cm near plane.
 3. A `DrawItem` per world chunk from 130 m behind the train to 720 m ahead, with the chunk's lights and
    ambient. `World.prepare(from:to:)` first builds any of them that the train has only now come to.
 4. Every `WorldLight` of the built stretch, made camera-relative, and a glare sprite for each lit lamp with
    `glare > 0` within 900 m (signals only from in front).
-5. The train's headlights as two dynamic spot lights; then, from `addTraffic`, the cars, lamps and lamp
-   sprites of other trains within 900 m and the headlights of the two nearest within 260 m.
+5. The train's headlights as two dynamic spot lights, unless they are off or the train is stabled and still
+   asleep; then, from `addTraffic`, the cars, door leaves, lamps and lamp sprites of other trains within
+   900 m and the headlights of the two nearest within 260 m; then, from `Crowd.draw`, the people on the
+   platforms of the stations within 520 m and those inside the cars of other trains within 150 m. The door
+   leaves and the people are instanced draws ([below](#geometry-batches-and-draws)).
 6. The material table, the fog colour (from the local ambient) and the fog density.
 7. Unless the cab is hidden (`--no-cab`): its draw items, lit by the lights of the chunk the train is in, its
    ambient and fill, the ceiling lamp and three window portals.
@@ -65,10 +69,10 @@ through `FrameUniforms.cabFromWorld`.
 
 Inside `main` the cab's opaque submeshes go before the world's, so that the world hidden behind the desk and
 shell fails the depth test early; both write depth and cull back faces (counter-clockwise is front). The
-transparent part tests depth without writing it and culls nothing: world glass (there is none at present), the
-glare sprites with additive blending, and last the cab's glazing. World fragments write alpha 1 and cab
-fragments 0, and glass and sprites keep the destination alpha, so the resolved image carries a world/cab mask
-for motion blur.
+transparent part tests depth without writing it and culls nothing: world glass, which is the panes of the
+other trains' windows and doors, the glare sprites with additive blending, and last the cab's glazing. World
+fragments write alpha 1 and cab fragments 0, and glass and sprites keep the destination alpha, so the
+resolved image carries a world/cab mask for motion blur.
 
 | Texture | Format | Size | Notes |
 | --- | --- | --- | --- |
@@ -115,9 +119,22 @@ A `DrawItem` carries what varies per draw: the model matrix (local to camera-rel
 16 indices into the frame's light list, a local ambient, a `tint` and a `highlight`. The tint multiplies
 albedo and emissive and its alpha multiplies emissive alone, which is how one lamp mesh shows warm head lamps
 and dim red tail lamps; the highlight is the warm rim glow on the cab control under the pointer.
-`DrawItem.instances` can draw a mesh once per `InstanceData` but has no callers yet. The cab is one static
-mesh plus a `DrawItem` per moving `CabNode` (levers, knobs, needles, buttons), drawn with
-`cabToCamera * node.transform`.
+
+`DrawItem.instances` draws a mesh once for each `InstanceData`, a model matrix, a tint and a highlight of
+its own, in one call; the item's own matrix and tint are then ignored. The people on the platforms are drawn
+this way ([world.md](world.md#people)). A figure is made of a dozen parts, each of them one white mesh, and
+`FigureKit.draws` makes one `DrawItem` for each part, with an instance for every figure that stands on the
+same chunk of platform: placed afresh each frame from that figure's pose, and tinted with its coat, its
+trousers, its skin or its hair. The crowd of a platform is at most a dozen draws for each of its chunks,
+however many people it holds, lit by that chunk's lights. The people inside another train are drawn the same
+way, a batch for each of its cars. So are the door leaves of the other trains: `Game.addTraffic` makes two
+`DrawItem`s for a car, one for the leaves of its right-hand side and one for those of its left, with six
+instances each, slid apart on the platform side as the doors open.
+
+The cab is one static mesh plus a `DrawItem` for each `CabNode`, drawn with `cabToCamera * node.transform`:
+the moving parts (lever, knobs, needles, buttons), the three displays, and the mesh of the three dials. A
+node that belongs to the form of the instruments not in use, the instrument display or the dials with their
+needles, is left out.
 
 ## Materials
 
@@ -141,7 +158,7 @@ display brightness all work this way.
 | `DECAL_ALPHA` | discard where the decal's alpha is below 0.5 |
 | `UNLIT` | output emissive only (still fogged in world space) |
 | `TWO_SIDED` | flip the normal on back faces; the opaque pass culls back faces, so it shows no effect there |
-| `GLASS` | set on the cab's glass materials but read by no shader: glass shading comes from the `.transparent` pass |
+| `GLASS` | set on the glass materials of the cab and of the other trains' panes but read by no shader: glass shading comes from the `.transparent` pass |
 
 `DECAL_ALPHA`, `UNLIT` and `TWO_SIDED` have no users at present. Decals are sampled at the mesh UVs, clamped;
 surface layers at UV × `params.w`, repeating; both trilinear with 8× anisotropy.
@@ -198,8 +215,8 @@ records the chainage interval it can reach (`sMin`…`sMax`). Once the world is 
 gives each chunk the 16 (`MAX_DRAW_LIGHTS`) overlapping lights that score highest (power over distance, line
 lights counting four times), and a draw evaluates only its own list. Moving lights go in
 `RenderScene.dynamicLights` instead: at most 8 (`MAX_DYNAMIC_LIGHTS`), applied to every draw. A signal changes
-aspect by moving its light to the lit lens, recolouring it and setting its lens materials' emissive
-(`World.applySignals`).
+aspect, or goes dark behind its lit cross when it is cancelled, by moving its light to the lit lens or to
+the cross, recolouring it and setting the emissive of its lens and cross materials (`World.applySignals`).
 
 **World surfaces** then add their draw's `ambient`, a bounce term each chunk takes from `World.ambient(at:)`
 (bright and tinted under station vaults, fading quickly into the tunnels), and are darkened further where
@@ -222,8 +239,9 @@ window light by half.
 the pane adds (a Fresnel-weighted reflection of `cabEnvironment`, light scattered by dirt, emissive) and alpha
 how much of the background it hides (`baseColor.a` plus Fresnel plus dirt). Dirt is the `glassDirt` layer,
 read by its index (10), times the material's `extra`: 1.0 on the windscreen, 0.7 on the side windows, 0.12 on
-gauge covers. Dynamic lights scatter through it with a forward-scattering phase, so a dirty windscreen glows
-most when looking towards a lamp, such as an approaching train's headlights.
+the glass of the dials and displays, 0.25 on the panes of the other trains. Dynamic lights scatter through
+it with a forward-scattering phase, so a dirty windscreen glows most when looking towards a lamp, such as an
+approaching train's headlights.
 
 **Glare sprites** (`SpriteInstance`: camera-relative position and radius, radiance, and a minimum size in
 pixels) keep distant lamps at least that wide while dimming them to conserve their energy, fade with the fog,
@@ -292,10 +310,11 @@ then, as during a live resize, the composite samples the small image bilinearly 
 
 `AppModel.applySettings()` applies these when `UserDefaults` change and when the root view reports a change in
 Reduce Motion or in `systemPrefersReducedResourceUsage`. `Game.reduceMotion`, set by Reduce Motion or by
-turning off General ▸ Cab movement, removes cab sway, the glance into curves and the speed shake, and also
-makes `buildScene` drop motion blur: turning off Cab movement turns off motion blur too, although the Motion
-blur toggle stays on. `GameMetalView` asks for the screen's maximum frame rate while driving and at most
-30 fps behind the panels, and stops drawing while its window is occluded.
+turning off General ▸ Cab movement, removes cab sway, the glance into curves, the speed shake and the sweep
+of the view towards a display. It leaves motion blur alone: that has its own setting, which
+`applySettings()` already turns off under Reduce Motion, so turning off Cab movement does not turn it off.
+`GameMetalView` asks for the screen's maximum frame rate while driving and at most 30 fps behind the panels,
+and stops drawing while its window is occluded.
 
 ## Printed artwork
 
@@ -305,23 +324,30 @@ gradients and one-line `text` placed by the centre of its capitals, with alignme
 `maxWidth` that condenses it to fit. `TextureFactory.make(width:height:scale:mipmapped:label:draw:)` runs a
 drawing into a new `rgba8Unorm_srgb` texture (shared storage, mipmapped by default with a blit); a `scale`
 above 1 adds pixels per drawing unit, so artwork sharpens without being redrawn. `update(_:scale:draw:)`
-redraws an existing texture: the two desk displays are made once by `CabArt.makeScreen` (648 × 396 units at
-scale 2) and redrawn by `Cab` from `CabPages` at most every 0.1 s, one display at a time.
+redraws an existing texture. The three desk displays are made once by `CabArt.makeScreen`, all at scale 2:
+the technical and service displays, 648 × 396 units, which `Cab` redraws from `CabPages` at most every 0.1 s
+each, and the instrument display, 920 × 256 units, which it redraws from `CabDash` at most every 0.08 s while
+the instruments are set to it. `Cab.redrawDisplay` draws one display in a frame at the most: of those with
+something new to show, the one that has waited longest. The plate with the number of the leading car is
+redrawn the same way when the set changes (`Cab.showCarNumber`).
 `Canvas.image(width:height:scale:draw:)` returns a `CGImage` instead, which `--pages` writes to PNG. Geometry
 can use a texture once `Renderer.registerTexture(_:)` has given it a `TextureID`. `releaseTexture(_:)` lets one
 go and keeps its number for the next texture registered, which is how the world sheds the name plates and
 signal plates of the stretch the train has left ([world.md](world.md#chunks)).
 
 [`Cab/CabArt.swift`](../Cabine/Cab/CabArt.swift) draws the desk's printed parts in DIN Alternate and DIN
-Condensed: the speedometer face (1024², 0 to 100 km/h over 270°, red from 70 km/h); the CP/CF pressure face (0
-to 10 bar, green from 7 to 9) and the ammeter face (±1000 A over ±120°, FREIN and TRACTION), both 512² at
-scale 2; the annunciator legends (`annunciatorStrip`, black on white, coloured by each lamp's emissive);
-engraved faceplates (`faceplate`: `PlateItem`s placed in metres from the plate centre, drawn at 2600 px/m,
-text sized by cap height on the basis that DIN capitals are about 0.71 em); the emergency-stop collar; and
-blank display textures. `GaugeScale` gives the dial angles (clockwise from 12 o'clock) to both the artwork and
-the needle animation. Signs, posters, lineside boards and the saloon interiors seen through other trains'
-windows are drawn the same way, in `World/Signage.swift`, `World/Adverts.swift` and
-`World/RollingStock.swift`.
+Condensed: the faces of the three dials, which are kept for when the instruments are set to them (the
+speedometer, 1024², 0 to 100 km/h over 270°, red from 70 km/h; the CP/CF pressure face, 0 to 10 bar, green
+from 7 to 9, and the ammeter face, ±1000 A over ±120°, FREIN and TRACTION, both 512² at scale 2); the
+annunciator legends (`annunciatorStrip`, black on white, coloured by each lamp's emissive); engraved
+faceplates (`faceplate`: `PlateItem`s placed in metres from the plate centre, drawn at 2600 px/m, text sized
+by cap height on the basis that DIN capitals are about 0.71 em); the plate for the number of the leading car
+(`carNumberTexture`, 0.19 × 0.05 m at 3200 px/m, whose texture is kept so that it can be lettered again);
+the emergency-stop collar; and blank display textures. `GaugeScale` gives the dial angles (clockwise from
+12 o'clock) to both the artwork and the needle animation. [`Cab/CabDash.swift`](../Cabine/Cab/CabDash.swift)
+draws the instrument display in DIN Alternate and Avenir Next, in a space of 2 000 units to the metre of its
+glass ([train-systems.md](train-systems.md#desk-instruments-and-lamps)). Signs, posters and lineside boards
+are drawn the same way, in `World/Signage.swift` and `World/Adverts.swift`.
 
 ## MeshBuilder
 
@@ -415,7 +441,8 @@ but unread, and `cabDomePos` and `cabDomeColor` are neither filled nor read.
 - **Geometry.** World pieces go into the chunk's builder (`ChunkContext.mb`), relative to the chunk's origin,
   with `placement(_:)` and `sweepFrame(_:)` for frames that follow the track and UVs in metres; cab pieces go
   into `CabBuilder`, moving parts into their own builder passed to `addNode`. Glass needs
-  `pass: .transparent`; `.additive` geometry would not be drawn.
+  `pass: .transparent`; `.additive` geometry would not be drawn. Many copies of one mesh that are placed
+  afresh every frame, as the parts of the figures are, go in one `DrawItem` with `instances`.
 - **A post effect.** Write a fragment function on `vertexFullscreen` in `PostShaders.metal` reading
   `PostUniforms` at `BUFFER_DRAW` (and `FrameUniforms` at `BUFFER_FRAME` for the camera), make its pipeline
   with the `pipeline(...)` helper in `Renderer.init`, put any intermediate texture in `Targets`
@@ -442,7 +469,12 @@ but unread, and `cabDomePos` and `cabDomeColor` are neither filled nor read.
 | [`Engine/MeshBuilder.swift`](../Cabine/Engine/MeshBuilder.swift) | `Vertex`, `PassKind`, `BatchKey`, `Submesh`, `MeshData`, `Profile`, `SweepFrame`, `MeshBuilder` |
 | [`Engine/TextureFactory.swift`](../Cabine/Engine/TextureFactory.swift) | `Canvas` drawing helpers and `TextureFactory` |
 | [`Engine/Math.swift`](../Cabine/Engine/Math.swift) | Vector and matrix types, projections, `alignY`, `rigidInverse`, colour helpers (`srgb`, `colorTemperature`, `lightTint`), `SeededRandom`, `Spring` |
-| [`Cab/CabArt.swift`](../Cabine/Cab/CabArt.swift) | Gauge faces and `GaugeScale`, annunciator legends, faceplates (`PlateItem`), the emergency-stop collar, display textures |
+| [`Cab/CabArt.swift`](../Cabine/Cab/CabArt.swift) | Gauge faces and `GaugeScale`, annunciator legends, faceplates (`PlateItem`), the car-number plate, the emergency-stop collar, display textures |
+| [`Cab/CabDash.swift`](../Cabine/Cab/CabDash.swift) | The drawing of the instrument display |
+| [`World/People.swift`](../Cabine/World/People.swift) | `FigureKit`: the meshes of a figure's parts and the instanced draws of a crowd |
+| [`World/Crowd.swift`](../Cabine/World/Crowd.swift) | `Crowd.draw`: the people in sight, batched by the chunk of platform they stand on |
+| [`World/Riders.swift`](../Cabine/World/Riders.swift) | `Riders.draw`: the people inside the other trains, batched by car |
+| [`World/RollingStock.swift`](../Cabine/World/RollingStock.swift) | The other trains' car meshes, with their glass panes, and the door leaves that `Game.addTraffic` instances |
 | [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | `buildScene` and `addTraffic`: each frame's `RenderScene` |
 | [`UI/GameSurface.swift`](../Cabine/UI/GameSurface.swift) | `GameMetalView`: the MTKView, its drawable format and frame rate, and the per-frame call into the game and the renderer |
 | [`App/AppModel.swift`](../Cabine/App/AppModel.swift) | `applySettings` and `renderScale(forDrawablePixels:)`: settings and system state to `PostSettings` and render scale |

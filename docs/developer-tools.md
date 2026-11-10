@@ -34,9 +34,10 @@ sound engine. A flag that is not in that list starts the app itself. `Headless.r
 Without it the line is Ligne 21, whatever the app's own start panel was last left on; an id that is not in
 the catalogue gives Ligne 21 too, except for `--lines`, which says so.
 
-`--seed <number>` says what the posters in the stations are drawn from ([world.md](world.md#posters)). The
-tools use 1 unless told otherwise, so that the same command always gives the same picture; the app itself
-draws afresh each time a line is loaded.
+`--seed <number>` says what the posters in the stations are drawn from ([world.md](world.md#posters)), and
+in a capture the people on the platforms ([world.md](world.md#people)). The tools use 1 unless told
+otherwise, so that the same command always gives the same picture; the app itself draws the posters afresh
+each time a line is loaded, and the people with each service.
 
 An option may appear anywhere, and its value is the argument after it. `--make-icon`, `--pages`, `--panels`,
 `--adverts` or `--capture` with nothing after it, or followed by another option, says what it needs on
@@ -65,28 +66,55 @@ $APP --selftest --verbose    # also every message the services raise, and every 
 $APP --selftest --line 4     # the whole of it on ligne 4 instead of Ligne 21
 ```
 
-`Headless.selfTest` runs nine groups of checks in order and counts failed checks. The last line is
-`SELFTEST PASSED` with exit status 0, or `SELFTEST FAILED (n)` with exit status 1. Groups 1 to 4 and 6 run on
-one line: Ligne 21, or the one `--line` names. Services start from the first station under Standard rules with
-`Session`'s default seed and are stepped at 1/60 s (the game steps at 1/120 s), for at most an hour of
-simulated time each. The self-test needs a Metal device for the controller and world checks, which drive
-the game itself; the start-panel check builds the panel without showing it; the others use only the line.
-It takes about 8 s.
+`Headless.selfTest` runs seventeen groups of checks in order and counts failed checks. The last line is
+`SELFTEST PASSED` with exit status 0, or `SELFTEST FAILED (n)` with exit status 1. Groups 1 to 9 and 11 to 13
+run on one line: Ligne 21, or the one `--line` names. Services start from the first station under Standard
+rules with `Session`'s default seed, 21, and with a link to the control centre that never goes wrong unless
+the check makes it; they are stepped at 1/60 s (the game steps at 1/120 s), for at most an hour of simulated
+time each. The self-test needs a Metal device for the controller, desk, crowd and world checks, which drive
+the game itself (from seed 1); the start-panel check builds the panel without showing it; the others use
+only the line, or nothing but the code under test. It takes about 25 s, and passes on each of the six
+lines.
 
 ### 1. Automatic services
 
 Four whole services: forward under PA, forward under CA, in reverse under PA, in reverse under CA. Under PA
 the test does the driver's share of the work: it opens the right-hand doors when the train has arrived, closes
 them when departure is ready, and presses DÉPART. Under CA it touches nothing. Each service prints a summary
-line (finished or not, elapsed time, top speed, score, and the yellow and red aspects it met) and a line per
-stop (stop error, arrival delay, and accuracy, punctuality and comfort points). Each of these is a failure:
+line (finished or not, elapsed time, top speed, score, and the yellow and red aspects that the signal ahead
+of it came to: what the lineside signals would have shown it, since under CBTC they are cancelled for it)
+and a line per stop (stop error, arrival delay, and accuracy, punctuality and comfort points). Each of these
+is a failure:
 
 - a stop more than 0.6 m from its marker;
 - each penalty, printed as `PENALTY <reason> -<points>`;
-- a service that does not finish, or does not call at every station.
+- a service that does not finish, or does not call at every station;
+- passengers miscounted, printed as `PASSENGERS <service>: …`: at any step a car holding fewer than nobody
+  or more than 1.2 times its places, or, between stations, the technical model counting other people in a
+  car than the session does; anyone who was to board at a stop not aboard when the train left it; anyone
+  still aboard at the terminus; or a train that carried nobody all the way
+  ([operations](operations.md#passengers-and-platforms));
+- a link to the control centre that does not hold, printed as `LINK <service>: …` ([the link](pcc-link.md)):
+  - the train takes more than 9 s to sign in, or its journal does not show the steps of signing in, in
+    their order;
+  - the link is up for less than 97 % of the service after its first 10 s;
+  - a periodic flow never sent, or the location reports are more than an eighth off the number due at one
+    every 0.2 s;
+  - fewer access points, cells or zones are met than the length of the line and the number of its stations
+    call for;
+  - an answer took more than 400 ms;
+  - the messages counted do not add up to the messages exchanged, or fewer than 99 % of them got through;
+  - at the end the train is not admitted, its tunnel is not open, or a piece of wayside equipment does not
+    answer.
 
 A message the session raises as a failure is printed with the train's position, speed and station index, the
-signals within 400 m with their aspects, and the trains ahead.
+signals within 400 m with their aspects, and the trains ahead. Under its summary line the forward PA service
+prints what the link did, and all four do with `--verbose`:
+
+```
+Direction forward PA: finished=true elapsed=1126 s  vmax=65.5 km/h  score 3000/3000  restrictive aspects seen: 16 yellow, 8 red
+  link forward PA: signed in after 6.2 s, up 100.0 % of the time, 5604 location reports for 5603 due, 28 access points, 6 cells, 3 zones, answers within 182 ms, 20 of 16273 messages dropped (99.88 % through)
+```
 
 Then `systemsCheck` looks at the technical model at the end of each service. Every value must be finite and in
 range, or it prints `SYSTEMS <direction> <mode>: <quantity> = <value>, expected <min>…<max>`:
@@ -115,7 +143,16 @@ have turned into: the electric brake, the discs, the rolling, air and curve resi
 speed the train still has. The technical model works that out from what `TrainBody` tells it of the mass,
 the gradient and the resistances, so the account only closes if the two agree: it comes to +0.15 % on Ligne 21
 and +0.1 % on lignes 11 and 14. The energy account, the time spent powering, coasting, braking and standing,
-the counters and the temperatures are printed for the forward PA service, and for all four with `--verbose`.
+the counters and the temperatures are printed for the forward PA service, and for all four with `--verbose`:
+
+```
+  systems forward PA: 7.14 km  drawn 62.2 kWh  returned 19.5  rheostats 1.3  auxiliaries 8.8  discs 0.3  →  5.99 kWh/km net, 31 % returned
+    at the wheel: traction 48.2 kWh, electric brake 30.2 kWh;  line 719…900 V, peak 2423 kW / 3369 A;  3 chains
+    where it went: resistance 30.9 kWh, the climb -13.2 kWh, discs 0.3 kWh, electric brake 30.2 kWh;  unaccounted for +0.15 %
+    time powering 283 s, coasting 78 s, braking 368 s, standing 398 s;  brakings 20 (+0 emergency), door cycles 10, compressor starts 1
+    windings 63…67 °C (max 71), inverters 45 °C, rheostats max 109 °C, discs max 41 °C, load tyres 40…47 °C, saloons 23.9…24.8 °C, CP 8.31 bar
+```
+
 What these quantities mean is in [train systems](train-systems.md).
 
 ### 2. Hand-over rules
@@ -138,12 +175,142 @@ One forward session checks who has the train, in this order:
 
 It also checks what the controller would show of a command (`TrainSpec.notch(nearest:from:)`): T4 for full
 power, F5 for full braking and never the emergency position, 0 for coasting, F4 for the standing brake, no
-change for a command that lies between two notches, and never more than 0.17 from the command.
+change for a command that lies between two notches, and never more than 0.20 from the command (half the
+widest step between two detents, and half of `TrainSpec.detentHold`).
 
 A broken rule prints `HAND-OVER FAILED: <rule>`; otherwise the group prints `hand-over rules ok`. The rules
 themselves are in [operations](operations.md).
 
-### 3. Berthing
+### 3. The automatic driver
+
+`steadiness` runs the automatic driver alone (`Line.automaticCommand`), on clear track, from each station to
+the next and both ways, in steps of 1/120 s, and watches what it asks of the train: the command, where +1 is
+full power and −1 full braking, and the notch the lever would show for it
+(`TrainSpec.notch(nearest:from:)`). A driver who pulls away, eases off, brakes for a curve or two and then
+for the station moves the controller through a few times its travel, and a little more for every limit on
+the way; one that flickers between power and brake moves it through hundreds. A leg fails, and prints
+`AUTOMATIC DRIVER FAILED: from <station> to <station> …`, if:
+
+- the command moves through more than 5, and 2.5 more for each speed limit on the leg (the sum of every
+  change of the command);
+- the command changes by more than 0.2 in one step while the train is above 1 m/s and more than 1 m from
+  the mark: the brake is eased off and the power brought on, as a hand moves a controller, and only the hold
+  that keeps the train at the mark is sudden. Each such leap is printed, with where it came, the speed, the
+  limit before and after, the gradient and the limits ahead;
+- over the last 200 m the lever changes its way more than three times (into the brake, eased where the
+  gradient or a limit lets it, and into the hold); its moves are then printed;
+- the train comes to rest more than 0.6 m from the stopping point.
+
+Otherwise the group prints one line:
+
+```
+  automatic driver ok: steady from every station to the next, both ways (the command moves through 5.0 at most and never leaps; on the way in the lever changes its way 2 times at most)
+```
+
+Without `--line` the same check runs over each real line as well, after their services
+([group 10](#10-real-lines)).
+
+### 4. Moving block
+
+`cbtcCheck` keeps the train ahead at the next platform (`Session.debugHoldAhead(for:)`) and sends the
+driver's train after it ([operations](operations.md#signalling)). First under CA, with the train ahead held
+for 150 s. It prints `CBTC FAILED: <rule>` if:
+
+- the train does not come to a stand in the tunnel behind the one ahead, or stands nearer its rear than the
+  margin (`CBTC.safetyMargin`, 25 m) or 43 m or more from it;
+- it is ever more than half a metre inside that margin;
+- it needs the emergency brake to stop there, or is charged anything;
+- a signal it comes to while it holds a movement authority is lit, beyond the one step on which it takes
+  that authority;
+- it does not move off within 6 s of the train ahead leaving;
+- it does not then berth at the platform within 0.6 m of the marker.
+
+Then by hand, with the train ahead held for 600 s and a driver who keeps the limits as the automatic driver
+does (the notch nearest what `Line.automaticCommand` asks with no stop to make) and never brakes for the
+train ahead. Under Standard rules the driver must be warned, then braked by the train's own equipment,
+stopped short of the end of the authority and no nearer the train ahead than the margin, and charged once.
+Under Relaxed rules the same driver must be warned and not braked. Otherwise the group prints what it
+measured:
+
+```
+  cbtc ok: the automatic driver stands 34.4 m behind the train ahead and follows it 3.2 s after it leaves, never nearer than 34.4 m; a driver who does not brake is stopped 59.9 m short of the end of the authority
+```
+
+### 5. Faults of the link
+
+`incidentsCheck` makes the link go wrong on purpose (`Session.debugFault(_:for:)`) under a train that is
+well on its way between two stations (the automatic driver has it, at more than 6 m/s, more than 220 m from
+the next stop), and checks what follows ([the link](pcc-link.md#faults)). It prints
+`INCIDENTS FAILED: <rule>` if:
+
+- a train under CA between stations has no movement authority to begin with;
+- a cell silent for 10 s does not brake it, or leaves the automatic driver in charge; there is no alarm in
+  the cab; or the fault and the loss of the authority are not both in the journal;
+- once the cell is heard again the train has not come to a stand with its authority back and the alarm
+  cleared; the brake application has been charged to the driver; or DÉPART does not hand the train back to
+  the automatic driver;
+- under a train driven by hand, the signals ahead are not cancelled to begin with; or the same fault does
+  not brake it too, raises no alarm, does not light the signals ahead of it once it has stopped, or does not
+  leave it free to run on them without a penalty;
+- the supervision not answering for 12 s stops the train or costs it its authority, raises anything but a
+  caution, or lets an order through;
+- a tunnel that has to be opened again costs the train its authority, releases the automatic driver or
+  brakes the train: six of them, each of the longest a tunnel fault lasts, begun at six different moments
+  of the authority's period;
+- a zone controller that changes over in 2 s stops the train, or one that takes 6.5 s does not.
+
+Otherwise it prints:
+
+```
+  incidents ok: a lost movement authority stops the train, whoever drives, and leaves it to run on the signals; lesser faults only raise a caution
+```
+
+### 6. Putting into service
+
+`preparationCheck` begins a service with the train stabled (`Session.init(… prepare: true)`) and takes it
+through the eight steps as a driver would ([operations](operations.md#putting-a-train-into-service)). It
+prints `PREPARATION FAILED: <rule>` if:
+
+- the stabled train is not asleep with its doors shut and its radios off, draws anything from the line or
+  runs a compressor, moves at T4, opens its doors, or is woken by anything but the service switch;
+- the service switch does not start the computers, they are not up after 8 s, or the radios have not then
+  signed in to the network;
+- before the breakers are closed a compressor runs, or the batteries are not giving current; DISJONCTEURS
+  does not close the breakers; or the converters and the compressors do not then start;
+- the brake test can be passed before the main pipe has its 7 bar, the pipe does not reach it within 120 s,
+  the test is passed before the brake is let off, or is not passed by F5 and back to 0;
+- VIGILANCE does not pass the vigilance test, or the control centre's answer to a call the radio check;
+- opening the doors does not put the train in service, or the eight steps are not in the journal in order;
+- the run to the next station under PA, on a timetable that starts when the train enters service, is not an
+  ordinary one: an arrival delay more than 12 s from that of the same run in a service begun at the
+  platform, or a penalty.
+
+Otherwise it prints how long the preparation took:
+
+```
+  preparation ok: in service 56 s after the service switch, by its eight steps in order; the run that follows is on time
+```
+
+### 7. The radio
+
+`radioCheck` works the radio between the driver and the control centre through one service
+([the link](pcc-link.md#the-radio-between-driver-and-centre)). It prints `RADIO FAILED: <rule>` if:
+
+- the call key does not call the centre, or a call with nothing to report is not answered as a radio check;
+- a report of a passenger taken ill does not bring a written answer to acknowledge, the instruction does not
+  wait for the driver, or the acknowledge key does not acknowledge it;
+- an emergency brake application on the move does not bring a call from the centre, or, the call taken, the
+  driver does not report the brake application and the centre answer it;
+- with a cell silent for 30 s the centre does not call by radio and tell the driver to carry on by hand on
+  the signals, or does not write, to be acknowledged, when the link is back.
+
+Otherwise it prints:
+
+```
+  radio ok: calls both ways, coded reports answered, instructions acknowledged, and the radio works without the signalling link
+```
+
+### 8. Berthing
 
 Six short forward sessions check that an arrival is recognised exactly where the doors may safely be opened.
 Each moves the train 6 m back down the start platform with its doors closed, rolls it forward at 0.15 m/s and
@@ -163,37 +330,130 @@ station stop at no cost. Anywhere else there must be no arrival and no chime, an
 broken rule prints `BERTHING FAILED: <where the train stands>: <rule>`; otherwise the group prints
 `berthing ok`.
 
-### 4. Manual drive
+### 9. Manual drive
 
 A scripted careful driver takes a forward service by hand: whole notches only, a decision every 0.35 s,
-braking for the stop marker, for a red signal on the way to it (10 m short) and for lower limits ahead. The
-group fails if the service does not finish or misses a station, if a stop is more than 2 m from its marker,
-if any arrival is more than 25 s late, or if there is a penalty. It checks that the controller, the brakes
-and the timetable are fair for manual play. A stop more than 2 m out is printed; `--verbose` prints them all.
+braking for the stop marker, for the end of the movement authority that the cab shows (12 m short of it; on
+the signals, 10 m short of a red one on the way to the marker) and for lower limits ahead. The group fails
+if the service does not finish or misses a station, if a stop is more than 2 m from its marker, if any
+arrival is more than 25 s late, or if there is a penalty. It checks that the controller, the brakes and the
+timetable are fair for manual play. A stop more than 2 m out is printed; `--verbose` prints them all.
 
-### 5. Real lines
+### 10. Real lines
 
 Without `--line`, one service each way under PA on each of the five real lines: ten services, run side by
 side because each is a simulation of its own (`DispatchQueue.concurrentPerform`), and printed in order. Each
-prints one line, `Ligne 4 forward PA: …`, and is held to the same rules as group 1, the technical model's
-ranges included; a stop, a penalty or a figure is printed only if it is wrong.
+prints one line, `Ligne 4 forward PA: …`, and is held to the same rules as group 1, the passengers, the link
+and the technical model's ranges included; a stop, a penalty or a figure is printed only if it is wrong.
 
-### 6. The controller
+Then the automatic driver alone over each of those lines, both ways, held to the rules of
+[group 3](#3-the-automatic-driver): what it asks of the train must be as steady there as on Ligne 21,
+whatever their gradients and limits. Each line prints one:
 
-`controllerCheck` drives the game itself, with no window, as a player would. Under CA: the lever is held at
-F3 or F4 while the train stands at the platform, with the driver's own position still 0; it is at T4 as the
-train pulls away; pulling it back one notch gives the driver the train at T3; returning it to 0 and pressing
-DÉPART gives the train back, and the lever then comes into the braking notches on the way into the next
-station. Under PA: the lever stays at 0 until DÉPART, is at T4 as the train pulls away, and comes back to the
-driver's 0 when PA lets go at the platform. A broken rule prints `CONTROLLER FAILED: <rule>`.
+```
+  Ligne 1 automatic driver ok: steady from every station to the next, both ways (the command moves through 7.3 at most and never leaps; on the way in the lever changes its way 3 times at most)
+  Ligne 4 automatic driver ok: steady from every station to the next, both ways (the command moves through 6.2 at most and never leaps; on the way in the lever changes its way 2 times at most)
+  Ligne 6 automatic driver ok: steady from every station to the next, both ways (the command moves through 4.7 at most and never leaps; on the way in the lever changes its way 2 times at most)
+  Ligne 11 automatic driver ok: steady from every station to the next, both ways (the command moves through 8.2 at most and never leaps; on the way in the lever changes its way 2 times at most)
+  Ligne 14 automatic driver ok: steady from every station to the next, both ways (the command moves through 8.2 at most and never leaps; on the way in the lever changes its way 2 times at most)
+```
 
-### 7. The world
+### 11. The controller
+
+`controllerCheck` drives the game itself, with no window, as a player would. Under CA: once the train has
+signed in and the automatic driver has it, the lever is held at F3 or F4 while the train stands at the
+platform, with the driver's own position still 0; as the train pulls away it is in the traction notch
+nearest what the automatic driver asks (T4 where the line lets the train take full power, a lower notch out
+of a slow curve); pulling it back one notch gives the driver the train at the notch below; returning it to 0
+and pressing DÉPART gives the train back, and the lever then comes into the braking notches on the way into
+the next station. On that run to the next station it must get there as a hand would take it: it may change
+the way it is moving eight times at most, and it must make no click (`Game.pendingClicks` stays 0), because
+the automatic driver moves the lever in silence ([audio](audio.md#from-the-simulation-to-the-synthesiser)).
+Under PA: the lever stays at 0 until DÉPART, is in the traction notch nearest what is asked as the train
+pulls away, and comes back to the driver's 0 when PA lets go at the platform. A broken rule prints
+`CONTROLLER FAILED: <rule>`; otherwise the group prints
+`controller ok: it follows the automatic driver under CA and PA`.
+
+### 12. The desk
+
+`deskCheck` drives the game itself through a service that begins with the train stabled, and then works its
+radio buttons. It prints `DESK FAILED: <rule>` if:
+
+- the desk of the stabled train is not dark: the service switch on 1, a display or the instrument display
+  lit, or any lamp;
+- DISJONCTEURS or a door button wakes the train, which only the service switch may;
+- the service switch does not start the displays and light every lamp as a test;
+- once the computers are up the technical display does not show the check-list at its third step, or the HT
+  lamp is lit before the breakers are closed;
+- worked through its steps from the desk (by the game itself, `Game.demonstratesPreparation`), the train is
+  not in service within 150 s with its displays as usual and HT lit;
+- the service switch of the train in service can be turned off, by its key, by a click on the knob or by
+  the scroll wheel over it;
+- APPEL does not call the control centre and light, a written instruction does not flash ACQUIT, or ACQUIT
+  does not acknowledge it.
+
+Otherwise it prints:
+
+```
+  desk ok: dark when stabled, started by the service switch, in service by its check-list; APPEL and ACQUIT answer
+```
+
+### 13. The crowd
+
+`crowdCheck` follows a train under CA from the first station into the second and through its stop there,
+with no window, and watches the people on that platform through `Crowd.census(station:side:)`
+([the world](world.md#people)). It prints `CROWD FAILED: <rule>` if:
+
+- with the train within 260 m of the platform, the people waiting on it are not those the service counts
+  there, to within three, or there is nobody where the service counts somebody;
+- while the train runs in, from 170 m out until its doors open, someone is seen walking for six tenths of
+  the time or less, or never three people at once: they are to go to where the doors will stop each in their
+  own time, not all together;
+- during that run-in someone waiting stands within 0.88 m of the platform edge: the tactile strip ends
+  0.82 m from it, and a person stands on more than a point;
+- during the stop nobody is seen getting out and making for the way out, or those who are stand still for
+  4 s or more in all;
+- once the doors have closed, two people who are waiting stand within 0.3 m of each other;
+- the train does not leave under CA, or, when it is 100 m past the start of the platform, the people left
+  waiting are not those the service still counts there, to within two;
+- at any step, on either platform of that station, someone is beyond the platform edge while no train
+  stands there with its doors open (`Census.overEdge`).
+
+Otherwise it prints what it saw:
+
+```
+  crowd ok: 6 waiting, walking for 30 s of the 30 s the train takes to run in (11 at once), none nearer the edge than 0.95 m, 14 seen leaving
+```
+
+### 14. The riders
+
+`ridersCheck` runs the people inside one other train through a stop, with no game and no line: a `Riders`
+of its own, stepped at 1/60 s, with a train that runs for 2 s, stands with its doors open for 22 s and then
+shut for 12 s, and leaves ([the world](world.md#in-the-other-trains)). It prints `RIDERS FAILED: <rule>` if:
+
+- the train does not have more than twenty people in it, more than half of them sitting;
+- anyone gets out while it is running, or once the doors are shut;
+- fewer than three get out at the stop, or everybody does;
+- anyone gets out other than within a leaf's width of the middle of a doorway;
+- at any step someone is beyond a side wall of a car other than in a doorway of the platform side
+  (`Riders.census(_:)`, `strays`);
+- with four people let in at a doorway (`Riders.admit`), those aboard at the end are not those who were,
+  less those who got out, plus the four.
+
+Otherwise it prints:
+
+```
+  riders ok: 52 aboard, 47 sitting; 10 got out at the stop, each by a doorway of the platform side; 4 got in
+```
+
+### 15. The world
 
 `worldCheck` runs the length of every line a window at a time, as the game does while driving
 (`World.prepare(from:to:)` every 40 m), so that every chunk of every line is built once: 132 km in all. On
 each line it then runs the first 1.6 km out and back twice, and after the last line it loads the first
 again. It prints `WORLD FAILED: <what>` if:
 
+- a frame drawn just after a line is loaded has 20 draws or fewer;
 - more than 70 chunks, 80 MB of geometry or 400 lights were ever built at once;
 - the second run of the same stretch left more textures or materials than the first, which would mean
   something is made again each time a chunk is rebuilt and never let go;
@@ -212,7 +472,7 @@ the longest a frame could be held up while driving (7 to 10 ms in the test, whic
 so builds something every time; the game draws a poster only in a frame that builds nothing), and the most
 posters held at once (21 of the 40).
 
-### 8. The start panel
+### 16. The start panel
 
 The start panel is put up once, as in the app, and each line is chosen in turn while it shows, the first of
 them again at the end so that every line is come to from another. After each choice the direction picker
@@ -220,7 +480,7 @@ must offer that line's two termini. It is the one control whose choices stay the
 while their names change, and a segmented control keeps the titles it was made with unless it is made anew.
 A panel that offers another line's termini prints `PANEL FAILED: …`.
 
-### 9. Sound
+### 17. Sound
 
 `Synth` is rendered offline at 48 kHz in eight situations; each settles for 0.6 s and is then measured for
 1.5 s. A situation passes when its peak is finite and below 0.98 and its RMS level is in range, and prints `ok`
@@ -252,9 +512,18 @@ game, the average time per frame, the draw calls and triangles of the last frame
 chunks are built and how much geometry that is, the number of lights, and the train's position `u` along
 its direction of travel.
 
-A capture does not read the app's settings. It always runs Standard rules with seed 21 and the default
-post-processing (motion blur, ambient occlusion, bloom and MetalFX upscaling), so a command gives the same
-scene whoever runs it.
+A capture does not read the app's settings. It always runs Standard rules with seed 21, which makes the set
+rame 21, with the instrument display on the desk unless `--dials` is given, with a link to the control
+centre that does not go wrong unless `--fault` is given, and with the default post-processing (motion blur,
+ambient occlusion, bloom and MetalFX upscaling), so a command gives the same scene whoever runs it.
+
+A picture is of a train in its ordinary state. A service begins with the train signing in to the network,
+which takes it some six seconds, and until then it is on the lineside signals; so, unless `--prepare` is
+given, a capture first steps the session 8 s at its platform (1/30 s a step, the controls at rest). The
+train is then put where `--offset`, `--u` and `--speed` say and given the movement authority for that place
+at once (`Session.debugRenewAuthority`). So a capture shows a train under CBTC: the signals ahead of it
+dark with their crosses, and CBTC with the movement authority on its displays
+([operations](operations.md#signalling)). The picture is taken 24 frames, 0.4 s, later.
 
 | Option | Value | Default | Effect |
 | --- | --- | --- | --- |
@@ -262,11 +531,11 @@ scene whoever runs it.
 | `--frames` | count | 24 | Frames rendered before the image is kept (at least 1); the simulation, the cab's springs and eye adaptation run through them |
 | `--line` | line id | `21` | The line ([lines.md](lines.md)) |
 | `--dir` | `reverse` | forward | Direction of the service: forward is from the line's first station to its last; any other value means forward |
-| `--station` | index | 0 | Station to start from, counted in the order of travel: the train stands at its platform, doors open, boarding |
+| `--station` | index | 0 | Station to start from, counted in the order of travel: the train stands at its platform, doors open, boarding, 8 s into its service |
 | `--offset` | metres | | Moves the train from that station's stopping point (negative is before it), out on the line with its doors closed |
 | `--u` | metres | | Puts the train at that distance along its direction of travel (applied after `--offset`) |
-| `--speed` | km/h | 0 | Speed of the train |
-| `--simulate` | seconds | | Runs the session first, in steps of 1/30 s with the controls at rest, so that traffic and signals move on; it runs after the position and speed are set, so a moving train coasts on |
+| `--speed` | km/h | 0 | Speed of the train. A train given a speed has its brakes off (`TrainSystems.debugReleaseBrakes`): it would otherwise still show the brake that held it at its platform |
+| `--simulate` | seconds | | Runs the session on, in steps of 1/30 s with the controls at rest, so that traffic and signals move on; it runs after the position and speed are set, so a moving train coasts on, and is braked by its own equipment if it comes up to the end of its movement authority |
 | `--yaw` | degrees | 0 | Look right (positive) or left |
 | `--pitch` | degrees | −10 | Look up (positive) or down |
 | `--fov` | degrees | 64 | Vertical field of view |
@@ -278,9 +547,16 @@ scene whoever runs it.
 | `--notch` | −6 to 4 | 0 | Controller position (−6 is FU, the emergency position) |
 | `--mode` | 0, 1, 2 | 0 | CONDUITE selector: CM, PA, CA |
 | `--tech` | 0 to 8 | 0 | Technical display page: PORTES, RAME, MARCHE, TRACTION, FREIN, AIR, ÉLEC, PNEUS, CONFORT |
-| `--svc` | 0 to 5 | 0 | Service display page: SERVICE, PROFIL, LIGNE, ÉNERGIE, BILAN, JOURNAL |
-| `--seed` | number | 1 | What the posters in the stations are drawn from |
-| `--pax` | count | | Passengers aboard, 0 to 560 |
+| `--svc` | 0 to 8 | 0 | Service display page: SERVICE, PROFIL, LIGNE, ÉNERGIE, BILAN, JOURNAL, RÉSEAU, DIAG, MSG |
+| `--fault` | `accessPoint`, `interference`, `zoneController`, `supervision`, `tunnel` or `cell` | | Makes that go wrong with the link to the control centre, for 120 s ([the link](pcc-link.md#faults)). It is applied once the train is in place, after `--simulate` if that is given. Any other name does nothing |
+| `--prepare` | | | The service begins with the train stabled, for the driver to put into service ([operations](operations.md#putting-a-train-into-service)): the desk is dark, and the session is not stepped before the picture |
+| `--wake` | | | With `--prepare`: the service switch is on 1 from the start, so the frames rendered take the train through the 8 s its computers need to start (480 frames) and on to the check-list |
+| `--demonstrate` | | | With `--prepare`: the game works the desk through every step by itself, a second and a half after each is asked for (`Game.demonstratesPreparation`) |
+| `--dials` | | | The three dials with needles in the middle of the desk, in place of the instrument display |
+| `--look` | `technicalDisplay`, `instrumentDisplay` or `serviceDisplay` | | Turns the driver's view to that display, close enough to read it, as a click on it does; it is applied after `--yaw`, `--pitch` and `--fov`, and replaces them. Any other name does nothing |
+| `--figures` | 1 or 2 | | A study of the figures in place of the people on the platforms: ten of them in a row across the track, 9 m ahead of the cab whichever way the train runs, and no other trains. 1 is one stride in ten steps, seen from the side; 2 is the stride seen from the front, the four ways of standing, one sitting and one running |
+| `--seed` | number | 1 | What the posters in the stations are drawn from, and the people on the platforms |
+| `--pax` | count | | Passengers aboard, 0 to 560, shared between the cars by their places |
 | `--panel` | 0, 1, 2 | 1 | Instrument lighting: off, dim, bright |
 | `--cab-light` | | | Ceiling lamp on |
 | `--no-headlights` | | | Headlights off |
@@ -294,22 +570,29 @@ $APP --pages "$OUT" --at 300
 
 `--pages <directory>` creates no renderer and no world. It runs a `Session` from the first station of Ligne 21
 or of the `--line` given, forward unless `--dir reverse` is given, under Standard rules with the selector on
-CA, in steps of 1/60 s until `--at` seconds of service have passed (75 by default) or the service ends. It
-then writes into the directory, which must already exist:
+CA, in steps of 1/60 s until `--at` seconds of service have passed (75 by default) or the service ends. On
+the way the driver uses the radio a little, so that the MSG page has something on it: a call to the control
+centre at 12 s, a link test at 40 s, a passenger taken ill reported at 70 s and the answer acknowledged at
+80 s. It then writes into the directory, which must already exist:
 
 | Files | Content |
 | --- | --- |
 | `technical-0-portes.png`, `technical-1-rame.png`, `technical-2-marche.png`, `technical-3-traction.png`, `technical-4-frein.png`, `technical-5-air.png`, `technical-6-élec.png`, `technical-7-pneus.png`, `technical-8-confort.png` | The nine pages of the technical display, 1296 × 792 pixels (the 648 × 396 page at twice the scale) |
-| `service-0-service.png`, `service-1-profil.png`, `service-2-ligne.png`, `service-3-énergie.png`, `service-4-bilan.png`, `service-5-journal.png` | The six pages of the service display, at the same size |
-| `pane-overview.png`, `pane-supply.png`, `pane-traction.png`, `pane-braking.png`, `pane-air.png`, `pane-doors.png`, `pane-auxiliaries.png`, `pane-running.png`, `pane-passengers.png`, `pane-energy.png`, `pane-journal.png` | The eleven panes of the Train Systems window, drawn by `SystemsView.writePanes(for:to:width:)` 940 points wide at 2× in the dark appearance |
+| `service-0-service.png`, `service-1-profil.png`, `service-2-ligne.png`, `service-3-énergie.png`, `service-4-bilan.png`, `service-5-journal.png`, `service-6-réseau.png`, `service-7-diag.png`, `service-8-msg.png` | The nine pages of the service display, at the same size |
+| `pane-overview.png`, `pane-supply.png`, `pane-traction.png`, `pane-braking.png`, `pane-air.png`, `pane-doors.png`, `pane-auxiliaries.png`, `pane-running.png`, `pane-passengers.png`, `pane-energy.png`, `pane-network.png`, `pane-journal.png` | The twelve panes of the Train Systems window, drawn by `SystemsView.writePanes(for:link:to:width:)` 940 points wide at 2× in the dark appearance |
 
-The page names are the page's number and its tab legend in lower case, which is why two of them carry
-accents. Everything measured comes from the session at that moment. A few display fields that the game fills
+The page names are the page's number and its tab legend in lower case, which is why three of them carry
+accents. Everything measured comes from the session at that moment, the link to the control centre
+included, and the set is rame 21, from the session's default seed. A few display fields that the game fills
 every frame keep their defaults here (the controller position, the late and terminus flags, the left-hand
-doors), and the message line reads CONDUITE AUTO. The tool prints the number of files written, the time
-reached, the speed, the gradient under the train, the motors' effort, the electric and disc braking forces
-and the door phase, which is enough to find the moment a page is wanted at, and exits with 0 only if all 15
-pages and 11 panes were written.
+doors), and the message line reads CONDUITE AUTO. The instrument display is not among the pages: it is seen
+in a capture. The tool prints the number of files written, the time reached, the speed, the gradient under
+the train, the motors' effort, the electric and disc braking forces and the door phase, which is enough to
+find the moment a page is wanted at, and exits with 0 only if all 18 pages and 12 panes were written:
+
+```
+wrote 18 pages and 12 panes to <directory> at 300 s: 27 km/h, gradient +0 ‰, traction 0 kN, electric brake 65 kN, discs 0 kN, doors closed
+```
 
 ## Posters
 
@@ -349,7 +632,7 @@ at the screen's scale, in a window that is never put on the screen. It works whe
 with the Mac locked, or with no display. The scene behind the panel and its glass are not drawn, so the
 panel stands on plain grey with dark lettering; it is for checking the layout and the wording. It puts one
 panel up and chooses each line in turn, as a player would, so that what is left over from the line before
-shows; it makes the same check as the self-test's eighth group, and exits with 1 if a line is offered another
+shows; it makes the same check as the self-test's sixteenth group, and exits with 1 if a line is offered another
 line's termini. It uses the rules and direction the app was last left on, goes through the lines without
 saving any, and takes the language from the system or from `-AppleLanguages "(fr)"` after the options. The
 directory must exist.
@@ -370,7 +653,7 @@ with the Mac unlocked; [`Tools/window_shot.sh`](#from-a-background-shell) is for
 | Option | Value | Default | Effect |
 | --- | --- | --- | --- |
 | `--ui-phase` | see below | `title` | State to show |
-| `--ui-section` | `overview`, `supply`, `traction`, `braking`, `air`, `doors`, `auxiliaries`, `running`, `passengers`, `energy`, `journal` | `overview` | Pane shown by the `systems` phase (a `SystemsSection` raw value) |
+| `--ui-section` | `overview`, `supply`, `traction`, `braking`, `air`, `doors`, `auxiliaries`, `running`, `passengers`, `energy`, `network`, `journal` | `overview` | Pane shown by the `systems` phase (a `SystemsSection` raw value) |
 | `--ui-script` | script | | Input to play before the image is taken (below) |
 | `--ui-delay` | seconds | 1.5 | Wait after the script, before the image |
 | `--ui-screen` | | | Take the image with `screencapture` |
@@ -434,14 +717,17 @@ A script is a list of steps separated by `;`, played on the main window:
 | `click:<control>` | Move onto a control, then press and release the mouse button, 120 ms apart |
 | `drag:<control>:<points>` | Press on a control and drag vertically by that many points (positive is up) in 12 steps, then release |
 
-Keys are the letters `a` to `z`, `[`, `]`, `space`, `esc`, `delete`, `left`, `right`, `up` and `down`. They are
-sent without modifiers, so ⇧T, ⇧Y and the ⌘ shortcuts cannot be scripted; click `technicalPrevious` or
-`servicePrevious` to turn a display back. An unknown key name sends nothing.
+Keys are the letters `a` to `z`, the figures `1`, `2` and `3` (which turn the view to a display), `[`, `]`,
+`space`, `esc`, `delete`, `left`, `right`, `up` and `down`. They are sent without modifiers, so ⇧T, ⇧Y and
+the ⌘ shortcuts cannot be scripted; click `technicalPrevious` or `servicePrevious` to turn a display back.
+An unknown key name sends nothing.
 
 Controls are named after the cases of `CabControlID`: `manipulator` (the traction and brake controller),
 `reverser`, `horn`, `vigilance`, `depart`, `modeSelector`, `doorOpenLeft`, `doorClose`, `doorOpenRight`,
-`headlights`, `cabLight`, `panelLight`, `emergency`, `technicalPrevious`, `technicalNext`, `servicePrevious`
-and `serviceNext`. The pointer goes to where the control's pick centre appears in the view
+`headlights`, `cabLight`, `panelLight`, `emergency`, `technicalPrevious`, `technicalNext`, `servicePrevious`,
+`serviceNext`, the three displays, `technicalDisplay`, `instrumentDisplay` and `serviceDisplay`, a click
+on which turns the view to them, the radio buttons `radioCall`, `radioAcknowledge` and `radioEmergency`,
+and `serviceSwitch` and `breakers`. The pointer goes to where the control's pick centre appears in the view
 (`Game.viewPosition(of:aspect:)`); for an unknown name, or a control behind the viewer, the tool prints
 `control <name> is not on screen` and skips the step.
 
@@ -486,6 +772,28 @@ After changing a display page or a Train Systems pane, look at all of them at on
 OUT=$(mktemp -d) && $APP --pages "$OUT" --at 300 && open "$OUT"
 ```
 
+Read one display as the driver does after turning to it, here the instrument display at 45 km/h, or see the
+desk with the dials in its place:
+
+```sh
+OUT=$(mktemp -d) && $APP --capture "$OUT/instruments.png" --station 2 --offset 250 --speed 45 --notch 1 \
+  --look instrumentDisplay && open "$OUT/instruments.png"
+OUT=$(mktemp -d) && $APP --capture "$OUT/dials.png" --station 2 --offset 250 --speed 45 --notch 1 --pitch -22 \
+  --fov 46 --panel 2 --dials && open "$OUT/dials.png"
+```
+
+See what a fault of the link looks like in the cab, here a silent cell with the service display on its
+RÉSEAU page, or a train as the driver finds it when it is to be put into service, and its check-list ten
+seconds after the service switch:
+
+```sh
+OUT=$(mktemp -d) && $APP --capture "$OUT/fault.png" --station 2 --offset 250 --speed 45 --fault cell --svc 6 \
+  --look serviceDisplay && open "$OUT/fault.png"
+OUT=$(mktemp -d) && $APP --capture "$OUT/stabled.png" --prepare && open "$OUT/stabled.png"
+OUT=$(mktemp -d) && $APP --capture "$OUT/checklist.png" --prepare --wake --frames 620 --pitch -22 \
+  && open "$OUT/checklist.png"
+```
+
 Look at a piece of line without the cab, with traffic and signals moved on:
 
 ```sh
@@ -522,9 +830,11 @@ The screenshots in `docs/images/` are made with the commands in
 | --- | --- |
 | [`App/CabineApp.swift`](../Cabine/App/CabineApp.swift) | `Launcher`: chooses between the headless tools and the app |
 | [`App/Headless.swift`](../Cabine/App/Headless.swift) | Dispatch, `--selftest`, `--capture`, `--pages`, `--lines`, `--adverts`, `--panels`, PNG writing |
-| [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | `Game.configureForCapture(_:)`: the capture options |
-| [`Sim/Session.swift`](../Cabine/Sim/Session.swift) | The test hooks captures use: `debugMove(to:)`, `debugMove(by:)`, `debugSetSpeed(_:)`, `debugSetPassengers(_:)` |
-| [`UI/SystemsView.swift`](../Cabine/UI/SystemsView.swift) | `SystemsView.writePanes(for:to:width:)`, used by `--pages` |
+| [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | `Game.configureForCapture(_:)`: the capture options; `demonstratesPreparation` |
+| [`Sim/Session.swift`](../Cabine/Sim/Session.swift) | The test hooks that captures and checks use: `debugMove(to:)`, `debugMove(by:)`, `debugSetSpeed(_:)`, `debugSetPassengers(_:)`, `debugRenewAuthority()`, `debugFault(_:for:)`, `debugHoldAhead(for:)` |
+| [`World/Crowd.swift`](../Cabine/World/Crowd.swift) | `Crowd.study`, the row of figures `--figures` asks for, and `Crowd.census(station:side:)`, used by the crowd check |
+| [`World/Riders.swift`](../Cabine/World/Riders.swift) | `Riders.census(_:)`, used by the riders check |
+| [`UI/SystemsView.swift`](../Cabine/UI/SystemsView.swift) | `SystemsView.writePanes(for:link:to:width:)`, used by `--pages` |
 | [`Audio/Synth.swift`](../Cabine/Audio/Synth.swift) | `Synth.measure(seconds:)`, used by the sound check |
 | [`App/UISnapshot.swift`](../Cabine/App/UISnapshot.swift) | `--ui-snapshot`, scripts, `AppModel.debugShowSummary()` |
 | [`UI/RootView.swift`](../Cabine/UI/RootView.swift) | Starts `UISnapshot` from the main window's `.task` |

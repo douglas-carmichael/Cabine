@@ -1,8 +1,8 @@
 # The world
 
 Everything Cabine builds for the driver to look at: a line as data, the alignment, the chunked tunnels and
-stations, the lineside signals, boards and markers, the lettering and posters, the waiting passengers, the
-exterior of the other trains and the 3D model of the cab. No model or image is loaded from disk: every mesh
+stations, the lineside signals, boards and markers, the lettering and posters, the people on the platforms,
+the exterior of the other trains and the 3D model of the cab. No model or image is loaded from disk: every mesh
 is built with `MeshBuilder` and every texture is drawn with Core Graphics. The posters and the livery are
 invented, and so is Ligne 21, which this page uses as its example; the real lines, whose stations and curves
 come from data files, are in [lines.md](lines.md). How the meshes are shaded is in
@@ -12,14 +12,15 @@ scoring) is in [operations.md](operations.md).
 ## What is built, and when
 
 `Game.init` ([`Sim/Game.swift`](../Cabine/Sim/Game.swift)) builds the line it is asked for
-(`LineCatalog.line(_:)`), then `Cab` (which runs `CabBuilder`), `RollingStock`, `World` and the `Session`.
-All of them add their materials to the game's one `MaterialLibrary`, so one material table serves every
-draw; the world's come last, so that they can be dropped when another line is loaded
-([lines.md](lines.md#choosing-a-line)). `Line` and `Alignment` are immutable `Sendable` classes with no GPU
-dependency, and the simulation (`Session`, `Signalling`, `Traffic`) works from them without touching
-`World`; `World`, `Signage`, `RollingStock` and `CabBuilder` are `@MainActor` and need the `Renderer`.
+(`LineCatalog.line(_:)`), then `Cab` (which runs `CabBuilder`), `RollingStock`, `Crowd` (which makes the
+meshes of a figure's parts), `World` and the `Session`. All of them add their materials to the game's one
+`MaterialLibrary`, so one material table serves every draw; the world's come last, so that they can be
+dropped when another line is loaded ([lines.md](lines.md#choosing-a-line)). `Line` and `Alignment` are
+immutable `Sendable` classes with no GPU dependency, and the simulation (`Session`, `Signalling`, `Traffic`)
+works from them without touching `World`; `World`, `Signage`, `RollingStock`, `Crowd` and `CabBuilder` are
+`@MainActor` and need the `Renderer`.
 
-`World.init` makes the shared palette and the passengers' palette, draws the way-out sign, works out where
+`World.init` makes the shared palette, draws the way-out sign, works out where
 every signal and speed board of the line stands, and cuts the line into chunks. It builds
 none of them. Each frame `Game.buildScene` asks `World.prepare(from:to:)` for the stretch it is about to
 draw, from 130 m behind the train to 720 m ahead, and 60 m more at each end so that the lights of what lies
@@ -66,8 +67,10 @@ alignment" on is the same for both.
 
 A line also carries its `id`, its `designation` (the figure on its roundel, "21"), the roundel's `colour`
 and `textColour`, and its `lineSpeed` (`Line.trainSpeed`, 70 km/h, the train's top speed in service). Other
-constants: `Line.trackOffset` (1.5 m), `Station.boxLength` (82 m) and `Station.throat` (30 m). A platform
-runs from its centre − 41 m to centre + 41 m.
+constants: `Line.trackOffset` (1.5 m), `Line.stopSetback` (2.5 m, how far before the end of its platform the
+nose of a train comes to rest), `Station.boxLength` (82 m), `Station.throat` (30 m) and `Station.wayOut`
+(27.6 m, how far the way out of a platform opens from the end a train comes in by, the same on both sides).
+A platform runs from its centre − 41 m to centre + 41 m.
 
 Stations come from three arrays in `Line.ligne21()`, `names`, `accents` and `temperatures`, in route order. A
 station's `id` is its index; `firstTerminus` is the first and `lastTerminus` the last. Its `StationTheme`
@@ -131,8 +134,9 @@ grade) into a sampled 3D path:
 3. Integration starts at the world origin heading −z and steps 0.5 m along the tangent given by the mid-step
    yaw and the mean grade, so chainage is true 3D distance.
 
-`frame(at:)`, `curvature(at:)`, `grade(at:)` and `position(at:)` interpolate between samples and clamp to
-the ends. `right` is always horizontal: the track has no cant, and the lean felt in curves is camera motion
+`frame(at:)`, `curvature(at:)`, `grade(at:)`, `position(at:)` and `heading(at:)` (the way the line is
+heading, in radians, positive turning right from its start) interpolate between samples and clamp to the
+ends. `right` is always horizontal: the track has no cant, and the lean felt in curves is camera motion
 in `Game`.
 
 ## Chunks
@@ -246,7 +250,13 @@ beside the forward track) and `World.baysLeft` give every station the same layou
 - **Exit**: a way-out passage 2.5 m wide and 2.8 m deep under a 3.20 m ceiling, with a lit SORTIE (way out)
   sign hanging over the platform. Where a passage opens, `stationSegments` re-routes the wall's nine plinth
   and lower-wall segments into the passage's floor, end wall and ceiling (three each), so the rings still
-  stitch.
+  stitch. In the cheek of the passage that the platform's trains come to first there is a doorway, 1.15 m
+  wide and 2.06 m high, beginning 0.5 m behind the platform wall (`World.doorwayStart`, `doorwayWidth`,
+  `doorwayHeight`): a frame in the station's accent colour round an opening with nothing lit beyond. It is
+  the way people leave the station and come into it ([People](#people)). The corridor it would lead to is
+  not built: whoever goes through it is drawn no more, and from a train running in they pass out of sight
+  behind the wall. On both platforms the passage is 27.6 m from the end trains come in by (`Station.wayOut`),
+  which puts it beside the fourth car of a train at its mark.
 
 `buildHeadwall` closes the vault at each end with a tiled wall round the tunnel mouth, darkened with soot near
 the opening, and gives the platform ends a face towards the tunnel. `buildLuminaires` runs a light strip along
@@ -256,16 +266,109 @@ the station's colour temperature, and each passage a warm point lamp. A next-tra
 middle of each platform; its destination and two waiting times (minutes made up from the station's index) are
 drawn once and do not count down.
 
-![Jardin d'Hiver: tiled vault, light strip, posters, the way-out sign and waiting passengers](images/cab-station.jpg)
+![Jardin d'Hiver: tiled vault, light strip, posters, the way-out sign, people waiting on the platform and others in the train on the other track](images/cab-station.jpg)
 
-[`World/People.swift`](../Cabine/World/People.swift): `buildPeople` stands waiting passengers on both
-platforms, as part of the station's static mesh. Each platform has a `SeededRandom` seeded from the station's
-id and side, which draws 7 to 17 spots over the whole platform (5 m clear of each end, 1.05–3.5 m back from
-the edge) before the chunk's range is tested, so they do not depend on the chunking; spots too close to
-another, against the wall in front of a seat or a passage, or beside a litter bin, are dropped. Each figure is
-bevelled boxes, a cylinder and two squashed spheres, 1.52–1.86 m tall, dressed from `PeoplePalette` (4 skin
-tones, 10 coats, 4 trousers, 5 hair colours) and facing the track give or take 0.7 rad. They are scenery: how
-many passengers board is simulated by `Session`.
+## People
+
+The people on the platforms and in the other trains are figures that move. They are only what the driver
+sees: how many board and alight, and by which car, is decided and counted by `Session`
+([operations.md](operations.md#passengers-and-platforms)), the crowd is told, and nothing here is read back
+by the simulation. `Game` owns one `Crowd`, moves it every frame (`Crowd.update`, with a time step of zero
+while the game is paused) and draws it in `buildScene` (`Crowd.draw`).
+
+### A figure
+
+[`World/People.swift`](../Cabine/World/People.swift) is what a figure is and how it holds itself.
+
+- **`Figure`** has the measures of someone 1.72 m tall (thigh 0.43 m, shin 0.40 m, upper arm 0.30 m, forearm
+  0.27 m and so on), scaled to each person, and the twelve parts a figure is drawn from: trunk, the skirts of
+  a long coat, head, hair, long hair, upper arm, forearm, hand, thigh, shin with its shoe, a bag on the back,
+  a telephone. A limb hangs from the joint at its origin, with a ball at the joint so that a bent elbow or
+  knee never opens a gap.
+- **`Pose`** is how a figure holds itself at one moment: the swing of each thigh and the bend of each knee,
+  the swing of each arm, the bend of each elbow and the turn of each forearm across the body, the height,
+  sway and turn of the hips, the lean and twist of the trunk, the turn and bow of the head.
+- **`Gait.pose(phase:amount:seat:bearing:shift:hurry:)`** makes the pose. `phase` is where the figure is in
+  its stride, the left heel coming down at 0; `amount` how much of a full stride it is taking
+  (`Gait.amount(speed:)`: nothing at a stand, the whole of it at an ordinary 1.3 m/s, more in a hurry). The
+  knees bend, a little as a leg takes the weight and a lot as it swings through, the hips ride on whichever
+  leg reaches the ground, and the arms swing against the legs. Standing, the weight shifts slowly from foot
+  to foot and the arms do what this person's do (`Bearing`: at the sides, hands in the pockets, a telephone
+  held up with the head bowed to it, a hand on the strap of a bag). Sitting, the thighs are level and the
+  hands on the knees.
+- **The stride matches the ground covered.** `Gait.stride(amount:)` is the ground one whole stride covers:
+  what a leg carries while its foot is down, for the six tenths of the stride that it is. The crowd advances
+  each person's `phase` by the distance they have walked over that stride, for legs of their length, so a
+  foot that is down does not slide.
+- **`Looks`** is what one person looks like, drawn from a `SeededRandom`: 1.52 to 1.90 m tall, a build from
+  0.88 to 1.16, one of six skins, fourteen coats, six trousers and seven colours of hair (a few are
+  bare-headed, some have hair to the shoulders), sometimes a long coat or a bag, and a bearing: a quarter
+  of them are on the telephone.
+- **`FigureKit`** holds the twelve meshes, all white, and draws a crowd by instancing
+  ([rendering.md](rendering.md#geometry-batches-and-draws)). `place(_:_:root:in:legs:)` puts the parts of
+  one figure into a `Batch`, each with its matrix and its colour as a tint; `draws(_:lights:ambient:)`
+  turns a batch into one `DrawItem` for each part that any figure of it has.
+
+### What they do
+
+[`World/Crowd.swift`](../Cabine/World/Crowd.swift) keeps a `Platform` of `Agent`s for each platform of the
+stations from 160 m behind the train to 800 m ahead of it, and lets go of the others.
+
+- **How many.** A platform of the driver's own track holds as many people as the service counts waiting
+  there (`Session.waiting`), spread along it as the cars share those boarding (`boardingShares`). A platform
+  of the other track has a number of its own, 6 to 31. Whoever is missing comes in by the way in; whoever is
+  too many boards, if a train stands there, or gives up and leaves.
+- **Waiting.** People stand where they have chosen to, oftener back towards the wall than out by the edge,
+  never nearer the edge than the far side of the tactile strip (`Platform.clearOfEdge`, 0.95 m from the
+  edge), clear of the seats, the bins and the mouth of the way out. Most face the track, some look up the
+  line for the train, a few face anywhere. Of those already there when a platform is first peopled, about
+  one in six is sitting, if there are seats free. On a quiet platform one of them strolls a few metres from
+  time to time. They look about: up the line, at nothing, at something near.
+- **A train comes** (`expect`). Once it is within 170 m of the platform and moving (`Berth.isComing`), most
+  of those waiting pick a door, the nearest, or the next one along if several stand there already. Three in
+  ten go to it at once, after a moment of their own; the rest let the train come and set off when its nose
+  is nearly upon them or as it runs past (`Agent.cue`). They stand to either side of where the doorway will
+  be, never before it (`Platform.places`), and turn their heads to watch the train in. The doors are placed
+  from where the train actually stops, which is not always quite on its mark.
+- **The doors open** (`beginExchange`, `carryExchange`). Those getting out come out first and make for the
+  way out; those getting in follow. For the driver's own train the session says how many, car by car, as it
+  counts them (`PassengerExchange`); when a dozen or more get out of one car, one in two is drawn. For
+  another train some get out and those waiting get in.
+- **Nobody leaves the platform by its edge unless a train stands there with its doors open** (`doorsOpen`).
+  Whoever was on the way to a door when it closed stops and waits behind the tactile strip; whoever was
+  already in the doorway is in.
+- **The way out and the way in** are the same: along the middle of the platform, round into the mouth of the
+  passage and through the doorway in its cheek ([Stations](#stations)), beyond which nobody is drawn.
+  People arrive by it, at a hurry if a train is in or coming.
+- **Walking.** Each walks at a pace of their own, between 1.05 and 1.65 m/s for someone 1.72 m tall and half
+  as fast again in a hurry, steps round whoever is in the way, slows to turn and eases to a stand where they
+  are going. Stepping round someone takes nobody onto the tactile strip nor into the wall: the strip ends
+  0.82 m from the edge, and whoever is not getting in or out is kept 0.90 m from it.
+
+### In the other trains
+
+[`World/Riders.swift`](../Cabine/World/Riders.swift) is the people inside the other trains (`Riders`, one
+`Carriages` for each train within 420 m of the driver's, `Riders.reach`). Nobody counts them. Between a
+fifth and two thirds of a train's seats are taken, on the benches along the walls, and a few people stand
+in the aisle. When the train stands at a platform with its doors open, a share of them get up, each in their own
+time, walk down the car to the nearest doorway of the platform side, which is always the train's right, and
+step out. The platform then takes them on as its own people (`Platform.receive`) and they make for the way
+out. Those who board from the platform step in by a doorway and become riders (`Platform.takeBoarders`,
+`Riders.admit`): four in five take a free seat if there is one near, the others stand. `Crowd.update` joins
+the two, for a train that stands at a platform (`Berth.train`, `ridersShown`). Nobody leaves a train any
+other way, and whoever has not reached a doorway when the doors close stays aboard. Riders are drawn in the
+cars within 150 m of the eye (`Riders.sight`), lit by the saloon's own lighting, and those sitting are drawn
+without their legs, which are behind the wall below the windows.
+
+### Seen and counted
+
+Not everything seen is counted, and the code says which is which. The people who wait on a platform of the
+driver's track, and those who get in and out of the driver's train, are the session's. The people of the
+other track's platforms, those who get out of the other trains and everyone inside those trains are the
+crowd's own. `Crowd.census(station:side:)` and `Riders.census(_:)` report what the people are doing, for the
+self-test ([developer-tools.md](developer-tools.md#13-the-crowd)). A capture can show a row of figures in
+place of the crowd, 9 m ahead of the cab whichever way the train runs, to look at the figure itself
+(`--figures`, `Crowd.study` and `studyDirection`).
 
 ## Posters
 
@@ -325,9 +428,12 @@ driver and whose +x is that driver's right.
   past its end and block signals evenly between, at most 250 m apart: 41 a direction on Ligne 21, named
   `A 01`… forward and `B 01`… in reverse. All stand outside the platforms, so in tunnel chunks, the only ones that
   build signals. Each head is 3.25 m from the centre line and 2.78 m up: backplate, housing, three hooded
-  lenses (red at the bottom, yellow, green at the top) and a number plate. Each lens has its own material,
-  so an aspect change is a change of emissive colour, and each head has a point light (range 9 m) whose
-  glare is only seen from in front.
+  lenses (red at the bottom, yellow, green at the top), a number plate and, below it, a St Andrew's cross:
+  two bars crossed on a dark plate 0.27 m square. The cross is lit when the signal is cancelled for a train
+  that runs on its movement authority ([operations.md](operations.md#the-lineside-signals)). Each lens has
+  its own material and the cross a fourth, so a change of aspect, or from an aspect to the cross, is a
+  change of emissive colour, and each head has a point light (range 9 m) whose glare is only seen from in
+  front.
 - **Speed boards** (`planSpeedBoards`). At the entry of each speed zone, in the direction of travel, a
   0.46 m board with the limit in km/h; one train length (75 m) past its exit, an end-of-restriction board.
   Where one zone follows straight on from another, as the recorded limits of a real line do, there is no
@@ -341,10 +447,12 @@ driver and whose +x is that driver's right.
   approaching cab and one to the side window, and a painted bar crosses the platform edge.
 
 At the end of every `Game.stepSimulation`, and whenever `prepare` has built something,
-`world.applySignals(_:direction:)` takes the aspects from `Signalling` for the player's direction and for the
-opposite track ([operations.md](operations.md)), for the signals that are built. The lit
-lens's emissive becomes its colour × 42 and the others go dark; the head's light takes the aspect's colour
-and moves to the lit lens. Materials and lights go to the renderer with every scene, so no geometry changes.
+`world.applySignals(_:direction:)` takes the `Signalling` of the player's direction and that of the opposite
+track ([operations.md](operations.md#signalling)), and sets the signals that are built. A signal that shows
+its aspect has the lit lens's emissive at its colour × 42 and the others dark, and its light takes the
+aspect's colour and moves to the lit lens. A cancelled signal has every lens dark and its cross lit, a cold
+white × 26, and its light, dimmer and of that white, moves down to the cross (`SignalHead.crossPosition`).
+Materials and lights go to the renderer with every scene, so no geometry changes.
 
 ## Fittings
 
@@ -398,15 +506,28 @@ Next, DIN Condensed, Futura, Didot) and registered with the renderer.
 
 ## Other trains
 
-[`World/RollingStock.swift`](../Cabine/World/RollingStock.swift): the exterior of the five-car train, used
-for the other services (the player's own train is only seen from inside). `RollingStock.init` builds three
-meshes once, `middleCar`, `cabCar` (with a driving end) and `lamps`; `Game.addTraffic` places them for every
-car of each train whose nose is within 900 m of the player's.
+[`World/RollingStock.swift`](../Cabine/World/RollingStock.swift): the five-car train as the other services
+show it, its outside and as much of its inside as is seen through its windows (the player's own train is
+only seen from inside). `RollingStock.init` builds five meshes once: `middleCar`, `cabCar` (with a driving
+end), `lamps`, and one leaf of a door for each side of a car, `rightLeaf` and `leftLeaf`. `Game.addTraffic`
+places them for every car of each train whose nose is within 900 m of the player's.
 
-- The body is a 14.6 m shell (`bodyLength`; cars are pitched at `TrainSpec.carLength`, 15 m) swept from one
-  profile, 2.40 m wide and 3.47 m above rail level, with three pairs of doors a side, lit windows showing a
-  drawn saloon interior, roof and underframe equipment, gangway bellows, and two rubber-tyred bogies (2.4 m
-  and 12.2 m from the car's front) with load tyres and horizontal guide wheels.
+- The body is a 14.6 m shell (`bodyLength`; cars are pitched at `TrainSpec.carLength`, 15 m), 2.40 m wide
+  and 3.47 m above rail level. The hull below the side walls and the roof above them are swept from one
+  outline; the side walls between are built panel by panel round the windows and the doorways, painted
+  outside and lined inside. Under it are roof and underframe equipment, gangway bellows, and two rubber-tyred
+  bogies (2.4 m and 12.2 m from the car's front) with load tyres and horizontal guide wheels.
+- The windows and the doorways are openings. The windows have panes of glass, drawn in the transparent pass.
+  There are three doorways a side, their middles 2.5, 7.3 and 12.1 m behind the front of the car
+  (`doorCentres`), each two leaves wide (`leafWidth`, 0.66 m).
+- Behind them is the saloon: a floor 1.12 m above the rails (`floorHeight`), a ceiling that is lit, linings
+  that glow a little so that the saloon looks lit wherever the train is, a bench along each wall wherever
+  there is no doorway (`benches(cab:)`; its middle 0.90 m from the middle of the car, `benchOffset`) and a
+  pole in the middle of each vestibule. The people in it are those of `Riders.swift` ([People](#people)).
+- The door leaves are meshes of their own, hung outside the body, each covering half a doorway with a pane
+  in its upper half. `Game.addTraffic` draws them by instancing, twelve to a car, and slides those of the
+  platform side apart by `train.doors` × `leafTravel` (0.60 m). The platform side is the train's right; the
+  last car is the cab car turned end for end, so there it is the car's own left leaves that open.
 - The invented livery: light grey body, dark skirt, grey roof, navy doors and a stripe in the colour of the
   line's roundel (orange-red, `#E4572E`, on Ligne 21). The driving end adds a windscreen, a bumper and a lit
   line badge. `RollingStock.show(_:)` repaints the stripe and the badge when another line is loaded.
@@ -420,19 +541,23 @@ car of each train whose nose is within 900 m of the player's.
 
 [`Cab/CabModel.swift`](../Cabine/Cab/CabModel.swift): `CabBuilder.build()` models the cab in cab space (x
 right, y up from rail level, z back from the nose; forward is −z). It runs `makeMaterials`, `buildShell`,
-`buildDesk`, `buildBinnacle` (gauges, annunciator, displays), `buildDeskControls` and `buildDetails`, and
-returns a `CabModel`:
+`buildDesk`, `buildBinnacle` (the instruments in both their forms, annunciator, displays),
+`buildDeskControls` and `buildDetails`, and returns a `CabModel`:
 
 - `staticMesh`: everything that does not move, in one mesh.
-- `nodes`: one `CabNode` per moving part (lever, knobs, button caps, needles), with its own mesh, a pivot
+- `nodes`: one `CabNode` per part that moves or can be left out: the lever, the knobs, the button caps, the
+  needles, each of the three displays, and the three dials as one mesh. A node has its own mesh, a pivot
   frame `base`, a `CabNodeMotion` (`rotateX` for the lever, `rotateZ` for knobs and needles, `translateZ`
-  for buttons) and a `value` that `Cab` animates with springs.
+  for buttons) and a `value` that `Cab` animates with springs. A node may belong to one form of the
+  instruments (`instruments`: `.digital` for the instrument display, `.dials` for the dials and their
+  needles), and `Cab` then draws and picks it only while the instruments are in that form.
 - `controls`: one `CabControl` per control, with its node, its `Kind` (`lever`, `momentary`,
-  `rotary(angles:)` with an angle per position, `mushroom`), a pick sphere in the node's space and its
-  legend.
+  `rotary(angles:)` with an angle per position, `mushroom`, `display(size:)`), a pick sphere in the node's
+  space and its legend. A display is picked by its glass, `size` metres across and up.
 - `needles` (the node of each `CabNeedle`), `materials` (`CabMaterials`, with a material per annunciator
-  lamp and per button cap, so lighting one changes a material rather than geometry) and the two display
-  textures, which `CabPages` draws into ([train-systems.md](train-systems.md)).
+  lamp and per button cap, so lighting one changes a material rather than geometry), the three display
+  textures, which `CabPages` and `CabDash` draw into ([train-systems.md](train-systems.md)), and the
+  texture of the car-number plate.
 
 | `CabFrame` | z back from the nose, y above rail level (metres) |
 | --- | --- |
@@ -443,14 +568,21 @@ returns a `CabModel`:
 | `desk` | Control surface rising from (z 1.30, y 1.93) to (z 0.86, y 2.03); local x right, y up the slope, z out of it |
 | `face(_:)`, `pod(_:)` | Binnacle face from (z 0.88, y 2.03) to (z 0.81, y 2.24): a centre pod and two side pods turned 20° to the driver |
 | `lampPosition`, `lampTarget` | Ceiling lamp at (0, 3.20, 1.45) aimed at (0, 1.95, 0.95) |
+| `screenSize`, `dashSize`, `dashCenter` | The glass of the two side displays, 0.27 × 0.165 m, and of the instrument display, 0.46 × 0.128 m, which sits 0.022 m below the middle of the centre pod's face |
+| `readingPoint(_:)` | Where the driver's eyes go to read a display closely: straight before its glass, 0.84 m off for the service display and 0.86 m for the instrument display; for the technical display 0.82 m off and 0.13 m higher, so that the whole of the glass is seen over the handle of the controller |
 
-The centre pod holds the speedometer between the duplex brake gauge (left) and the ammeter (right), below a
-strip of eight lamps: HT (*haute tension*, line voltage), PORTES (doors), FREIN (brake), FU (*freinage
-d'urgence*, emergency brake), VIGILANCE, SURVITESSE (overspeed), PA and DÉPART. The left pod holds the
-technical display and the right pod the service display, each 0.27 × 0.165 m with PAGE − and PAGE + keys on
-the side nearer the driver's line of sight. Needle angles come from `GaugeScale` in
-[`Cab/CabArt.swift`](../Cabine/Cab/CabArt.swift), which also draws the dials, faceplates, lamp legends and
-the emergency ring.
+The centre pod holds the instruments, below a strip of eight lamps: HT (*haute tension*, line voltage),
+PORTES (doors), FREIN (brake), FU (*freinage d'urgence*, emergency brake), VIGILANCE, SURVITESSE
+(overspeed), PA and DÉPART. The instruments are built in two forms (`CabInstruments`), and `Cab.instruments`
+says which is drawn: the instrument display, a single glass with the speed in its middle between the two
+brake pressures and the traction current and line voltage (`CabDash`), or the three dials, the speedometer
+between the duplex brake gauge (left) and the ammeter (right)
+([train-systems.md](train-systems.md#desk-instruments-and-lamps)). The left pod holds the technical display
+and the right pod the service display, each with PAGE − and PAGE + keys on the side nearer the driver's line
+of sight. Each display is a part of its own (bezel, picture and glass), so that it lights up under the
+pointer like any other control. Needle angles come from `GaugeScale` in
+[`Cab/CabArt.swift`](../Cabine/Cab/CabArt.swift), which also draws the dials, faceplates, lamp legends, the
+car-number plate and the emergency ring.
 
 | `CabNeedle` | Gauge | Scale |
 | --- | --- | --- |
@@ -462,7 +594,7 @@ The controls, with positions in `CabFrame.desk` coordinates (x across, y up the 
 
 | `CabControlID` | Kind | Legend | At |
 | --- | --- | --- | --- |
-| `manipulator` | Lever: T4…T1, 0, F1…F5, FU | MANIPULATEUR | (−0.50, 0.225) |
+| `manipulator` | Lever: T4…T1, 0, F1…F5, FU | MANIPULATEUR | (−0.50, 0.185), in the near half of its plate, which is centred at (−0.50, 0.225) |
 | `reverser` | Rotary, key handle: AR, N, AV (−42°, 0°, 42°) | INVERSEUR | (−0.75, 0.275) |
 | `horn` | Momentary | AVERTISSEUR | (−0.75, 0.13) |
 | `vigilance`, `depart` | Momentary, lit | VIGILANCE, DÉPART | (−0.15, 0.32), (0, 0.32) |
@@ -471,31 +603,54 @@ The controls, with positions in `CabFrame.desk` coordinates (x across, y up the 
 | `headlights`, `cabLight` | Rotary, 2 positions (±35°) | PHARES, CABINE | x 0.415, 0.53; y 0.135 |
 | `panelLight` | Rotary, 3 positions: off, dim, bright | PUPITRE | (0.645, 0.135) |
 | `emergency` | Mushroom | ARRÊT D'URGENCE | (0.81, 0.21) |
+| `serviceSwitch` | Rotary, 2 positions: 0, 1 (±35°) | MISE EN SERVICE | (−0.170, 0.120) |
+| `breakers` | Momentary, lit | DISJONCTEURS | (−0.066, 0.124) |
+| `radioCall`, `radioAcknowledge`, `radioEmergency` | Momentary, lit | APPEL PCC, ACQUIT, URGENCE | x 0.050, 0.118, 0.186; y 0.124 |
 | `technicalPrevious`, `technicalNext`, `servicePrevious`, `serviceNext` | Momentary keys | PAGE −, PAGE + | Beside the displays |
+| `technicalDisplay`, `instrumentDisplay`, `serviceDisplay` | Display: a click turns the driver's view to it | ÉCRAN TECHNIQUE, INSTRUMENTS, ÉCRAN DE SERVICE | On the left, centre and right pods of the binnacle |
+
+The service switch, DISJONCTEURS and the three radio buttons stand on two plates of their own on the near
+side of the desk, before the driver, each 0.215 × 0.145 m: what puts the train into service on the left
+([operations.md](operations.md#putting-a-train-into-service)), RADIO PCC on the right, with APPEL in green,
+ACQUIT in amber and URGENCE in red ([pcc-link.md](pcc-link.md#the-radio-between-driver-and-centre)).
 
 `CabGeometry.leverAngle(forNotch:)` (7.5° per power notch, 6° per brake notch down to F5 at −30°, FU at
 −38°) and `CabGeometry.notchRange` (−6…4) are shared by the engraved scale on the controller's housing and
-`Cab`'s animation. The rest is detail: grab handles, side consoles, the door to the saloon, a wiper, a
-roller-blind housing, the ceiling lamp, the driver's seat, a gooseneck microphone, a radio handset and the
-cab number plate M 2107 above the windscreen. The walls are built for one side and mirrored.
+`Cab`'s animation. The controller stands between the driver and the technical display, so it is kept out of
+the way of it: the handle of the lever stands 135 mm over its pivot and no higher (`grip`), and the lever
+sits 4 cm down the desk from the middle of its plate, towards the driver. Higher or further up the desk it
+would hide the foot of that display.
+
+The rest is detail: grab handles, side consoles, the door to the saloon, a wiper, a roller-blind housing,
+the ceiling lamp, the driver's seat, a gooseneck microphone, a radio handset, and above the windscreen a
+plate, 0.19 × 0.05 m, with the number of the leading car, such as 89 S 041. `Cab.showCarNumber` letters it
+for the set that works each service ([train-systems.md](train-systems.md#the-set-that-works-a-service)).
+The walls are built for one side and mirrored.
 
 Picking: `Game.pointerRay` turns the pointer (normalised device coordinates, field of view, look direction)
-into a ray from `CabFrame.eye` in cab space, and `Cab.pick(origin:direction:)` intersects it with each
-control's pick sphere, placed by its node's current transform, returning the nearest hit in front of the
-eye; the spheres are not occluded by the rest of the cab. `Game.pointerDown` then acts by kind: the lever
-starts a drag, a momentary control is held while the mouse button is, a rotary control steps clockwise when
-clicked right of its centre and anticlockwise when clicked left, and the mushroom applies the emergency
-brake.
+into a ray from the driver's eye in cab space, `CabFrame.eye` and however far the driver has leaned from it,
+and `Cab.pick(origin:direction:)` returns the nearest control it meets in front of the eye. A display is
+met where the ray crosses its glass from in front; every other control anywhere in its pick sphere, placed
+by its node's current transform; neither is occluded by the rest of the cab. `Game.pointerDown` then acts
+by kind: the lever starts a drag, a momentary control is held while the mouse button is, a rotary control
+steps clockwise when clicked right of its centre and anticlockwise when clicked left, the mushroom applies
+the emergency brake, and a display turns the driver's view to it.
+
+Looking at a display: `Game.toggleFocus(_:)` turns the view to one of the three displays and leans the
+driver in to `CabFrame.readingPoint(_:)`, so that the glass fills nine tenths of the view; the same again
+turns it back, and Face Forward looks straight ahead ([architecture.md](architecture.md#looking-at-a-display)).
 
 ## Determinism
 
 The world uses system randomness for one thing: the seed from which the app draws each station's posters
 when it loads a line. Everything else comes from `SeededRandom`
-([`Engine/Math.swift`](../Cabine/Engine/Math.swift), SplitMix64) with fixed seeds (the passengers, by
-station and platform; the stars, bubbles and windows on the posters; the saloon interior seen through the
-other trains' windows) and sleeper shading from a fixed arithmetic pattern. The
-[developer tools](developer-tools.md) fix the posters' seed too, so the same code and the same command
-always build the same line, and captures stay comparable from run to run.
+([`Engine/Math.swift`](../Cabine/Engine/Math.swift), SplitMix64): with fixed seeds, the stars, bubbles and
+windows on the posters, and the sleeper shading from a fixed arithmetic pattern; from the crowd's seed, the
+people, those of a platform by its station and side and those of a train by the train. The crowd takes its
+seed from the service in the app (`Crowd.reset(seed:)` in `Game.startRun`), so the people are others at
+every service. The [developer tools](developer-tools.md) fix the posters' seed, give the crowd the same one
+and run the service from seed 21, so the same code and the same command always build the same line with the
+same people on it, and captures stay comparable from run to run.
 
 ## Changing it
 
@@ -503,9 +658,9 @@ always build the same line, and captures stay comparable from run to run.
 [lines.md](lines.md#changing-it).) Add or move a `route.station()` call in `Line.ligne21()`: the throats and
 platform go wherever the builder's cursor is. Put the station's name, accent and colour temperature in `names`,
 `accents` and `temperatures` at the same position; the arrays are read in route order, one entry per
-`station()`. Ids, chunks, signals, speed zones, stop markers, passengers and indicators follow from the
-route, and `Session` builds its timetable from `line.stations`. Captures pick stations by index
-(`--station`).
+`station()`. Ids, chunks, signals, speed zones, stop markers, indicators and the people on the platforms
+follow from the route, and `Session` builds its timetable from `line.stations`. Captures pick stations by
+index (`--station`).
 
 **Change the alignment** of Ligne 21. Edit the `grade`, `straight`, `right` and `left` calls. Easements and
 vertical curves come from the smoothing, spreading 13 m and 24 m either side of the nominal change, so keep
@@ -524,6 +679,14 @@ cache the texture on `World` as the speed boards do, and register lights with `a
 interval they reach, so that `assignLights` bins them. For something that changes while driving, give it its
 own material and change it with `materials.setEmissive`, or edit `lights[i]`, as `applySignals` does.
 `Signage.distancePlate(_:)` already draws a plate for hectometre posts.
+
+**Change the people.** A figure's measures are in `Figure`, how it holds itself in `Gait.pose` and what a
+person looks like in `Looks.drawn`; a capture with `--figures 1` or `2` shows a row of figures to judge a
+change by ([developer-tools.md](developer-tools.md#offscreen-capture)). What people do on a platform is in
+`Platform` in `Crowd.swift`, and in a train in `Carriages` in `Riders.swift`. Neither may decide a number
+that the session counts: the crowd is told how many wait and how many board, and shows it. The self-test's
+crowd and riders checks hold both to their rules: nobody on the tactile strip while a train runs in, nobody
+beyond the platform edge without open doors, nobody out of a train but by a doorway of the platform side.
 
 **Add a cab control.** Add a case to `CabControlID`, place it in `CabBuilder.buildDeskControls` with
 `pushButton`, `roundButton` or `rotarySwitch` (or a new builder that calls `addNode` and appends a
@@ -545,14 +708,17 @@ stop marker will no longer sit beside the window.
 | [`World/Alignment.swift`](../Cabine/World/Alignment.swift) | `AlignmentPiece`, smoothing into easements and vertical curves, the sampled path, `TrackFrame` |
 | [`World/World.swift`](../Cabine/World/World.swift) | `World`, `WorldChunk`, `ChunkContext`, `WorldPalette`, building and letting go of chunks, lights and ambient light, chunk queries |
 | [`World/TunnelBuilder.swift`](../Cabine/World/TunnelBuilder.swift) | `RingBuilder`, the tunnel section and niches, track, cables, tunnel lamps, the ends of the line |
-| [`World/StationBuilder.swift`](../Cabine/World/StationBuilder.swift) | `StationKit`, the station section and passages, bays, headwalls, light strips, poster frames, name plates, seats, signs, indicators |
+| [`World/StationBuilder.swift`](../Cabine/World/StationBuilder.swift) | `StationKit`, the station section and passages with their doorways, bays, headwalls, light strips, poster frames, name plates, seats, signs, indicators |
 | [`World/Adverts.swift`](../Cabine/World/Adverts.swift) | `Advert`, the forty posters and their layouts and motifs, `Adverts.plan(station:seed:)` |
 | [`World/Fittings.swift`](../Cabine/World/Fittings.swift) | Alarm points, distance plates, relay cabinets, platform-end barriers, mirrors and bins |
 | [`World/Lineside.swift`](../Cabine/World/Lineside.swift) | Signal heads, where the speed boards stand, speed boards, stop markers, `applySignals` |
 | [`World/Signage.swift`](../Cabine/World/Signage.swift) | Name plates, signs, indicators, boards, plates and notices |
-| [`World/People.swift`](../Cabine/World/People.swift) | `PeoplePalette` and the waiting passengers |
-| [`World/RollingStock.swift`](../Cabine/World/RollingStock.swift) | Car meshes, lamps and `carPose` |
-| [`Cab/CabModel.swift`](../Cabine/Cab/CabModel.swift) | `CabControlID`, `CabNode`, `CabControl`, needles, lamps, `CabFrame`, `CabMaterials`, `CabBuilder`, `CabGeometry` |
-| [`Cab/CabArt.swift`](../Cabine/Cab/CabArt.swift) | Dial faces, `GaugeScale`, faceplates, the annunciator strip, the emergency ring, display textures |
-| [`Cab/Cab.swift`](../Cabine/Cab/Cab.swift) | The cab at run time: control state, animation, draw items, `pick` |
+| [`World/People.swift`](../Cabine/World/People.swift) | A figure and how it holds itself: `Figure`, `Pose`, `Bearing`, `Gait`, `Looks`, and `FigureKit`, which draws figures by instancing |
+| [`World/Crowd.swift`](../Cabine/World/Crowd.swift) | What the people on the platforms do: `Crowd`, `Platform`, `Agent`, `Berth`, `Census` |
+| [`World/Riders.swift`](../Cabine/World/Riders.swift) | The people inside the other trains: `Riders`, `Carriages`, `Rider` |
+| [`World/RollingStock.swift`](../Cabine/World/RollingStock.swift) | The other trains: car meshes with their saloon, door leaves, lamps and `carPose` |
+| [`Cab/CabModel.swift`](../Cabine/Cab/CabModel.swift) | `CabControlID`, `CabInstruments`, `CabNode`, `CabControl`, needles, lamps, `CabFrame`, `CabMaterials`, `CabBuilder`, `CabGeometry` |
+| [`Cab/CabArt.swift`](../Cabine/Cab/CabArt.swift) | Dial faces, `GaugeScale`, faceplates, the annunciator strip, the car-number plate, the emergency ring, display textures |
+| [`Cab/CabDash.swift`](../Cabine/Cab/CabDash.swift) | The instrument display in the middle of the desk |
+| [`Cab/Cab.swift`](../Cabine/Cab/Cab.swift) | The cab at run time: control state, the form of the instruments, animation, draw items, `pick` |
 | [`Sim/Signalling.swift`](../Cabine/Sim/Signalling.swift) | The simulation's queries on `Line`, including `makeSignals` and `stopPosition` |

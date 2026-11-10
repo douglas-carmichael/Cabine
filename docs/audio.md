@@ -66,7 +66,8 @@ sounds follow the idle train. `SoundState.emergency` is filled but not passed on
 
 One-shots arrive as `SoundCue` values. `Session` raises them as `.sound` events, which `Game.stepSimulation`
 moves to `pendingSounds` (not in the idle scene); `Game.perform` adds `.emergencyVent` itself when the driver
-latches the mushroom, and counts control detents in `pendingClicks`. `SoundEngine.update(from:)` empties both:
+latches the mushroom. `Game` counts in `pendingClicks` every detent, selector position and push button that
+the driver moves, whether by key, menu, controller or pointer. `SoundEngine.update(from:)` empties both:
 
 | `SoundCue` | Raised when | Plays |
 | --- | --- | --- |
@@ -76,15 +77,21 @@ latches the mushroom, and counts control detents in `pendingClicks`. `SoundEngin
 | `doorLocked` | the leaves are home | `Trigger.doorLock` |
 | `emergencyVent` | an automatic emergency application, a collision, the mushroom latched | `Trigger.vent` |
 | `brakeRelease` | an automatic emergency application releases | `Trigger.release` |
-| `chime` | arrival at a platform | `Trigger.chime` |
+| `chime` | arrival at a platform; a step of putting the train into service done; the control centre calling on the radio | `Trigger.chime` |
 | `departureBell` | boarding complete; PA or CA engaged | `Trigger.bell` |
-| `warningBeep` | never raised | `Trigger.bell` |
+| `warningBeep` | a fault of the link to the control centre, or its end; the loss or the return of the link or of the movement authority; a written message from the control centre; the warning that the end of the movement authority is close | `Trigger.bell` |
 | `alarm`, `alarmStop` | overspeed or vigilance starts or stops | nothing: the alarm follows the `alarm` parameter |
 | `announce(String)` | see [Station announcements](#station-announcements) | speech |
-| (`pendingClicks` > 0) | a notch, selector or push button moved | `Trigger.click`, once per frame |
+| (`pendingClicks` > 0) | the driver moved a notch, a selector or a push button (pressed or released) | `Trigger.click`, once per frame |
 
 Applying the emergency brake with the controller at FU raises no cue; it is heard through the brake cylinders
 filling (see the brake hiss below).
+
+The click of a detent is the sound of a hand on the lever. While the automatic driver has the train, under PA
+or CA, the lever moves by itself to the notch it is asking for ([operations.md](operations.md#driving-modes)),
+and `Game.workLever` counts no click for that, nor for the lever's return to the driver's own position when
+the automatic driver lets go. The self-test listens for it: a click while the automatic driver works the lever
+is a failure ([developer-tools.md](developer-tools.md#11-the-controller)).
 
 ## The voices
 

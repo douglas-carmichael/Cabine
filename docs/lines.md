@@ -34,11 +34,11 @@ What the game makes of each line (`Cabine --lines`, see [developer-tools.md](dev
 
 | Line | Track | Tightest curve | Steepest gradient | Speed limits | Lowest limit | Substations | A service under PA |
 | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
-| 21 | 7.62 km | 120 m | 3.8 % | 13 over 1.87 km | 35 km/h | 4 | 18 min |
+| 21 | 7.62 km | 120 m | 3.8 % | 13 over 1.87 km | 35 km/h | 4 | 19 min |
 | 1 | 16.87 km | 47 m | 4.0 % | 32 over 8.39 km | 30 km/h | 10 | 42 min |
-| 4 | 13.71 km | 40 m | 4.0 % | 30 over 3.91 km | 25 km/h | 9 | 42 min |
-| 6 | 14.11 km | 41 m | 4.0 % | 20 over 1.84 km | 25 km/h | 9 | 42 min |
-| 11 | 12.66 km | 40 m | 4.0 % | 40 over 12.08 km | 25 km/h | 8 | 34 min |
+| 4 | 13.71 km | 40 m | 4.0 % | 30 over 3.91 km | 25 km/h | 9 | 43 min |
+| 6 | 14.11 km | 41 m | 4.0 % | 20 over 1.84 km | 25 km/h | 9 | 43 min |
+| 11 | 12.66 km | 40 m | 4.0 % | 40 over 12.08 km | 25 km/h | 8 | 35 min |
 | 14 | 28.25 km | 108 m | 4.0 % | 22 over 1.39 km | 45 km/h | 17 | 48 min |
 
 ## What is real, and what is not
@@ -71,10 +71,17 @@ Not real, and why:
   records where they are, for the day the game can draw them.
 - **Platforms are 82 m long and the train five cars** on every line. Ligne 6's platforms really are 75 m;
   those of lignes 1 and 4 are 90 m and ligne 14's 120 m.
-- **Signals, substations and station decoration are the game's own.** Signals stand where the rules in
-  [operations.md](operations.md) put them, substations about as far apart as the RATP's, and each station
-  takes its colours from its name ([below](#from-data-to-a-line)). The posters are for invented shows and
-  shops, drawn by lot for each station ([world.md](world.md#posters)).
+- **Signalling, substations and station decoration are the game's own.** Every line is worked the same
+  way: CBTC in moving block as the game models it, with lineside signals to fall back on, which stand where
+  the rules in [operations.md](operations.md#signalling) put them. Substations are about as far apart as
+  the RATP's, and each station takes its colours from its name ([below](#from-data-to-a-line)). The posters
+  are for invented shows and shops, drawn by lot for each station ([world.md](world.md#posters)).
+- **Every line has the same radio link to its control centre, laid out by rule.** An access point every
+  270 m, a radio cell to every two inter-stations and a zone controller to every five
+  ([pcc-link.md](pcc-link.md)). Alstom's announcement of 23 April 2018 says that 47 MP 89 trains and
+  28 stations of ligne 6 are to be equipped with its CBTC, to the RATP's OCTYS standard, radio included; the
+  other lines are given the same link here. Where the real equipment stands, how it is addressed and what
+  it says are not published, and nothing the game shows of it is the RATP's.
 - **The small fittings are in the right places, to a likeness that is ours.** The Métro has an alarm point
   (avertisseur d'alarme) on every platform and every hundred metres of line, and a mirror at the head of a
   platform in which the driver watches the doors; the game puts them there. What they look like, the
