@@ -64,10 +64,14 @@ enum TrainSpec {
         }
     }
 
+    /// How much nearer to a command another detent must be before the lever leaves the one it is in.
+    static let detentHold = 0.10
+
     /// The detent whose effort is nearest to a command: what the controller shows while the automatic driver
     /// works it. Midway between two it is the stronger one. The lever leaves `current` only for a detent that
-    /// is clearly nearer, so that a command hovering between two does not rock it. The emergency position is
-    /// never the automatic driver's.
+    /// is clearly nearer, so that a command hovering between two does not rock it: holding a speed on a
+    /// gradient that changes, what is asked drifts a little either side of the middle of two detents, and a
+    /// hand would leave the lever alone. The emergency position is never the automatic driver's.
     static func notch(nearest command: Double, from current: Int) -> Int {
         let detents = -5...4
         let held = min(max(current, detents.lowerBound), detents.upperBound)
@@ -77,7 +81,7 @@ enum TrainSpec {
             let nearer = distance(notch) - distance(nearest)
             if nearer < -1e-9 || (nearer <= 1e-9 && abs(notch) > abs(nearest)) { nearest = notch }
         }
-        return distance(nearest) < distance(held) - 0.04 ? nearest : held
+        return distance(nearest) < distance(held) - detentHold ? nearest : held
     }
 
     /// N at the rail with the controller full forward: the drive is matched to the load, so that a notch
@@ -218,49 +222,91 @@ struct TrainBody: Sendable {
 }
 
 /// Target-speed driver: runs up to the limit, obeys restrictions ahead and stops accurately at a target.
+///
+/// It works out one thing, the acceleration it wants, and asks the drive or the brake for it. That
+/// acceleration is a continuous function of where the train is and how fast it is going, so what it asks of
+/// the train never jumps between power and brake: the effort, and the controller that shows it, move the way
+/// a driver's hand would.
 enum AutoDriver {
-    static let planningDeceleration = 0.80
+    /// The deceleration it comes down to a lower limit or to a stop with, m/s².
+    static let approachDeceleration = 0.60
     /// Brake effort that holds the train once it has come to rest where it should.
     static let standingBrake = -0.7
+    /// How far under a limit it settles, m/s.
+    static let margin = 1.3
+    /// How hard it corrects a speed that is not the one it wants: m/s² for every m/s.
+    static let gain = 0.5
+    /// The speed it still has on reaching a stopping point, m/s, where the final hold takes over.
+    static let arrivalSpeed = 0.3
+    /// How fast the speed it aims for rises once the tail has run clear of a limit, m/s²: it picks speed up
+    /// as a driver does, easing the controller forward, and not all at once.
+    static let pickUp = 1.0
+    /// It gathers no speed that it would have to shed again within this many seconds, for a lower limit or
+    /// for a stop: it holds what it has until the braking begins.
+    static let foresight = 12.0
+
+    /// The acceleration that keeps a train on the braking curve down to `target` m/s at `distance` metres, or
+    /// brings it back to that curve: on the curve it is the curve's own deceleration, and a train still well
+    /// under the curve is left to gather speed. A train takes up that deceleration by as much as it has
+    /// speed to shed: one that is already down to `target` has none, and is not braked for a limit it
+    /// keeps to already. With `easing`, the brake is let go over the last second of the curve, as a driver
+    /// eases it off on coming down to a limit, where the curve itself ends in a corner.
+    private static func approach(speed v: Double, target: Double, distance: Double, easing: Bool) -> Double {
+        let curve = (target * target + 2 * approachDeceleration * distance).squareRoot()
+        let held = easing ? min(1, distance / max(v, 5)) : 1
+        let share = min(max((v - target) / max(curve - target, 0.05), 0), 1)
+        return gain * (curve - v) - approachDeceleration * v / max(curve, 0.1) * held * share
+    }
+
+    /// What the braking curve down to `target` m/s at `distance` metres asks of a train before it reaches
+    /// it. The curve will allow the train a certain speed `foresight` seconds on, if it keeps the speed it
+    /// has. Below that speed the train may still gather some, up to it; above it the train is within those
+    /// seconds of having to brake, and holds what it has: it does not put on speed only to take it off
+    /// again. (It is not made to shed speed early: a train that did would never reach the curve, and would
+    /// crawl in behind it.)
+    private static func lead(speed v: Double, target: Double, distance: Double) -> Double {
+        let then = (target * target + 2 * approachDeceleration * max(distance - v * foresight, 0)).squareRoot()
+        return max(gain * (then - v), 0)
+    }
 
     /// - Parameters:
     ///   - speed: current speed (m/s).
     ///   - limit: limit currently applying to the whole train.
     ///   - restrictions: lower limits ahead as (distance to their start, limit).
+    ///   - released: lower limits the tail has lately run clear of, as (distance run since, limit).
     ///   - stopDistance: distance from the nose to the point where it must come to rest, if any.
-    ///   - grade: slope under the train along its direction of travel.
+    ///   - grade: slope under the train along its direction of travel, averaged over its length.
     /// - Returns: effort command, +1 … -1.
     static func command(speed v: Double, limit: Double, restrictions: [(distance: Double, limit: Double)],
-                        stopDistance: Double?, grade: Double) -> Double {
-        let b = planningDeceleration
-        var allowed = max(limit - 0.9, 1.5)
-        var required = 0.0
+                        released: [(distance: Double, limit: Double)] = [], stopDistance: Double?, grade: Double) -> Double {
+        // The speed it aims for is a little under the limit the train is under. When the tail runs clear of
+        // a lower limit that speed does not leap to the new one: it rises from the old one as the train
+        // runs on.
+        var aim = max(limit - margin, 1.5)
+        for r in released {
+            let from = max(r.limit - margin, 1.5)
+            aim = min(aim, (from * from + 2 * pickUp * max(r.distance, 0)).squareRoot())
+        }
+        // The acceleration wanted is the lowest that anything asks for: that speed, each lower limit ahead
+        // (met 6 m early), and the stopping point; each of those two first by its lead, then by its curve.
+        var wanted = gain * (aim - v)
         for r in restrictions {
-            let target = max(r.limit - 0.9, 1.5)
-            let d = max(r.distance - 6, 0)
-            allowed = min(allowed, (target * target + 2 * b * d).squareRoot())
-            if target < v { required = max(required, (v * v - target * target) / (2 * max(d, 1))) }
+            let target = max(r.limit - margin, 1.5), distance = max(r.distance - 6, 0)
+            wanted = min(wanted, lead(speed: v, target: target, distance: distance), approach(speed: v, target: target, distance: distance, easing: true))
         }
         if let stop = stopDistance {
             let d = max(stop, 0)
             // Final hold
             if d < 0.12 && v < 0.5 { return standingBrake }
-            allowed = min(allowed, (2 * b * d).squareRoot() + 0.25)
-            if d < 500 { required = max(required, v * v / (2 * max(d, 0.08))) }
-            // Creep up to the mark instead of stopping short.
-            if v < 0.7 && d > 0.6 { return d > 3 ? 0.45 : 0.25 }
+            wanted = min(wanted, lead(speed: v, target: arrivalSpeed, distance: d), approach(speed: v, target: arrivalSpeed, distance: d, easing: false))
         }
-        let natural = TrainSpec.resistance(speed: v) - TrainSpec.gravity(grade: grade)     // deceleration when coasting
-
-        if v > allowed || required > b * 0.75 {
-            let needed = max(required, (v - allowed) * 0.6)
-            let demand = (needed - natural) / TrainSpec.serviceBrake
-            return -min(max(demand, 0), 1)
+        // What coasting already does, m/s² of deceleration: the drive or the brake supplies the rest.
+        let natural = TrainSpec.resistance(speed: v) - TrainSpec.gravity(grade: grade)
+        let needed = wanted + natural
+        if needed >= 0 {
+            // Above the base speed the motors give less: the same acceleration takes more of the controller.
+            return min(needed / TrainSpec.maxAcceleration * max(v, TrainSpec.baseSpeed) / TrainSpec.baseSpeed, 1)
         }
-        let gap = allowed - v
-        if gap > 1.4 { return 1 }
-        // Hold speed: enough power to balance resistance and gradient, trimmed by the remaining gap.
-        let hold = natural / TrainSpec.maxAcceleration * max(v, TrainSpec.baseSpeed) / TrainSpec.baseSpeed
-        return min(max(hold + (gap - 0.5) * 0.5, 0), 1)
+        return max(needed / TrainSpec.serviceBrake, -1)
     }
 }

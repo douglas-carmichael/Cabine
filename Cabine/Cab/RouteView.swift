@@ -22,6 +22,8 @@ struct RouteView: Equatable, Sendable {
         var aspect: SignalAspect
         var name: String
         var kind: SignalSpec.Kind
+        /// True for a signal that is cancelled for this train, which runs on its movement authority.
+        var cancelled = false
     }
 
     struct Platform: Equatable, Sendable {
@@ -67,6 +69,8 @@ struct RouteView: Equatable, Sendable {
     var position = 0.0
     var index = 0
     var serving = false
+    /// Under CBTC: metres from the nose to the end of the movement authority.
+    var authority: Double?
     /// Noses of the other trains: on this track, and on the other one (as travel distances of this direction).
     var ownTrack: [Double] = []
     var otherTrack: [Double] = []
@@ -85,8 +89,10 @@ struct RouteView: Equatable, Sendable {
             d += step
         }
         for spec in session.signalling.specs where spec.position > u - behind && spec.position < u + ahead {
-            view.signals.append(Signal(distance: spec.position - u, aspect: session.signalling.aspects[spec.index], name: spec.name, kind: spec.kind))
+            view.signals.append(Signal(distance: spec.position - u, aspect: session.signalling.aspects[spec.index], name: spec.name, kind: spec.kind,
+                                       cancelled: session.signalling.cancelled[spec.index] || (session.underControl && spec.position <= u)))
         }
+        view.authority = session.authorityRoom
         for (i, platform) in session.platforms.enumerated() where platform.upperBound > u - behind && platform.lowerBound < u + ahead {
             view.platforms.append(Platform(from: platform.lowerBound - u, to: platform.upperBound - u, stop: session.stops[i] - u,
                                            name: session.stations[i].name))
@@ -126,7 +132,13 @@ extension CabDisplayData {
     /// under the train and how full it is.
     mutating func describeRoute(_ session: Session, line: Line) {
         let u = session.train.position
-        if let next = session.signalling.next(after: u) {
+        if let room = session.authorityRoom, let authority = session.link.authority {
+            // Under CBTC what lies ahead is the end of the movement authority, not a signal.
+            cabSignalling = true
+            authorityCause = authority.cause
+            authorityDistance = authority.limit == .horizon ? "" : RouteView.distanceLabel(room)
+            authorityShort = room < 150
+        } else if let next = session.signalling.next(after: u) {
             signalAspect = next.aspect
             signalName = next.spec.name
             signalDistance = RouteView.distanceLabel(next.spec.position - u)

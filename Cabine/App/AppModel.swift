@@ -33,6 +33,9 @@ enum SettingsKey {
     static let announcements = "stationAnnouncements"
     static let lookSensitivity = "lookSensitivity"
     static let pauseInBackground = "pauseInBackground"
+    static let digitalInstruments = "digitalInstruments"
+    static let networkIncidents = "networkIncidents"
+    static let prepareTrain = "prepareTrain"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -49,7 +52,10 @@ enum SettingsKey {
             volume: 0.8,
             announcements: true,
             lookSensitivity: 1.0,
-            pauseInBackground: true
+            pauseInBackground: true,
+            digitalInstruments: true,
+            networkIncidents: PCCLink.Incidents.occasional.rawValue,
+            prepareTrain: false
         ])
     }
 }
@@ -85,6 +91,8 @@ final class AppModel {
     var direction: Direction
     var difficulty: Difficulty
     var startStation = 0
+    /// True for a service that begins with the train stabled, for the driver to put into service.
+    var prepareTrain = UserDefaults.standard.bool(forKey: SettingsKey.prepareTrain)
 
     var showInspector = false
     var confirmEndService = false
@@ -160,7 +168,8 @@ final class AppModel {
         defaults.set(difficulty.rawValue, forKey: SettingsKey.difficulty)
         defaults.set(direction.rawValue, forKey: SettingsKey.direction)
         startStation = min(startStation, max(startChoices.count - 1, 0))
-        game.startRun(direction: direction, difficulty: difficulty, startStation: startStation)
+        defaults.set(prepareTrain, forKey: SettingsKey.prepareTrain)
+        game.startRun(direction: direction, difficulty: difficulty, startStation: startStation, prepare: prepareTrain)
         audio?.isMuted = false
         summary = nil
         finishTimer = nil
@@ -242,6 +251,12 @@ final class AppModel {
         game?.perform(.resetView)
     }
 
+    /// Sends the control centre a coded report.
+    func send(_ report: PCCLink.Report) {
+        guard phase == .driving else { return }
+        game?.send(report)
+    }
+
     func zoom(_ direction: Float) {
         game?.zoom(by: -direction * 0.12)
     }
@@ -257,6 +272,8 @@ final class AppModel {
         game.post.bloomStrength = PostSettings().bloomStrength * Float(d.double(forKey: SettingsKey.bloom))
         game.reduceMotion = reduceMotion || !d.bool(forKey: SettingsKey.cabSway)
         game.coaching = d.bool(forKey: SettingsKey.showHints)
+        game.cab?.instruments = d.bool(forKey: SettingsKey.digitalInstruments) ? .digital : .dials
+        game.incidents = PCCLink.Incidents(rawValue: d.integer(forKey: SettingsKey.networkIncidents)) ?? .occasional
         audio?.volume = Float(d.double(forKey: SettingsKey.volume))
         audio?.announcementsEnabled = d.bool(forKey: SettingsKey.announcements)
     }

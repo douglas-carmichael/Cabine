@@ -166,7 +166,6 @@ final class World {
     var stopMarkerTexture: TextureID = -1
     var alarmPlateTexture: TextureID = -1
     var noEntryTexture: TextureID = -1
-    var peoplePalette = PeoplePalette()
     /// Textures that last as long as the world does.
     private var lastingTextures: [TextureID] = []
 
@@ -178,7 +177,6 @@ final class World {
         self.textures = textures
         self.signage = Signage(textures: textures, renderer: renderer)
         makePalette()
-        peoplePalette = makePeoplePalette()
         exitSignTexture = lasting(signage.exitSign())
         for direction in Direction.allCases {
             signalSpecs[direction.rawValue] = line.makeSignals(direction)

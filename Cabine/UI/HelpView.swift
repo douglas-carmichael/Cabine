@@ -87,6 +87,7 @@ struct HelpView: View {
         }
         section("Looking around", symbol: "eye") {
             Text("Drag anywhere outside a control to turn your head. Scroll or pinch to zoom in on the instruments. Press R to face forward again.")
+            Text("Click one of the three displays, or press 1, 2 or 3, to turn to it and read it closely. Click it again, or press its key again, to look back where you were looking.")
         }
     }
 
@@ -102,11 +103,16 @@ struct HelpView: View {
             Text("The display on the right shows your next stop, the scheduled departure and how far ahead or behind you are. Leaving more than ten seconds early is penalised; arriving more than ten seconds late costs punctuality points.")
         }
         section("Scoring", symbol: "rosette") {
-            Text("Every stop scores up to 100 points each for accuracy, punctuality and comfort. Penalties are deducted for passing a signal at danger, speeding, opening doors unsafely, shutting doors on boarding passengers and running through a station.")
+            Text("Every stop scores up to 100 points each for accuracy, punctuality and comfort. Penalties are deducted for being braked by the train's equipment at the end of your movement authority, passing a signal at danger, speeding, opening doors unsafely, shutting doors on boarding passengers and running through a station.")
         }
     }
 
     @ViewBuilder private var signals: some View {
+        section("Movement authority", symbol: "antenna.radiowaves.left.and.right") {
+            Text("The trains are kept apart by CBTC. Each reports where it is by radio, and the zone controller gives each a movement authority: leave to run as far as a point a margin short of the train ahead, which moves forward as that train does. So you may come up close behind another train, where signals would hold you a whole section back.")
+            Text("What you may do is shown in the cab, not at the trackside. The right display and the driving aids give how far your authority reaches and what ends it; the instrument display marks CBTC and that distance, and a blue pointer outside the speed scale comes down as the end nears: the speed above which the train's own equipment will brake it. Brake before that. The SURVITESSE lamp flashes and a warning sounds when you are above the curve you should be braking on; above the last one the emergency brake is applied, and that is charged.")
+            Text("A train held at a platform under CBTC has too little authority ahead of it to leave: the train ahead is still close. The right display says RETENUE À QUAI, and the automatic driver waits.")
+        }
         section("Aspects", symbol: "light.beacon.max") {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
                 GridRow {
@@ -124,7 +130,7 @@ struct HelpView: View {
             }
         }
         section("Where they are", symbol: "arrow.right.to.line") {
-            Text("Signals are on the right-hand tunnel wall at eye level: one before each platform, one just beyond it, and others between stations. With Standard or Expert rules, passing a red signal applies the emergency brake.")
+            Text("Signals are on the right-hand tunnel wall at eye level: one before each platform, one just beyond it, and others between stations. They are what the train falls back on: while it runs under CBTC they are dark, each with a lit cross below it, and they light again if it loses its movement authority. Then, with Standard or Expert rules, passing a red signal applies the emergency brake.")
         }
         section("Speed limits", symbol: "speedometer") {
             Text("The line speed is 70 km/h. Square boards on the right show lower limits through curves; a board with a diagonal bar ends the restriction once the whole train is clear. The red band on the speedometer starts at the line speed.")
@@ -148,10 +154,20 @@ struct HelpView: View {
             Text("The PROFIL page of the right display draws the line for 1,250 m ahead: the limits, the gradients in thousandths (‰), the curves with their radii, the signals and the platforms. The MARCHE page of the left display shows every force on the train and the distance it needs to stop from its present speed.")
         }
         section("Desk displays", symbol: "rectangle.on.rectangle") {
-            Text("The left display is the technical one: doors, the train at a glance, the forces on it, traction, braking, compressed air, supply, running gear and passengers. The right display shows the service, the line ahead, the whole line with its timetable, the energy account, the figures of the service and the journal of events. Turn the pages with the two keys beside each display, or with T and Y (hold Shift to go back).")
+            Text("The left display is the technical one: doors, the train at a glance, the forces on it, traction, braking, compressed air, supply, running gear and passengers. The right display shows the service, the line ahead, the whole line with its timetable, the energy account, the figures of the service, the journal of events, the radio link to the control centre and its diagnostics. Turn the pages with the two keys beside each display, or with T and Y (hold Shift to go back).")
+            Text("The RÉSEAU page shows the train's link to the line's control centre, the PCC: its two radios and the access point each is on, the addresses at either end, and what is being exchanged, such as where the train is, its state and how far it is allowed to run. The DIAG page beside it gives the detail: whether the train has been authenticated and admitted to the network, the state of its router and of its encrypted tunnel, each piece of equipment it reaches at the wayside, and how many messages have got through or been dropped. Each step of signing in is entered in the journal. The control centre is simulated. One thing on these pages decides how the train runs: the movement authority, which reaches the train over this link (see Signals).")
+        }
+        section("Radio and the control centre", symbol: "antenna.radiowaves.left.and.right") {
+            Text("The control centre (PCC) and the driver talk by radio. Press APPEL on the desk (G) to call it, or to take its call when the button flashes: it calls when the train has been braked in emergency or has lost its signalling link. What is said appears on the MSG page of the right display and, in your language, at the top of the view.")
+            Text("The Radio menu sends coded reports with one command: a link test, ready to depart, stopped at a signal, a passenger taken ill, a technical fault, the end of an incident, or a request to be called. The centre answers in writing. An instruction it wants acknowledged makes the ACQUIT button flash: press it (A). URGENCE (U) is the emergency call, answered at once.")
+            Text("Now and then something goes wrong with the signalling's own radio link; how often is set in Settings ▸ General. Most faults only raise an alert across the foot of the right display. If the train loses its movement authority it brakes to a stand, whoever is driving: carry on by hand (CM) on the lineside signals, which light again, and hand the train back to the automatic driver with DÉPART when the link has returned.")
+        }
+        section("Putting the train into service", symbol: "power") {
+            Text("Choose “Put the train into service myself” on the start panel to begin with the train stabled at the platform. Turn the service switch to 1 (M) and wait for the displays; close the line breakers with DISJONCTEURS (J); wait for the compressors to fill the main pipe to 7 bar; test the brakes by pulling the controller back to F5 and returning it to 0; press VIGILANCE; call the control centre (G); then set the reverser to AV and open the right-hand doors. Each step is told as you come to it, and the left display keeps the list. Until the last one the doors stay shut and the train will not move.")
         }
         section("Reading the instruments", symbol: "gauge.with.dots.needle.50percent") {
-            Text("The ammeter shows the current of the leading motor car: to the right in traction, to the left while its motors brake. The duplex gauge shows the main reservoir pipe (CP) and the brake cylinders of the leading car (CF). In a normal stop the motors do the braking and CF stays near zero until the last few metres, when the discs take over and then hold the train.")
+            Text("The display in the middle of the desk gives the speed, with the limit marked on its scale, and four figures: the main reservoir pipe (CP), the brake cylinders of the leading car (CF), the traction current of the leading motor car (I) and the line voltage (U). Settings ▸ General puts three dials in its place.")
+            Text("The current is positive in traction and negative while the motors brake. In a normal stop the motors do the braking and CF stays near zero until the last few metres, when the discs take over and then hold the train.")
         }
         section("Train Systems window", symbol: "macwindow") {
             Text("View > Train Systems (⌘T) opens every system in detail in its own window: each motor and inverter, the blend of electric and disc braking, the compressors, all thirty doors, the eighty tyres, and the statistics of the service. Click a system in the synopsis to open it.")

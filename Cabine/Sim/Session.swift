@@ -33,6 +33,27 @@ struct DoorState: Sendable {
     var isClosed: Bool { phase == .closed }
 }
 
+/// The passengers one station stop moves, car by car with the leading car first, and how many of them have
+/// moved so far.
+struct PassengerExchange: Sendable, Equatable {
+    /// Those who are to get out of each car, and those who are to get in.
+    var alighting: [Int]
+    var boarding: [Int]
+    /// Those who have.
+    var alighted: [Int]
+    var boarded: [Int]
+
+    init(alighting: [Int] = [Int](repeating: 0, count: Rame.cars.count), boarding: [Int] = [Int](repeating: 0, count: Rame.cars.count)) {
+        self.alighting = alighting
+        self.boarding = boarding
+        alighted = [Int](repeating: 0, count: alighting.count)
+        boarded = [Int](repeating: 0, count: boarding.count)
+    }
+
+    /// Everyone the stop moves.
+    var total: Int { alighting.reduce(0, +) + boarding.reduce(0, +) }
+}
+
 enum SoundCue: Sendable, Equatable {
     case doorBuzzer, doorOpen, doorClose, doorLocked
     case alarm, alarmStop, warningBeep, emergencyVent, brakeRelease
@@ -117,6 +138,16 @@ struct DriverInput: Sendable {
     /// driver has the train it works the controller itself, so `notch` alone cannot say that the driver has
     /// taken hold of it.
     var controllerMoved = false
+    /// The radio (edges): the call key, the key that acknowledges a written instruction, the emergency call
+    /// key, and a coded report to send.
+    var radioCall = false
+    var radioAcknowledge = false
+    var radioEmergency = false
+    var report: PCCLink.Report?
+    /// Putting the train into service: the service switch (where it stands) and the button that closes
+    /// the line breakers (an edge).
+    var serviceSwitch = true
+    var breakers = false
 }
 
 struct EmergencyCause: OptionSet, Sendable {
@@ -125,6 +156,10 @@ struct EmergencyCause: OptionSet, Sendable {
     static let signal = EmergencyCause(rawValue: 2)
     static let overspeed = EmergencyCause(rawValue: 4)
     static let vigilance = EmergencyCause(rawValue: 8)
+    /// The train lost its movement authority on the move.
+    static let communication = EmergencyCause(rawValue: 16)
+    /// The train got above the braking curve to the end of its movement authority.
+    static let endOfAuthority = EmergencyCause(rawValue: 32)
 }
 
 struct Session: Sendable {
@@ -141,6 +176,8 @@ struct Session: Sendable {
     let stations: [Station]
     let stops: [Double]
     let platforms: [ClosedRange<Double>]
+    /// Travel distance at which the track ends, beyond the last platform: where the last movement authority ends.
+    let endOfTrack: Double
 
     private(set) var train: TrainBody
     private(set) var doors = DoorState()
@@ -158,11 +195,97 @@ struct Session: Sendable {
     private(set) var timetable: [(arrival: Double, departure: Double)] = []
     private(set) var referenceSpeed: [Double] = []
 
-    private(set) var passengers = 0
+    /// The passengers in each car, leading car first. They are whole people: each got in by one of that
+    /// car's doors, or has walked through from the next car since.
+    private(set) var carPassengers = [Int](repeating: 0, count: Rame.cars.count)
+    /// Everyone aboard.
+    var passengers: Int { carPassengers.reduce(0, +) }
+    /// Those waiting on the platform of each station. People come onto it all the time, at the station's
+    /// own rate, and a train that stops there takes them: the driver's, one by one as they board, or the one
+    /// ahead. So a train close behind another finds few people, and a late one finds a crowd.
     private(set) var waiting: [Int] = []
+    /// People a second who come to wait at each station, and the part of the next one that has come.
+    private let gathering: [Double]
+    private var gathered: [Double]
+    /// The part of a person that the train ahead has taken aboard at each station.
+    private var takenAhead: [Double]
+    /// Those who came onto the platform after the stop in hand began: when each will have reached the doors.
+    private var latecomers: [Double] = []
+    /// When the service ahead next clears each platform. The driver's train is one of a service: the train
+    /// before it keeps to the timetable one usual gap ahead, and others run before that one at the same
+    /// interval, each taking whoever is waiting. Only the nearest of them are run as trains (`traffic`); the
+    /// rest are these times. The last of them has gone from a platform long before the driver's train can
+    /// be seen from it, so a train that keeps time finds the usual number there, and a late one more.
+    /// (.infinity: no more to come.)
+    private var clearedAt: [Double] = []
+    /// A platform gathers its usual number of people in this many seconds: about what a train of this
+    /// service runs behind the one ahead by, which is also about the interval between trains at a busy
+    /// hour. (An estimate, like the usual numbers themselves: together they leave a train that keeps its
+    /// place about a third full.)
+    static let usualGap = 105.0
+    /// Seconds from coming onto the platform to stepping into a train that stands there.
+    static let latecomerWalk = 6.0
+    /// People a second through the fifteen doorways of a train.
+    static let doorwayFlow = 6.0
+    /// No platform holds more than this.
+    static let platformCrowd = 180
+    /// What the station stop in hand moves, car by car, and how much of it has moved.
+    private(set) var exchange = PassengerExchange()
     private(set) var boarding = 0.0
     private var boardingDuration = 12.0
     private var leftBehindCharged = false
+    /// Seconds since a passenger last walked from one car to the next.
+    private var strollClock = 0.0
+    /// What the service was drawn from.
+    let seed: UInt64
+
+    /// The steps of putting a stabled train into service, in order: what the driver does, or waits for.
+    /// The order is that of any train of this kind (wake it, give it the line, wait for its air, prove its
+    /// brakes and its vigilance device, raise the control centre); the RATP's own procedure for the MP 89
+    /// is not published, and this is not it.
+    enum Preparation: Int, CaseIterable, Sendable {
+        /// The train is stabled, on its batteries: the driver turns the service switch.
+        case asleep
+        /// The lamps are tested and the train's computers and displays start.
+        case starting
+        /// The driver closes the line breakers.
+        case breakers
+        /// The converters start and the compressors fill the main pipe.
+        case charging
+        /// The driver applies the full service brake, sees the cylinders fill, and lets it off.
+        case brakeTest
+        /// The driver presses VIGILANCE.
+        case vigilanceTest
+        /// The driver calls the control centre, which answers.
+        case radioCheck
+        /// The driver sets the reverser forward and opens the doors to the platform: the service begins.
+        case departure
+    }
+
+    /// The step of putting the train into service that is in hand; nil for a train that is in service.
+    private(set) var preparation: Preparation?
+    /// Seconds the step in hand has taken so far.
+    private(set) var preparationClock = 0.0
+    private var brakeProved = false
+    /// The main pipe must hold this much before the brakes are tested, bar.
+    static let workingPressure = 7.0
+    /// Seconds the train's computers take to start.
+    static let startingTime = 8.0
+
+    /// True while the train runs under CBTC: it holds a movement authority, and that, not the lineside
+    /// signals, is what it runs on (CBTC.swift).
+    var underControl: Bool { link.hasAuthority && preparation == nil }
+    private var wasUnderControl = false
+    /// Under CBTC: metres from the nose to the end of the movement authority, and the speed in m/s above
+    /// which the train's equipment would brake it there. (Far from the end that is more than any limit:
+    /// the cab only shows it where it is the lower of the two.)
+    private(set) var authorityRoom: Double?
+    private(set) var permittedSpeed: Double?
+    /// True while a driver is above the curve on which the equipment warns of the end of the authority.
+    private(set) var curveWarning = false
+    /// Where the automatic driver takes the end of the authority to be: it follows the real one smoothly
+    /// as that moves away, and is never beyond it.
+    private var followedEnd = 0.0
 
     /// True while the automatic driver has the train (PA between stations, CA throughout).
     private(set) var autopilot = false
@@ -190,6 +313,8 @@ struct Session: Sendable {
 
     /// Everything under the floor: traction chains, brakes, air, doors, auxiliaries, tyres, energy.
     private(set) var systems: TrainSystems
+    /// The rame's link to the control centre: its radio, and what it exchanges with the wayside.
+    private(set) var link: PCCLink
 
     // Comfort tracking for the current run between stations
     private var harshEvents = 0
@@ -201,17 +326,26 @@ struct Session: Sendable {
     private var penaltyCounter = 0
     var events: [GameEvent] = []
 
-    init(line: Line, direction: Direction, difficulty: Difficulty, startStation: Int = 0, seed: UInt64 = 21) {
+    /// - Parameters:
+    ///   - incidents: how often something goes wrong with the link to the control centre.
+    ///   - prepare: true for a service that begins with the train stabled, for the driver to put into service.
+    init(line: Line, direction: Direction, difficulty: Difficulty, startStation: Int = 0, seed: UInt64 = 21,
+         incidents: PCCLink.Incidents = .none, prepare: Bool = false) {
         self.direction = direction
         self.difficulty = difficulty
+        self.seed = seed
         stations = line.stations(in: direction)
         stops = stations.map { line.stopPosition($0, direction) }
         platforms = stations.map { line.platform($0, direction) }
+        endOfTrack = max((platforms.last?.upperBound ?? 0) + 20, line.length - 15)
         let start = min(max(startStation, 0), stations.count - 2)
         stationIndex = start
         train = TrainBody(position: stops[start])
         signalling = Signalling(line: line, direction: direction)
-        systems = TrainSystems(substations: line.substations, clock: Session.startClock, seed: seed)
+        systems = TrainSystems(substations: line.substations, clock: Session.startClock, seed: seed,
+                               rame: RameIdentity(seed: seed, direction: direction))
+        link = PCCLink(stops: stops, line: line.designation, rame: systems.rame.number, seed: seed)
+        link.incidents = incidents
 
         // Trains ahead on the same track, and a steady flow coming the other way.
         var ahead = Traffic(line: line, direction: direction, seed: seed)
@@ -222,25 +356,266 @@ struct Session: Sendable {
         for k in stride(from: 1, to: stations.count - 1, by: 2) { other.addTrain(atStation: k, dwell: Double(6 + (k * 7) % 18)) }
         oncoming = other
 
-        // Waiting passengers
+        // Waiting passengers: each station has its usual number, which is who has gathered there when a train
+        // comes in step with the one ahead. Nobody waits at the terminus. The train ahead stands at the next
+        // platform with its doors open, and most of those who were waiting there are aboard it already.
         var random = SeededRandom(seed &+ 7)
-        waiting = stations.indices.map { $0 == stations.count - 1 ? 0 : 18 + random.int(70) }
-        // The run begins part-way through a station stop: whoever was waiting there is already boarding.
-        passengers = waiting[start]
-        waiting[start] = 0
+        let terminus = stations.count - 1
+        let usual = (0...terminus).map { $0 == terminus ? 0 : 18 + random.int(70) }
+        gathering = usual.map { Double($0) / Session.usualGap }
+        gathered = [Double](repeating: 0, count: usual.count)
+        takenAhead = gathered
+        waiting = usual
+        if start + 1 < stations.count - 1 { waiting[start + 1] = usual[start + 1] / 4 }
 
         buildTimetable(line: line, start: start)
+        // Further down the line the service ahead is still to call: each platform holds those who have come
+        // since the last train left it.
+        clearedAt = stations.indices.map { i in
+            let last = timetable[i].arrival - Session.usualGap
+            return i <= start + 1 || last < 0 ? .infinity : last - (last / Session.usualGap).rounded(.down) * Session.usualGap
+        }
+        for i in waiting.indices where clearedAt[i].isFinite {
+            waiting[i] = Int(gathering[i] * (Session.usualGap - clearedAt[i]))
+        }
 
-        // The run begins at a platform with the doors open and boarding under way.
-        doors.phase = .open
-        doors.progress = 1
-        doors.side = .right
-        servingStation = true
-        arrived = true
-        boarding = 0.2
-        boardingDuration = 14
+        if prepare {
+            // The run begins with the train stabled at the platform, its doors shut: the driver puts it
+            // into service, and the people on the platform get in when the doors are opened to them.
+            preparation = .asleep
+            arrived = true
+            systems.stable()
+            link.asleep = true
+        } else {
+            // The run begins at a platform with the doors open and boarding under way: whoever was waiting
+            // there is getting in, and a fifth of them are aboard already.
+            doors.phase = .open
+            doors.progress = 1
+            doors.side = .right
+            servingStation = true
+            arrived = true
+            exchange = PassengerExchange(alighting: [Int](repeating: 0, count: Rame.cars.count),
+                                         boarding: Session.share(waiting[start], weights: boardingShares(station: start), room: Session.room(in: carPassengers)))
+            boarding = 0.2
+            boardingDuration = 14
+            exchangePassengers()
+        }
         elapsed = 0
         signalling.update(occupied: traffic.occupied + [train.tail...train.position])
+    }
+
+    // MARK: Putting into service
+
+    /// How far the train has been put into service, for its technical model.
+    private var power: TrainSystems.Power {
+        guard let preparation else { return .live }
+        return preparation == .asleep ? .asleep : (preparation.rawValue <= Preparation.breakers.rawValue ? .battery : .live)
+    }
+
+    /// Carries the step of putting the train into service that is in hand: each is done by the driver, or
+    /// by waiting, and when it is done it goes in the journal and the next begins.
+    private mutating func prepare(dt: Double, input: DriverInput) {
+        guard let step = preparation else { return }
+        preparationClock += dt
+        var done = false
+        switch step {
+        case .asleep:
+            done = input.serviceSwitch
+        case .starting:
+            // Turning the switch back puts the train to sleep again.
+            if !input.serviceSwitch {
+                preparation = .asleep
+                preparationClock = 0
+                link.asleep = true
+                return
+            }
+            done = preparationClock >= Session.startingTime
+            // The radios start with the rest: the train looks for the network from here on.
+            if done { link.asleep = false }
+        case .breakers:
+            done = input.breakers
+        case .charging:
+            done = systems.air.mainReservoir >= Session.workingPressure
+        case .brakeTest:
+            if input.notch <= -5 && systems.cabCylinder >= Rame.serviceCylinder.empty - 0.15 { brakeProved = true }
+            done = brakeProved && input.notch == 0 && systems.cabCylinder < Rame.holdingCylinder + 0.12
+        case .vigilanceTest:
+            done = input.vigilance
+        case .radioCheck:
+            // Done when the control centre has answered (`heard`).
+            break
+        case .departure:
+            // Done when the doors are opened to the platform (`openDoors`).
+            break
+        }
+        if done { finish(step) }
+    }
+
+    /// A step of putting the train into service is done: the next begins.
+    private mutating func finish(_ step: Preparation) {
+        systems.record(.prepared(step))
+        preparationClock = 0
+        preparation = Preparation(rawValue: step.rawValue + 1)
+        events.append(.sound(.chime))
+    }
+
+    /// The doors are opened to the platform for the first time: the train is in service. Boarding begins as
+    /// it does at the start of any other service, and the timetable starts from here.
+    private mutating func enterService() {
+        preparation = nil
+        let late = elapsed
+        timetable = timetable.map { (arrival: $0.arrival + late, departure: $0.departure + late) }
+        clearedAt = clearedAt.map { $0 + late }
+        servingStation = true
+        arrived = true
+        exchange = PassengerExchange(alighting: [Int](repeating: 0, count: Rame.cars.count),
+                                     boarding: Session.share(waiting[stationIndex], weights: boardingShares(station: stationIndex), room: Session.room(in: carPassengers)))
+        boarding = 0
+        boardingDuration = 14
+        latecomers = []
+        say("The train is in service: passengers are boarding", .success)
+    }
+
+    // MARK: Passengers
+
+    /// How those waiting at a station share themselves between the cars: most of them near the way in, which
+    /// opens beside the fourth car at every platform, the fewest at the head of the train, and never in quite
+    /// the same way at two stations.
+    func boardingShares(station index: Int) -> [Double] {
+        var random = SeededRandom(seed &* 31 &+ UInt64(index) &* 7_919 &+ 5)
+        let wayIn = Station.boxLength - Line.stopSetback - Station.wayOut
+        let drawn = Rame.cars.indices.map { car in
+            let middle = (Double(car) + 0.5) * TrainSpec.carLength
+            return (0.6 + exp(-abs(middle - wayIn) / 22)) * random.rangeDouble(0.8, 1.2)
+        }
+        let sum = drawn.reduce(0, +)
+        return drawn.map { $0 / sum }
+    }
+
+    /// Room left in each car for those getting in: a car by the way in fills beyond its nominal places before
+    /// people walk further along.
+    static func room(in cars: [Int]) -> [Int] {
+        zip(Rame.cars, cars).map { max(0, Int(Double($0.capacity) * 1.2) - $1) }
+    }
+
+    /// Shares `count` whole people out in proportion to `weights`, no share above its `room`: what one cannot
+    /// take goes to the others. Fractions are settled by largest remainder, so the shares add up to `count`
+    /// whenever there is room for them all.
+    static func share(_ count: Int, weights: [Double], room: [Int]) -> [Int] {
+        var shares = [Int](repeating: 0, count: weights.count)
+        var left = count
+        var open = weights.indices.filter { room[$0] > 0 && weights[$0] > 0 }
+        while left > 0 && !open.isEmpty {
+            let sum = open.reduce(0.0) { $0 + weights[$1] }
+            var remainders: [(index: Int, part: Double)] = []
+            var given = 0
+            for i in open {
+                let exact = Double(left) * weights[i] / sum
+                let whole = min(Int(exact), room[i] - shares[i])
+                shares[i] += whole
+                given += whole
+                remainders.append((i, exact - Double(whole)))
+            }
+            left -= given
+            remainders.sort { $0.part != $1.part ? $0.part > $1.part : $0.index < $1.index }
+            for (i, _) in remainders where left > 0 && shares[i] < room[i] {
+                shares[i] += 1
+                left -= 1
+                given += 1
+            }
+            open = open.filter { shares[$0] < room[$0] }
+            if given == 0 { break }
+        }
+        return shares
+    }
+
+    /// Moves the passengers the stop has got to so far: those getting out go first, through the first half
+    /// of it, and those getting in follow from a third of the way through, as the doorways clear. The last
+    /// is in a little before the stop is over, so that nobody is still stepping in as the doors close. Each
+    /// one who gets in leaves the platform.
+    private mutating func exchangePassengers() {
+        let leaving = exchange.alighting.contains { $0 > 0 }
+        let out = leaving ? min(1, boarding / 0.45) : 1
+        let into = leaving ? max(0, min(1, (boarding - 0.3) / 0.6)) : min(1, boarding / 0.9)
+        for car in carPassengers.indices {
+            let alighted = Int((Double(exchange.alighting[car]) * out + 1e-9).rounded(.down))
+            if alighted > exchange.alighted[car] {
+                carPassengers[car] -= alighted - exchange.alighted[car]
+                exchange.alighted[car] = alighted
+            }
+            let boarded = Int((Double(exchange.boarding[car]) * into + 1e-9).rounded(.down))
+            if boarded > exchange.boarded[car] {
+                let joining = boarded - exchange.boarded[car]
+                carPassengers[car] += joining
+                if stationIndex < waiting.count { waiting[stationIndex] = max(0, waiting[stationIndex] - joining) }
+                exchange.boarded[car] = boarded
+            }
+        }
+    }
+
+    /// People come onto every platform all the time. The service ahead takes whoever is there as it calls
+    /// (`clearedAt`), and so does a train ahead that stands at a platform with its doors open. Those who
+    /// come while the driver's own train stands at theirs make for its doors (`boardLatecomers`).
+    private mutating func gather(dt: Double) {
+        for i in waiting.indices where elapsed >= clearedAt[i] {
+            waiting[i] = 0
+            gathered[i] = 0
+            let next = clearedAt[i] + Session.usualGap
+            clearedAt[i] = next < timetable[i].arrival - Session.usualGap + 1 ? next : .infinity
+        }
+        for i in waiting.indices where gathering[i] > 0 {
+            gathered[i] += gathering[i] * dt
+            let came = min(Int(gathered[i]), max(0, Session.platformCrowd - waiting[i]))
+            gathered[i] -= Double(Int(gathered[i]))
+            guard came > 0 else { continue }
+            waiting[i] += came
+            if servingStation && i == stationIndex && doors.phase == .open {
+                latecomers.append(contentsOf: [Double](repeating: elapsed + Session.latecomerWalk, count: came))
+            }
+        }
+        for other in traffic.trains where other.phase == .dwelling && other.doors > 0.6 && waiting.indices.contains(other.stationIndex) {
+            let i = other.stationIndex
+            takenAhead[i] += Session.doorwayFlow * dt
+            let whole = Int(takenAhead[i])
+            takenAhead[i] -= Double(whole)
+            waiting[i] = max(0, waiting[i] - whole)
+        }
+    }
+
+    /// Those who came onto the platform after the stop began get in as they reach the doors, for as long as
+    /// the doors stand open and there is room: by the car with room that most people board by.
+    private mutating func boardLatecomers() {
+        while let due = latecomers.first, due <= elapsed {
+            latecomers.removeFirst()
+            let toCome = zip(exchange.boarding, exchange.boarded).map { $0 - $1 }
+            guard waiting[stationIndex] > toCome.reduce(0, +) else { continue }
+            let room = zip(Session.room(in: carPassengers), toCome).map { max(0, $0 - $1) }
+            guard let car = Session.share(1, weights: boardingShares(station: stationIndex), room: room).firstIndex(of: 1) else { continue }
+            carPassengers[car] += 1
+            waiting[stationIndex] -= 1
+            exchange.boarding[car] += 1
+            exchange.boarded[car] += 1
+        }
+    }
+
+    /// On the move, now and then, someone in a crowded car walks through to the next one if it has more
+    /// room: the gangways are open from end to end.
+    private mutating func stroll(dt: Double) {
+        guard doors.isClosed, abs(train.speed) > 2 else { return }
+        strollClock += dt
+        guard strollClock >= 3 else { return }
+        strollClock = 0
+        var best: (from: Int, to: Int, gap: Double)?
+        for car in 0..<(carPassengers.count - 1) {
+            let a = Double(carPassengers[car]) / Double(Rame.cars[car].capacity)
+            let b = Double(carPassengers[car + 1]) / Double(Rame.cars[car + 1].capacity)
+            let gap = abs(a - b)
+            if gap > (best?.gap ?? 0.12) { best = a > b ? (car, car + 1, gap) : (car + 1, car, gap) }
+        }
+        if let best, carPassengers[best.from] > 0 {
+            carPassengers[best.from] -= 1
+            carPassengers[best.to] += 1
+        }
     }
 
     /// Scheduled times from reference runs made by the automatic driver under clear signals.
@@ -257,10 +632,7 @@ struct Session: Sendable {
             let dt = 0.1
             while time < 400 {
                 let u = body.position
-                let command = AutoDriver.command(speed: body.speed, limit: line.speedLimit(head: u, direction: dir),
-                                                 restrictions: line.restrictions(ahead: u, direction: dir),
-                                                 stopDistance: stops[k + 1] - u,
-                                                 grade: line.grade(u: u - TrainSpec.length / 2, direction: dir))
+                let command = line.automaticCommand(speed: body.speed, at: u, direction: dir, stopAt: stops[k + 1])
                 body.step(dt: dt, command: command, emergencyBrake: false, grade: { line.grade(u: $0, direction: dir) },
                           curvature: { line.curvature(u: $0, direction: dir) })
                 time += dt
@@ -308,21 +680,25 @@ struct Session: Sendable {
         servingStation && !isLastStation && boarding >= 1 && elapsed >= timetable[stationIndex].departure - 4
     }
 
-    /// True when the signal at the end of the platform the train is standing at shows danger.
-    private var startingSignalAtDanger: Bool {
+    /// True when the train may not leave the platform it is standing at: under CBTC, when its movement
+    /// authority leaves it too little room ahead; on the signals, when the starting signal shows danger.
+    private var departureBarred: Bool {
+        if underControl, let authority = link.authority { return authority.end - train.position < CBTC.departureRoom }
         guard let next = signalling.next(after: train.position) else { return false }
         return next.spec.kind == .exit && next.aspect == .red
     }
 
     /// Under CA the train leaves a platform once its doors are locked, the timetable lets it go and the
-    /// starting signal has cleared.
+    /// way ahead is open to it.
     private var automaticDepartureDue: Bool {
-        doors.isClosed && !isLastStation && elapsed >= timetable[stationIndex].departure && !startingSignalAtDanger
+        doors.isClosed && !isLastStation && elapsed >= timetable[stationIndex].departure && !departureBarred
     }
 
-    /// True while the train, driving itself under CA, is kept at a platform by a red starting signal.
-    var heldAtSignal: Bool {
-        autopilot && selectedMode == .automatic && departureReady && startingSignalAtDanger
+    /// True while the train, driving itself under CA, is kept at a platform because its movement authority
+    /// leaves it too little room ahead. (The automatic driver only has a train that holds an authority, so
+    /// it is never the starting signal that keeps it.)
+    var heldAtPlatform: Bool {
+        autopilot && selectedMode == .automatic && departureReady && departureBarred
     }
 
     /// Seconds late (+) or early (-) against the timetable, projected to the next arrival while running.
@@ -355,16 +731,21 @@ struct Session: Sendable {
         guard !finished else {
             train.step(dt: dt, command: -1, emergencyBrake: false) { _ in 0 }
             updateSystems(dt: dt, input: input, line: line)
+            updateLink(dt: dt, input: input, line: line)
             return
         }
         elapsed += dt
         let dir = direction
+        prepare(dt: dt, input: input)
 
         // Traffic and signals
         let own = train.tail...train.position
-        traffic.step(dt: dt, line: line, others: [own])
+        traffic.step(dt: dt, line: line, others: [own], controlled: [underControl])
         oncoming.step(dt: dt, line: line)
-        signalling.update(occupied: traffic.occupied + [own])
+        // The signals ahead of a train that holds a movement authority are cancelled for it; the trains
+        // ahead always hold one.
+        signalling.update(occupied: traffic.occupied + [own], controlled: [Bool](repeating: true, count: traffic.trains.count) + [underControl])
+        gather(dt: dt)
 
         // Under CA the train works its own doors, through the same controls as the driver.
         var controls = input
@@ -387,18 +768,26 @@ struct Session: Sendable {
             // Once a station has been served the target is the next one down the line.
             let targetIndex = servingStation ? stationIndex + 1 : stationIndex
             var stopAt = stops[min(targetIndex, stops.count - 1)]
-            if let next = signalling.next(after: u), next.aspect == .red { stopAt = min(stopAt, next.spec.position - 7) }
-            command = AutoDriver.command(speed: train.speed, limit: line.speedLimit(head: u, direction: dir),
-                                         restrictions: line.restrictions(ahead: u, direction: dir),
-                                         stopDistance: stopAt - u,
-                                         grade: line.grade(u: u - TrainSpec.length / 2, direction: dir))
+            // It runs on the movement authority, and stops a little short of the end of it.
+            if let authority = link.authority {
+                let end = authority.end
+                followedEnd = end < followedEnd || followedEnd < u ? end : followedEnd + (end - followedEnd) * damp(1.6, dt)
+                stopAt = min(stopAt, followedEnd - CBTC.stoppingShort)
+            } else {
+                stopAt = min(stopAt, u)
+            }
+            command = line.automaticCommand(speed: train.speed, at: u, direction: dir, stopAt: stopAt)
             // Under CA nothing moves until the train is free to leave the platform.
             if input.mode == .automatic && servingStation && !automaticDepartureDue { command = AutoDriver.standingBrake }
         }
         automaticCommand = autopilot ? command : nil
-        // Traction is locked out unless the doors are proven closed and a direction is selected.
-        let tractionEnabled = doors.isClosed && input.reverser != 0 && !emergency
-        if emergency && train.speed > 1 { emergencyUsed = true }
+        // Traction is locked out unless the doors are proven closed and a direction is selected, and until
+        // the train has been put into service.
+        let tractionEnabled = doors.isClosed && input.reverser != 0 && !emergency && preparation == nil
+        // An emergency brake application counts against the comfort of the run, unless it was the train's
+        // own answer to a lost link: that is nobody's driving.
+        let byLinkAlone = emergencyCauses == .communication && input.notch > -6 && !input.emergency
+        if emergency && train.speed > 1 && !byLinkAlone { emergencyUsed = true }
 
         // Comfort: passengers notice power thrown straight into heavy braking, and full service braking at speed.
         if !autopilot {
@@ -435,8 +824,10 @@ struct Session: Sendable {
             }
         }
 
+        stroll(dt: dt)
         updateSystems(dt: dt, input: input, line: line)
         updateStationLogic(dt: dt, wasMoving: wasMoving, input: input)
+        updateLink(dt: dt, input: input, line: line)
     }
 
     // MARK: Doors
@@ -451,7 +842,7 @@ struct Session: Sendable {
         } else {
             standingTime = 0
         }
-        if doors.phase == .open && departureReady && !startingSignalAtDanger { controls.closeDoors = true }
+        if doors.phase == .open && departureReady && !departureBarred { controls.closeDoors = true }
     }
 
     private mutating func updateDoors(dt: Double, input: DriverInput, line: Line) {
@@ -495,6 +886,10 @@ struct Session: Sendable {
             say("Doors stay locked while the train is moving", .warning)
             return
         }
+        if let preparation, preparation != .departure {
+            say("The doors stay shut until the train has been put into service", .warning)
+            return
+        }
         let atPlatform = atPlatform
         let partly = stationIndex < platforms.count && train.position > platforms[stationIndex].lowerBound + 10
             && train.tail < platforms[stationIndex].upperBound - 10
@@ -521,7 +916,12 @@ struct Session: Sendable {
         events.append(.sound(.doorOpen))
 
         if atPlatform && side == .right && !servingStation {
-            beginStationStop()
+            if preparation == .departure {
+                systems.record(.prepared(.departure))
+                enterService()
+            } else {
+                beginStationStop()
+            }
         }
     }
 
@@ -547,14 +947,18 @@ struct Session: Sendable {
             : (error > 0 ? String(localized: "\(metres) m long") : String(localized: "\(metres) m short"))
         say("\(quality), \(position) · +\(report.total) points", a <= 1 ? .success : .info)
 
-        // Passenger exchange
+        // Passenger exchange: who is to get out of each car and who is to get in. They do it while the doors
+        // stand open (`exchangePassengers`), so closing early leaves some of them where they were.
         let last = isLastStation
-        let alighting = last ? passengers : Int(Double(passengers) * 0.28)
-        let joining = last ? 0 : min(waiting[stationIndex], TrainSpec.capacity - (passengers - alighting))
-        boardingDuration = 7 + Double(alighting + joining) / 9
+        let aboard = carPassengers.map(Double.init)
+        let alighting = Session.share(last ? passengers : Int(Double(passengers) * 0.28), weights: aboard, room: carPassengers)
+        let staying = zip(carPassengers, alighting).map { $0 - $1 }
+        let joining = last ? 0 : min(waiting[stationIndex], TrainSpec.capacity - staying.reduce(0, +))
+        exchange = PassengerExchange(alighting: alighting,
+                                     boarding: Session.share(joining, weights: boardingShares(station: stationIndex), room: Session.room(in: staying)))
+        boardingDuration = 7 + Double(exchange.total) / 9
         boarding = 0
-        passengers = passengers - alighting + joining
-        waiting[stationIndex] = max(0, waiting[stationIndex] - joining)
+        latecomers = []
         if last { events.append(.sound(.announce("Terminus. Tous les voyageurs sont invités à descendre."))) }
     }
 
@@ -565,9 +969,14 @@ struct Session: Sendable {
     /// works the controller itself, and `input.notch`, the driver's own position, stays at 0 until the
     /// driver moves it.
     private func automaticDrivingObstacle(_ input: DriverInput) -> LocalizedStringResource? {
+        if preparation != nil { return "Automatic driving is unavailable until the train has been put into service" }
         if input.notch != 0 { return "Return the controller to 0 to engage automatic driving" }
         if input.reverser <= 0 { return "Set the reverser to AV to engage automatic driving" }
         if emergencyActive || input.emergency { return "Automatic driving is unavailable during an emergency brake application" }
+        // The automatic driver runs on the movement authority the zone controller sends by radio.
+        if link.state == .searching || link.state == .signingIn { return "Automatic driving will be available once the train has signed in to the network" }
+        if !link.hasAuthority { return "Automatic driving is unavailable: the train has no movement authority from the zone controller" }
+        if emergencyCauses.contains(.endOfAuthority) { return "Automatic driving is unavailable during an emergency brake application" }
         return nil
     }
 
@@ -649,6 +1058,18 @@ struct Session: Sendable {
     // MARK: Supervision
 
     private mutating func updateSupervision(dt: Double, input: DriverInput, line: Line) {
+        // A train under CBTC runs on a movement authority that the zone controller renews by radio. If it is
+        // not renewed in time while the train is moving, the train no longer knows how far it may go, and
+        // the signals it has been passing were dark: its own equipment brakes it to a stand, whoever is
+        // driving. The signals are then lit for it, and it carries on by hand on them. It is no fault of the
+        // driver's, and costs no points. (With relaxed rules nothing brakes the train: it is only told.)
+        if wasUnderControl && !link.hasAuthority && train.speed > 0.5 && difficulty != .relaxed && !emergencyCauses.contains(.communication) {
+            emergencyCauses.insert(.communication)
+            say("No movement authority from the zone controller: emergency brake", .failure)
+            events.append(.sound(.emergencyVent))
+        }
+        wasUnderControl = underControl
+        superviseAuthority()
         updateAutomaticDriving(dt: dt, input: input)
 
         // Speed supervision
@@ -669,13 +1090,13 @@ struct Session: Sendable {
             events.append(.sound(.emergencyVent))
         }
 
-        // Signals passed at danger
+        // Signals passed at danger: by a train that is running on them. One under CBTC passes them cancelled.
         if let index = signalling.index(after: train.position) {
             // `index` is the first signal still ahead; the one before it has just been passed.
             let passed = index - 1
             if passed >= 0, passed != passedSignalIndex, signalling.specs[passed].position > train.position - 40,
                train.speed > 0.2 {
-                if lastAspectAhead == .red, lastSignalAhead == passed {
+                if lastAspectAhead == .red, lastSignalAhead == passed, !lastSignalCancelled {
                     if difficulty == .relaxed {
                         penalise("Signal passed at danger", 60)
                         say("You passed signal \(signalling.specs[passed].name) at danger", .failure)
@@ -690,6 +1111,7 @@ struct Session: Sendable {
             }
             lastSignalAhead = index
             lastAspectAhead = signalling.aspects[index]
+            lastSignalCancelled = signalling.cancelled[index]
         }
 
         // Vigilance device (expert): any control movement or the acknowledge button resets it.
@@ -731,6 +1153,36 @@ struct Session: Sendable {
 
     private var lastSignalAhead: Int?
     private var lastAspectAhead: SignalAspect = .green
+    private var lastSignalCancelled = false
+
+    /// The train's own supervision of its movement authority, under CBTC: how fast it may be going and
+    /// still stop short of the end of it. A driver above the warning curve is told to brake; a train above
+    /// the curve of last resort is braked by its equipment, and stops short of the end whatever the driver
+    /// does. That is charged to a driver who let it come to that.
+    private mutating func superviseAuthority() {
+        guard underControl, let authority = link.authority else {
+            authorityRoom = nil
+            permittedSpeed = nil
+            curveWarning = false
+            return
+        }
+        let room = authority.end - train.position
+        let ceiling = CBTC.interventionSpeed(distance: room)
+        authorityRoom = room
+        permittedSpeed = ceiling
+        let warned = curveWarning
+        curveWarning = !autopilot && train.speed > 0.5 && train.speed > CBTC.warningSpeed(distance: room) + 0.2
+        if curveWarning && !warned {
+            say("Brake: the end of your movement authority is close", .warning)
+            events.append(.sound(.warningBeep))
+        }
+        if train.speed > 0.5 && train.speed > ceiling + 0.2 && difficulty != .relaxed && !emergencyCauses.contains(.endOfAuthority) {
+            emergencyCauses.insert(.endOfAuthority)
+            if !autopilot { penalise("Stopped by the train's equipment short of the end of its movement authority", 100) }
+            say("Above the braking curve to the end of the movement authority: emergency brake", .failure)
+            events.append(.sound(.emergencyVent))
+        }
+    }
 
     // MARK: Systems
 
@@ -750,13 +1202,15 @@ struct Session: Sendable {
         x.resistance = train.resistance
         x.curveDrag = train.curveDrag
         x.passengers = passengers
+        x.carPassengers = carPassengers
         x.doors = doors
         x.curvature = line.alignment.curvature(at: chainage)
         x.chainage = chainage
         x.inStation = line.station(containing: chainage, margin: 6) != nil ? 1 : 0
         x.horn = input.horn
-        x.headlights = input.headlights
-        x.cabLight = input.cabLight
+        x.headlights = input.headlights && power != .asleep
+        x.cabLight = input.cabLight && power != .asleep
+        x.power = power
         // Whatever the trains nearby are drawing is what the line can take back from this one in braking.
         var demand = 0.0
         for other in traffic.trains {
@@ -768,6 +1222,139 @@ struct Session: Sendable {
         }
         x.lineDemand = demand
         systems.step(x)
+    }
+
+    // MARK: Link
+
+    /// The movement authority the zone controller has for the train at this moment, in moving block: as far
+    /// as a margin short of the rear of the train ahead, where that train reports it to be less what its
+    /// report may be out by; or the end of the line; or as far as an authority reaches, when the way is clear.
+    var zoneAuthority: MovementAuthority {
+        let u = train.position
+        var authority = MovementAuthority(end: u + CBTC.horizon, limit: .horizon)
+        if let ahead = traffic.trains.filter({ $0.body.tail > u }).min(by: { $0.body.tail < $1.body.tail }) {
+            // A train sets its position right at the beacons it passes, which lie where the signals stand.
+            let beacon = signalling.index(after: ahead.body.position).map { $0 > 0 ? signalling.specs[$0 - 1].position : 0 } ?? ahead.body.position
+            let end = ahead.body.tail - CBTC.uncertainty(sinceBeacon: ahead.body.position - beacon) - CBTC.safetyMargin
+            if end < authority.end {
+                authority = MovementAuthority(end: end, limit: .train(PCCLink.number(ofTrain: ahead.id, oncoming: false, own: systems.rame.number)))
+            }
+        }
+        if endOfTrack < authority.end { authority = MovementAuthority(end: endOfTrack, limit: .endOfLine) }
+        return authority
+    }
+
+    /// Tells the link to the control centre where the train is and what it is doing.
+    private mutating func updateLink(dt: Double, input: DriverInput, line: Line) {
+        let u = train.position
+        var x = PCCLink.Input()
+        x.dt = dt
+        x.clock = clock
+        x.position = u
+        x.tail = train.tail
+        x.speed = train.speed
+        x.chainage = line.chainage(u, direction)
+        // How far the tunnel turns between each radio and its access point.
+        func heading(_ travel: Double) -> Double { line.alignment.heading(at: line.chainage(min(max(travel, 0), line.length), direction)) }
+        x.bendAhead = heading(PCCLink.accessPoint(from: u, ahead: true).at) - heading(u)
+        x.bendBehind = heading(train.tail) - heading(PCCLink.accessPoint(from: train.tail, ahead: false).at)
+        x.mode = input.mode
+        x.automatic = autopilot
+        x.doors = doors
+        x.passengers = passengers
+        x.emergency = emergencyActive || input.emergency || input.notch <= -6
+        let present = speedLimit(line: line)
+        x.limit = Int((present * 3.6).rounded())
+        if let lower = line.restrictions(ahead: u, direction: direction, range: 1_250).first(where: { $0.limit < present - 0.1 }) {
+            x.nextLimit = (Int((lower.limit * 3.6).rounded()), lower.distance)
+        }
+        x.authority = zoneAuthority
+        x.station = currentStation.name
+        x.atPlatform = arrived || servingStation
+        if stationIndex < timetable.count { x.departure = Session.startClock + timetable[stationIndex].departure }
+        x.deviation = scheduleDeviation
+        x.held = x.atPlatform && departureReady && departureBarred
+        // The radio: what the driver does with it, and what the driver would have to tell of.
+        x.call = input.radioCall
+        x.acknowledge = input.radioAcknowledge
+        x.emergencyCall = input.radioEmergency
+        x.report = input.report
+        if !x.atPlatform, train.isStopped {
+            if let room = authorityRoom {
+                if room < 45 { x.stoppedAt = "EN FIN D'AUTORISATION DE MOUVEMENT" }
+            } else if let next = signalling.next(after: u), next.aspect == .red, next.spec.position - u < 40 {
+                x.stoppedAt = "AU SIGNAL \(next.spec.name) FERMÉ"
+            }
+        }
+        if x.emergency {
+            x.brakedByLink = emergencyCauses == .communication
+            x.braked = emergencyCauses.contains(.communication) ? "PERTE DE L'AUTORISATION DE MOUVEMENT"
+                : (emergencyCauses.contains(.endOfAuthority) ? "DÉPASSEMENT DE LA COURBE DE FREINAGE"
+                : (emergencyCauses.contains(.signal) ? "FRANCHISSEMENT D'UN SIGNAL FERMÉ"
+                    : (emergencyCauses.contains(.overspeed) ? "SURVITESSE"
+                        : (emergencyCauses.contains(.vigilance) ? "VEILLE AUTOMATIQUE" : "COMMANDÉ PAR LE CONDUCTEUR"))))
+        }
+        // The other trains, as the supervision would tell of them: those ahead on this track, and those on
+        // the other, whose own way is this train's backwards.
+        for other in traffic.trains {
+            x.others.append(PCCLink.Neighbour(number: PCCLink.number(ofTrain: other.id, oncoming: false, own: systems.rame.number),
+                                              distance: other.body.position - u, sameTrack: true))
+        }
+        for other in oncoming.trains {
+            x.others.append(PCCLink.Neighbour(number: PCCLink.number(ofTrain: other.id, oncoming: true, own: systems.rame.number),
+                                              distance: line.length - other.body.position - u, sameTrack: false))
+        }
+        link.step(x)
+        // What happens to the link goes in the train's journal, and what the driver must know at once is said.
+        for event in link.takeEvents() {
+            // Of what is said on the radio, the journal keeps the calls and the written instructions.
+            if case let .said(_, spoken) = event, spoken {} else { systems.record(.link(event)) }
+            announce(event)
+        }
+    }
+
+    /// Tells the driver of a fault of the link, and of its end.
+    private mutating func announce(_ event: PCCLink.Event) {
+        switch event {
+        case .lost:
+            say("Radio link to the control centre lost: drive on the lineside signals", .failure)
+        case .restored:
+            say("Radio link to the control centre restored", .success)
+        case .authorityExpired:
+            say("The movement authority has expired: drive on the lineside signals", .warning)
+        case .authorityRenewed:
+            say("Movement authority renewed: automatic driving is available again", .success)
+        case let .fault(fault):
+            switch fault {
+            case .accessPoint: say("An access point is out of service: the link is carried by one radio", .warning)
+            case .interference: say("Radio interference: messages are being lost", .warning)
+            case .zoneController: say("The zone controller is changing over to its standby", .warning)
+            case .supervision: say("The supervision at the control centre is not answering: no regulation", .warning)
+            case .tunnel: say("The tunnel's keys could not be renewed: it is being reopened", .warning)
+            case .cell: say("The radio cell has fallen silent", .failure)
+            }
+        case let .faultCleared(fault) where fault != .cell && fault != .zoneController:
+            say("The network fault is over", .info)
+        case .ringing:
+            say("The control centre is calling: take the call (G)", .warning)
+            events.append(.sound(.chime))
+            return
+        case let .said(word, spoken):
+            hear(word, spoken: spoken)
+            return
+        default:
+            return
+        }
+        events.append(.sound(.warningBeep))
+    }
+
+    /// What the control centre has just said, in the reader's language.
+    private mutating func hear(_ word: PCCLink.Word, spoken: Bool) {
+        // The centre's answer to a radio check proves the radio, when a train is being put into service.
+        if preparation == .radioCheck && (word == .radioGood || word == .dataGood) { finish(.radioCheck) }
+        guard word != .listening else { return }
+        say(word.gist, word.needsAcknowledgement ? .warning : .info)
+        if !spoken { events.append(.sound(.warningBeep)) }
     }
 
     /// Rough electrical draw of another train, W: its auxiliaries, and its motors while it accelerates.
@@ -801,6 +1388,8 @@ struct Session: Sendable {
         if servingStation && doors.phase == .open {
             let before = boarding
             boarding = min(1, boarding + dt / boardingDuration)
+            exchangePassengers()
+            if !isLastStation { boardLatecomers() }
             if boarding >= 1 && before < 1 {
                 if isLastStation {
                     finished = true
@@ -824,6 +1413,8 @@ struct Session: Sendable {
             stoppedAtStation = false
             leftBehindCharged = false
             boarding = 0
+            exchange = PassengerExchange()
+            latecomers = []
             stationIndex += 1
             if stationIndex < stations.count {
                 events.append(.sound(.announce(stations[stationIndex].name)))
@@ -845,6 +1436,62 @@ struct Session: Sendable {
             if stationIndex >= stations.count {
                 finished = true
             }
+        }
+    }
+}
+
+extension Session.Preparation {
+    /// What the driver is to do at this step, in the reader's language.
+    var instruction: LocalizedStringResource {
+        switch self {
+        case .asleep: "The train is stabled, on its batteries. Turn the service switch to 1 (M)."
+        case .starting: "The train's computers are starting. Wait for the displays."
+        case .breakers: "Close the line breakers: press DISJONCTEURS (J)."
+        case .charging: "The compressors are filling the main pipe. Wait for CP to reach 7 bar."
+        case .brakeTest: "Brake test: pull the controller back to F5 (S), watch CF rise, then return to 0 (N)."
+        case .vigilanceTest: "Vigilance test: press VIGILANCE (Space)."
+        case .radioCheck: "Radio check: call the control centre (G) and wait for its answer."
+        case .departure: "Set the reverser to AV (]) and open the right-hand doors (E): the service begins."
+        }
+    }
+
+    /// What has been done once this step is over, for the journal, in the reader's language.
+    var done: LocalizedStringResource {
+        switch self {
+        case .asleep: "Service switch on: batteries in circuit"
+        case .starting: "Computers and displays started"
+        case .breakers: "Line breakers closed: line voltage on the train"
+        case .charging: "Main pipe at working pressure"
+        case .brakeTest: "Brake test passed"
+        case .vigilanceTest: "Vigilance device test passed"
+        case .radioCheck: "Radio check with the control centre passed"
+        case .departure: "Train in passenger service"
+        }
+    }
+}
+
+extension PCCLink.Word {
+    /// What the control centre said, in the reader's language.
+    var gist: LocalizedStringResource {
+        switch self {
+        case .listening: "Control centre: go ahead"
+        case .radioGood: "Control centre: reading you five by five"
+        case .dataGood: "Control centre: test received, the data link is good"
+        case .received: "Control centre: received"
+        case .whatHappened: "Control centre: you are stopped, what is happening?"
+        case .resumeWhenPossible: "Control centre: received, move off again as soon as you can and report"
+        case .linkLostDriveOnSignals: "Control centre: we have lost your signalling link, carry on by hand on the lineside signals"
+        case .knownFaultDriveOnSignals: "Control centre: the fault is known, carry on by hand on the lineside signals"
+        case .linkBackNormalRunning: "Control centre: signalling link restored, resume normal running. Acknowledge (A)."
+        case .trackOccupiedWait: "Control centre: the track ahead is occupied, wait"
+        case .heldForSpacing: "Control centre: held at the platform to keep your distance from the train ahead"
+        case let .departAt(time): "Control centre: depart at \(time)"
+        case let .helpSent(station): "Control centre: help is on its way to \(station), carry on to the station. Acknowledge (A)."
+        case .withdrawAtTerminus: "Control centre: received, carry on; the train will be withdrawn at the terminus. Acknowledge (A)."
+        case .incidentClosed: "Control centre: incident closed, normal running"
+        case .youAskedForCall: "Control centre: you asked for a call, go ahead"
+        case .emergencyReceived: "Control centre: emergency call received, stay on the air"
+        case .callBack: "Control centre: no answer to our call, call back (G). Acknowledge (A)."
         }
     }
 }
@@ -871,9 +1518,30 @@ extension Session {
 
     mutating func debugSetSpeed(_ v: Double) {
         train.speed = v
+        if v > 0.05 { systems.debugReleaseBrakes() }
     }
 
+    /// For tools that have just placed the train: the movement authority for where it now stands, at once,
+    /// where the next message would bring it within six tenths of a second.
+    mutating func debugRenewAuthority() {
+        link.debugReceive(zoneAuthority)
+    }
+
+    /// Keeps the train ahead at the platform it stands at for `seconds` longer.
+    mutating func debugHoldAhead(for seconds: Double) {
+        traffic.hold(after: train.position, for: seconds)
+    }
+
+    /// Makes something go wrong with the link to the control centre, for `seconds`.
+    mutating func debugFault(_ fault: PCCLink.Fault, for seconds: Double) {
+        link.begin(fault, for: seconds, clock: clock)
+    }
+
+    /// Puts `count` passengers aboard, shared between the cars by the room each has, and nobody getting in
+    /// or out.
     mutating func debugSetPassengers(_ count: Int) {
-        passengers = min(max(count, 0), TrainSpec.capacity)
+        let places = Rame.cars.map(\.capacity)
+        carPassengers = Session.share(min(max(count, 0), TrainSpec.capacity), weights: places.map(Double.init), room: places)
+        exchange = PassengerExchange()
     }
 }

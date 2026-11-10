@@ -12,7 +12,10 @@
 //    Cabine --panels <directory>
 //    Cabine --capture out.png [--line 4] [--station 3] [--offset -40] [--dir reverse] [--u 1234.5]
 //           [--yaw 20] [--pitch -15] [--fov 60] [--size 1600x900] [--frames 30] [--speed 50]
-//           [--notch 3] [--pax 300] [--mode 0|1|2] [--tech 0…7] [--svc 0…2]
+//           [--simulate 20] [--notch 3] [--pax 300] [--mode 0|1|2] [--tech 0…8] [--svc 0…8]
+//           [--look serviceDisplay] [--dials] [--figures 1|2] [--fault cell] [--prepare [--wake] [--demonstrate]]
+//
+//  (docs/developer-tools.md has every option. `Game.configureForCapture` reads those that set the scene.)
 //
 
 import Foundation
@@ -93,6 +96,7 @@ enum Headless {
             let parts = size.lowercased().split(separator: "x").compactMap { Int($0) }
             if parts.count == 2 { width = parts[0]; height = parts[1] }
         }
+        game.viewAspect = Float(width) / Float(max(height, 1))
         game.configureForCapture(arguments)
         let frames = max(1, value("--frames", in: arguments).flatMap { Int($0) } ?? 24)
 
@@ -289,7 +293,20 @@ enum Headless {
         var session = Session(line: line, direction: value("--dir", in: arguments) == "reverse" ? .reverse : .forward, difficulty: .standard)
         var input = DriverInput()
         input.mode = .automatic
+        // The driver uses the radio a little on the way, so that the messages page has something on it: a
+        // call at 12 s, a link test at 40 s, a passenger taken ill reported at 70 s and acknowledged at 80 s.
+        let radio: [(at: Double, act: (inout DriverInput) -> Void)] = [
+            (12, { $0.radioCall = true }), (40, { $0.report = .radioCheck }), (70, { $0.report = .passengerIll }), (80, { $0.radioAcknowledge = true })
+        ]
+        var done = 0
         while session.elapsed < seconds && !session.finished {
+            input.radioCall = false
+            input.radioAcknowledge = false
+            input.report = nil
+            if done < radio.count, session.elapsed >= radio[done].at {
+                radio[done].act(&input)
+                done += 1
+            }
             session.step(dt: 1.0 / 60.0, input: input, line: line)
             session.events.removeAll()
         }
@@ -329,10 +346,10 @@ enum Headless {
         }
         for page in ServicePage.allCases {
             d.servicePage = page
-            if write("service-\(page.rawValue)-\(page.tab.lowercased()).png", { CabPages.drawService($0, d, session.systems, route) }) { written += 1 }
+            if write("service-\(page.rawValue)-\(page.tab.lowercased()).png", { CabPages.drawService($0, d, session.systems, route, session.link) }) { written += 1 }
         }
         // The panes of the Train Systems window, from the same moment.
-        let panes = SystemsView.writePanes(for: session.systems, to: URL(fileURLWithPath: directory))
+        let panes = SystemsView.writePanes(for: session.systems, link: session.link, to: URL(fileURLWithPath: directory))
         print(String(format: "wrote %d pages and %d panes to %@ at %d s: %.0f km/h, gradient %+.0f ‰, traction %.0f kN, electric brake %.0f kN, discs %.0f kN, doors %@",
                      written, panes, directory, Int(session.elapsed), session.train.speed * 3.6, session.train.gradient * 1000,
                      session.systems.motion.traction / 1000, session.systems.electricBrakeForce / 1000,
@@ -343,7 +360,7 @@ enum Headless {
     /// Drives whole services with the automatic driver and checks the result: under PA with a driver working
     /// the doors and giving each departure, and under CA with nobody touching anything.
     /// Runs every check on the game's line: Ligne 21, or the one `--line` names. Without `--line` it also runs
-    /// a service each way on every real line.
+    /// a service each way on every real line, and the automatic driver alone over each of them.
     private static func selfTest(_ arguments: [String], game: Game) -> Int32 {
         var failures = 0
         let verbose = arguments.contains("--verbose")
@@ -354,10 +371,18 @@ enum Headless {
             }
         }
         failures += handOver(line: line)
+        failures += steadiness(line: line)
+        failures += cbtcCheck(line: line)
+        failures += incidentsCheck(line: line)
+        failures += preparationCheck(line: line)
+        failures += radioCheck(line: line)
         failures += berthing(line: line)
         failures += manualDrive(line: line, verbose: verbose)
         if value("--line", in: arguments) == nil { failures += realLines(verbose: verbose) }
         failures += controllerCheck(game: game)
+        failures += deskCheck(game: game)
+        failures += crowdCheck(game: game)
+        failures += ridersCheck()
         failures += worldCheck(game: game)
         let panels = startPanels(game: game, directory: nil).failures
         print(panels == 0 ? "  start panel ok: the directions offered follow the line" : "  start panel: \(panels) failed")
@@ -393,7 +418,8 @@ enum Headless {
     }
 
     /// One service each way under PA on every real line, all at once: each is a simulation of its own. A
-    /// service prints one line, and more only where something is wrong.
+    /// service prints one line, and more only where something is wrong. Then the automatic driver's
+    /// steadiness on each of those lines.
     private nonisolated static func realLines(verbose: Bool) -> Int {
         let jobs = LineCatalog.summaries.filter(\.isReal).flatMap { summary in Direction.allCases.map { (id: summary.id, direction: $0) } }
         let collector = Collector(count: jobs.count)
@@ -405,7 +431,19 @@ enum Headless {
         }
         let results = collector.results
         results.output.forEach { print($0) }
-        return results.failures
+        // And the automatic driver alone over each of them, both ways: what it asks of the train must be as
+        // steady there as on the game's own line, whatever their gradients and limits.
+        let real = LineCatalog.summaries.filter(\.isReal)
+        let steady = Collector(count: real.count)
+        DispatchQueue.concurrentPerform(iterations: real.count) { i in
+            var lines: [String] = []
+            let line = LineCatalog.line(real[i].id)
+            let failures = steadiness(line: line, name: "Ligne \(line.designation) ") { lines.append($0) }
+            steady.set(i, failures: failures, output: lines)
+        }
+        let steadiest = steady.results
+        steadiest.output.forEach { print($0) }
+        return results.failures + steadiest.failures
     }
 
     /// One service from end to end with the selector on PA or CA. `brief` leaves out the stops that went
@@ -421,6 +459,11 @@ enum Headless {
         var reds = 0, yellows = 0
         var lastAspect = SignalAspect.green
         var throughShoes = 0.0
+        var miscounted = 0, mostAboard = 0
+        var unboarded = 0, toBoard = 0, boarded = 0, wasServing = session.servingStation
+        var linkSteps = 0, linkUp = 0, slowest = 0.0, signedIn: Double?
+        var accessPoints = Set<Int>(), cells = Set<Int>(), zones = Set<Int>()
+        var steps: [PCCLink.Event] = []
         while !session.finished && session.elapsed < 3600 {
             input.depart = false
             input.openRight = false
@@ -435,6 +478,36 @@ enum Headless {
             session.step(dt: dt, input: input, line: line)
             throughShoes += session.systems.supply.power * dt
             maxSpeed = max(maxSpeed, session.train.speed)
+            // Every car holds a whole number of people, never fewer than none nor more than it has room
+            // for, and between stations the technical model counts the same ones.
+            for (car, count) in session.carPassengers.enumerated() {
+                let saloon = session.systems.saloons[car].passengers
+                if count < 0 || count > Rame.cars[car].capacity * 6 / 5 || (!session.servingStation && saloon != Double(count)) { miscounted += 1 }
+            }
+            mostAboard = max(mostAboard, session.passengers)
+            // Whoever was to get in at a stop is in when the train leaves.
+            if session.servingStation {
+                toBoard = session.exchange.boarding.reduce(0, +)
+                boarded = session.exchange.boarded.reduce(0, +)
+            } else if wasServing {
+                unboarded += toBoard - boarded
+            }
+            wasServing = session.servingStation
+            // The link to the PCC: once signed in it stays up, from one access point to the next.
+            if signedIn == nil, session.link.isUp { signedIn = session.elapsed }
+            if session.elapsed > 10 {
+                linkSteps += 1
+                if session.link.isUp {
+                    linkUp += 1
+                    slowest = max(slowest, session.link.latency)
+                }
+            }
+            for event in session.systems.journal.suffix(4) {
+                if case let .link(step) = event.kind, !steps.contains(step) { steps.append(step) }
+            }
+            accessPoints.insert(session.link.front.accessPoint)
+            cells.insert(session.link.cell)
+            zones.insert(session.link.zone)
             if let next = session.signalling.next(after: session.train.position), next.aspect != lastAspect {
                 if next.aspect == .red { reds += 1 }
                 if next.aspect == .yellow { yellows += 1 }
@@ -471,6 +544,39 @@ enum Headless {
             failures += 1
         }
         if !session.finished || session.score.stops.count != line.stations.count - 1 { failures += 1 }
+        // The passengers: counted right all the way, everyone who was to get in at a stop aboard when the
+        // train left it, and everyone out at the terminus.
+        if miscounted > 0 || session.passengers != 0 || unboarded != 0 || mostAboard == 0 {
+            failures += 1
+            print("  PASSENGERS \(title): \(miscounted) wrong counts, \(session.passengers) still aboard at the terminus, \(unboarded) left on the platforms who were to board, \(mostAboard) aboard at most")
+        }
+        // The link: up nearly all the way, every flow exchanged at its own rate, and the train handed from
+        // access point to access point, cell to cell and zone to zone down the line.
+        // It signs in step by step, each step in the journal in its turn: heard, authenticated, admitted,
+        // routed, tunnelled, in session with its zone controller, registered at the PCC, told of the others.
+        // And every message is accounted for: sent and acknowledged or lost, received or missed or rejected.
+        let link = session.link
+        let up = Double(linkUp) / Double(max(linkSteps, 1))
+        let reports = link.flows[PCCLink.FlowKind.location.rawValue].frames, due = Int((session.elapsed - (signedIn ?? 0)) / 0.2)
+        let silent = link.flows.filter { $0.kind.period != nil && $0.frames == 0 }.count
+        let along = Int((session.stops[session.stops.count - 1] - session.stops[0]) / PCCLink.spacing)
+        let order: [PCCLink.Event] = [.authenticating, .authenticated, .admitted(network: PCCLink.signallingNetwork), .tunnelOpened, .registered]
+        let places = order.map { step in steps.firstIndex(of: step) ?? -1 }
+        let inOrder = !places.contains(-1) && places == places.sorted() && steps.contains { if case .cellHeard = $0 { true } else { false } }
+            && steps.contains { if case .discovered = $0 { true } else { false } }
+        let counted = link.counters, messages = link.flows.reduce(0) { $0 + $1.frames }
+        let accounted = counted.sent + counted.received + counted.missed + counted.rejected == messages && counted.acknowledged <= counted.sent
+        let reached = PCCLink.Equipment.allCases.allSatisfy { link.answer(of: $0) != nil }
+        let summary = String(format: "signed in after %.1f s, up %.1f %% of the time, %d location reports for %d due, %d access points, %d cells, %d zones, answers within %.0f ms, %d of %d messages dropped (%.2f %% through)",
+                             signedIn ?? -1, up * 100, reports, due, accessPoints.count, cells.count, zones.count, slowest, counted.dropped, messages, counted.success * 100)
+        if (signedIn ?? 99) > 9 || up < 0.97 || silent > 0 || abs(reports - due) > due / 8 || accessPoints.count < along - 1
+            || cells.count < (line.stations.count + 1) / 2 || zones.count < (line.stations.count + 4) / 5 || slowest > 400
+            || !inOrder || !accounted || !reached || counted.success < 0.99 || !link.access.admitted || !link.access.tunnelled {
+            failures += 1
+            print("  LINK \(title): \(summary), \(silent) flows silent, steps in the journal \(inOrder ? "in order" : "missing or out of order: \(steps)"), messages \(accounted ? "accounted for" : "not accounted for"), wayside equipment \(reached ? "reached" : "not all reached")")
+        } else if verbose || (!brief && direction == .forward && mode == .semiAutomatic) {
+            print("  link \(direction) \(mode.code): \(summary)")
+        }
         failures += systemsCheck(session.systems, throughShoes: throughShoes, label: brief ? title : "\(direction) \(mode.code)",
                                  report: verbose || (!brief && direction == .forward && mode == .semiAutomatic), print: print)
         return failures
@@ -585,7 +691,7 @@ enum Headless {
         input.depart = true
         run(0.5)
         expect(session.autopilot, "PA must start on DÉPART with the doors closed and the controller at 0")
-        run(60) { $0.train.speed > 8 }
+        run(60) { $0.train.speed > 3 }
         expect(session.automaticCommand != nil, "the automatic driver must say what it asks of the train while it has it")
 
         // Up to CA on the move: the train keeps itself. Moving the controller gives it to the driver...
@@ -627,8 +733,86 @@ enum Headless {
         expect(TrainSpec.notch(nearest: 0.43, from: 1) == 1 && TrainSpec.notch(nearest: 0.43, from: 2) == 2,
                "a command between two notches must leave the lever where it is")
         let worst = stride(from: -1.0, through: 1.0, by: 0.01).map { abs(TrainSpec.effort(forNotch: TrainSpec.notch(nearest: $0, from: 0)) - $0) }.max() ?? 1
-        expect(worst <= 0.171, String(format: "the lever must never be far from the command (%.3f at worst)", worst))
+        // (Half the widest step between two detents, and half of what holds the lever in the one it is in.)
+        expect(worst <= 0.15 + TrainSpec.detentHold / 2 + 0.001, String(format: "the lever must never be far from the command (%.3f at worst)", worst))
         print(failures == 0 ? "  hand-over rules ok" : "  hand-over rules: \(failures) failed")
+        return failures
+    }
+
+    /// Runs the automatic driver alone from each station to the next, each way, on clear track, and adds up
+    /// how far what it asks of the train moves on the way (the sum of every change, where +1 is full power
+    /// and −1 full braking). A driver who pulls away, eases off, brakes for a curve or two and then for the
+    /// station moves the controller through a few times its travel, and a little more for every limit on the
+    /// way; one that flickers between power and brake moves it through hundreds. Once the train is under way
+    /// what it asks never leaps: the brake is eased off and the power brought on, as a hand moves a
+    /// controller. And the lever that shows it, which goes to the nearest detent, is not rocked on the way
+    /// into the station: over the last 200 m it changes its way three times at most (into the brake, eased
+    /// where the gradient or a limit lets it, and into the hold that keeps the train at the mark).
+    /// `name` goes before what is printed, for a line that is not the one being tested throughout.
+    private nonisolated static func steadiness(line: Line, name: String = "", print: (String) -> Void = { Swift.print($0) }) -> Int {
+        var failures = 0
+        let dt = 1.0 / 120.0
+        var worst = 0.0, worstTurns = 0
+        for direction in Direction.allCases {
+            let stations = line.stations(in: direction)
+            let stops = stations.map { line.stopPosition($0, direction) }
+            let zones = line.zones(in: direction)
+            for k in 0..<(stops.count - 1) {
+                var body = TrainBody(position: stops[k])
+                var time = 0.0, travel = 0.0, last = 0.0
+                var leaps = 0
+                var lastLimit = line.speedLimit(head: body.position, direction: direction)
+                var lever = 0, way = 0, turns = 0
+                var moves: [String] = []
+                while time < 400 {
+                    let u = body.position
+                    let limit = line.speedLimit(head: u, direction: direction)
+                    let command = line.automaticCommand(speed: body.speed, at: u, direction: direction, stopAt: stops[k + 1])
+                    travel += abs(command - last)
+                    // The last of the run is the hold that keeps the train where it has stopped: that one is sudden.
+                    if stops[k + 1] - u > 1 && body.speed > 1 && abs(command - last) > 0.2 {
+                        leaps += 1
+                        print(String(format: "    %.0f m from the mark at %.1f km/h the command went from %+.2f to %+.2f: limit %.0f then %.0f km/h, gradient %+.1f ‰, limits ahead: %@",
+                                     stops[k + 1] - u, body.speed * 3.6, last, command, lastLimit * 3.6, limit * 3.6,
+                                     line.grade(u: u - TrainSpec.length / 2, direction: direction) * 1000,
+                                     line.restrictions(ahead: u, direction: direction).map { String(format: "%.0f km/h in %.0f m", $0.limit * 3.6, $0.distance) }.joined(separator: ", ")))
+                    }
+                    last = command
+                    lastLimit = limit
+                    let notch = TrainSpec.notch(nearest: command, from: lever)
+                    if notch != lever {
+                        let now = notch > lever ? 1 : -1
+                        if stops[k + 1] - u < 200 {
+                            if way != 0 && now != way { turns += 1 }
+                            moves.append(String(format: "%d at %.0f m (%.0f km/h, %+.0f ‰)", notch, stops[k + 1] - u, body.speed * 3.6,
+                                                line.grade(u: u - TrainSpec.length / 2, direction: direction) * 1000))
+                        }
+                        way = now
+                        lever = notch
+                    }
+                    body.step(dt: dt, command: command, emergencyBrake: false, grade: { line.grade(u: $0, direction: direction) },
+                              curvature: { line.curvature(u: $0, direction: direction) })
+                    time += dt
+                    if body.isStopped && stops[k + 1] - body.position < 1 && time > 5 { break }
+                }
+                worst = max(worst, travel)
+                worstTurns = max(worstTurns, turns)
+                // Pulling away and stopping take the controller through its travel twice over; each limit on
+                // the way may take it from power to brake and back.
+                let limits = zones.filter { $0.exit > stops[k] - TrainSpec.length && $0.entry < stops[k + 1] }.count
+                let allowed = 5.0 + 2.5 * Double(limits)
+                if travel > allowed || leaps > 0 || turns > 3 || abs(stops[k + 1] - body.position) > 0.6 {
+                    failures += 1
+                    print(String(format: "  %@AUTOMATIC DRIVER FAILED: from %@ to %@ the command moved through %.1f (%.1f allowed, for %d limits on the way), leapt %d times, the lever changed its way %d times over the last 200 m, and the train stopped %+.2f m from the mark",
+                                 name, stations[k].name, stations[k + 1].name, travel, allowed, limits, leaps, turns, body.position - stops[k + 1]))
+                    if turns > 3 { print("    the lever went to " + moves.joined(separator: "; ")) }
+                }
+            }
+        }
+        if failures == 0 {
+            print(String(format: "  %@automatic driver ok: steady from every station to the next, both ways (the command moves through %.1f at most and never leaps; on the way in the lever changes its way %d times at most)",
+                         name, worst, worstTurns))
+        }
         return failures
     }
 
@@ -665,33 +849,52 @@ enum Headless {
             cab.mode = DrivingMode.manual.rawValue
         }
 
-        // CA: the train holds itself at the platform, then leaves by itself.
+        // CA: once it has signed in to the network and has its movement authority, the train holds itself at
+        // the platform, then leaves by itself.
         game.startRun(direction: .forward, difficulty: .standard, seed: 1)
         cab.mode = DrivingMode.automatic.rawValue
-        run(3)
+        run(9)
         // The standing brake lies midway between F3 and F4: coming from 0 the lever stops at the first of them.
         expect(game.session.autopilot && (-4 ... -3).contains(cab.leverNotch) && cab.notch == 0,
                "standing at a platform under CA the lever must be held at F3 or F4, the driver's own position staying 0 (lever \(cab.leverNotch), driver \(cab.notch))")
         run(120) { game.session.train.speed > 3 }
         run(1)
-        expect(cab.leverNotch == 4 && cab.notch == 0 && abs(cab.leverTravel - 4) < 0.01, "pulling away under CA the lever must be at T4 (it is at \(cab.leverNotch))")
-        // The driver pulls the lever back one notch: the train is theirs, at T3.
+        // (T4 where the line lets the train pull away at full power; a lower notch out of a slow curve.)
+        let pulling = cab.leverNotch
+        expect(pulling >= 1 && cab.notch == 0 && abs(Double(cab.leverTravel) - Double(pulling)) < 0.01
+               && game.session.automaticCommand.map { TrainSpec.notch(nearest: $0, from: pulling) } == pulling,
+               "pulling away under CA the lever must be in the traction notch nearest what the automatic driver asks (it is at \(pulling))")
+        // The driver pulls the lever back one notch: the train is theirs, at the notch below.
         game.perform(.notchDown)
         run(0.2)
-        expect(!game.session.autopilot && game.session.takenOver && cab.autoNotch == nil && cab.notch == 3,
-               "pulling the lever back from T4 must give the driver the train at T3 (notch \(cab.notch), automatic driving \(game.session.autopilot))")
+        expect(!game.session.autopilot && game.session.takenOver && cab.autoNotch == nil && cab.notch == pulling - 1,
+               "pulling the lever back from T\(pulling) must give the driver the train at the notch below (notch \(cab.notch), automatic driving \(game.session.autopilot))")
         // Back to 0 and DÉPART: the automatic driver has it again and works the lever.
         game.perform(.neutral)
         press(.depart)
         run(1.5)
         expect(game.session.autopilot && cab.autoNotch != nil && cab.notch == 0, "after DÉPART under CA the automatic driver must work the lever again")
-        // It brakes for the next station with the lever in the braking notches.
+        // It brakes for the next station with the lever in the braking notches, and gets there the way a hand
+        // would take it: without rocking to and fro on the way.
         var braked = false
+        var last = cab.leverNotch, way = 0, turns = 0, clicks = 0
+        game.pendingClicks = 0
         run(240) {
             if game.session.train.speed > 5 && cab.leverNotch <= -2 { braked = true }
+            let notch = cab.leverNotch
+            if notch != last {
+                let now = notch > last ? 1 : -1
+                if way != 0 && now != way { turns += 1 }
+                way = now
+                last = notch
+            }
+            clicks += game.pendingClicks
+            game.pendingClicks = 0
             return game.session.stationIndex == 1 && game.session.servingStation
         }
         expect(braked, "running into a station under CA the lever must come back into the braking notches")
+        expect(turns <= 8, "running to the next station under CA the lever must not rock: it changed its way \(turns) times")
+        expect(clicks == 0, "the lever must move in silence while the automatic driver works it: \(clicks) clicks")
 
         // PA: the driver gives the departure; the lever follows until the train has arrived, then comes back to 0.
         game.endRun()
@@ -704,12 +907,665 @@ enum Headless {
         press(.depart)
         run(30) { game.session.train.speed > 3 }
         run(1)
-        expect(game.session.autopilot && cab.leverNotch == 4 && cab.notch == 0, "pulling away under PA the lever must be at T4 (it is at \(cab.leverNotch))")
+        expect(game.session.autopilot && cab.leverNotch >= 1 && cab.notch == 0
+               && game.session.automaticCommand.map { TrainSpec.notch(nearest: $0, from: cab.leverNotch) } == cab.leverNotch,
+               "pulling away under PA the lever must be in the traction notch nearest what the automatic driver asks (it is at \(cab.leverNotch))")
         run(240) { !game.session.autopilot }
         run(0.5)
         expect(game.session.arrived && cab.autoNotch == nil && cab.leverNotch == 0 && abs(cab.leverTravel) < 0.01,
                "when PA lets go at the platform the lever must come back to the driver's 0 (it is at \(cab.leverNotch))")
         print(failures == 0 ? "  controller ok: it follows the automatic driver under CA and PA" : "  controller: \(failures) failed")
+        return failures
+    }
+
+    /// The signalling, which is CBTC in moving block. Behind a train that stands at the next platform, the
+    /// automatic driver must bring its train to a stand short of the end of its movement authority, which is
+    /// a margin short of that train's rear, without an emergency brake application, with the signals it
+    /// comes to cancelled; and when the train ahead leaves it must follow at once, never nearer than the
+    /// margin, and berth as usual. A driver who does not brake for the end of the authority must be warned,
+    /// then braked by the train's own equipment, and stopped short of the end; that is charged. With relaxed
+    /// rules the driver is only warned.
+    private nonisolated static func cbtcCheck(line: Line) -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  CBTC FAILED: \(what)")
+            }
+        }
+        let dt = 1.0 / 60.0
+        /// Metres from the nose to the rear of the train ahead.
+        func gap(_ session: Session) -> Double {
+            session.traffic.trains.map { $0.body.tail - session.train.position }.filter { $0 > 0 }.min() ?? .infinity
+        }
+
+        // Under the automatic driver, behind a train that stays 150 s longer at the next platform.
+        var session = Session(line: line, direction: .forward, difficulty: .standard)
+        var input = DriverInput()
+        input.mode = .automatic
+        session.debugHoldAhead(for: 150)
+        var least = Double.infinity, stood: Double?, braked = false, lit = 0
+        var aheadLeft: Double?, followed: Double?
+        while session.elapsed < 400 && !(session.stationIndex == 1 && session.servingStation) {
+            session.step(dt: dt, input: input, line: line)
+            let room = gap(session)
+            least = min(least, room)
+            if session.emergencyActive { braked = true }
+            if session.underControl, let next = session.signalling.next(after: session.train.position), !session.signalling.cancelled[next.spec.index] { lit += 1 }
+            if stood == nil, session.stationIndex == 1, session.train.isStopped, !session.arrived { stood = room }
+            if let ahead = session.traffic.trains.filter({ $0.body.tail > session.train.position }).min(by: { $0.body.tail < $1.body.tail }) {
+                if stood != nil, aheadLeft == nil, ahead.body.speed > 0.3 { aheadLeft = session.elapsed }
+            }
+            if aheadLeft != nil, followed == nil, session.train.speed > 0.3 { followed = session.elapsed }
+        }
+        expect(stood != nil, "behind a train standing at the next platform the automatic driver must come to a stand in the tunnel")
+        if let stood {
+            expect(stood >= CBTC.safetyMargin && stood < CBTC.safetyMargin + CBTC.stoppingShort + 12,
+                   "it must stand short of the end of its authority, a margin short of the train ahead: \(String(format: "%.1f", stood)) m from its rear")
+        }
+        expect(least >= CBTC.safetyMargin - 0.5, "a train under CBTC must never be nearer the train ahead than the margin: \(String(format: "%.1f", least)) m")
+        expect(!braked && session.score.penalties.isEmpty, "the automatic driver must not need the emergency brake to stop for the end of its authority")
+        // (The signals follow the train's state a step behind: the one step on which it takes its authority.)
+        expect(lit <= 1, "every signal a train under CBTC comes to must be cancelled for it: one was lit on \(lit) steps")
+        if let aheadLeft, let followed {
+            expect(followed - aheadLeft < 6, "when the train ahead leaves, the train behind must follow at once: it waited \(String(format: "%.1f", followed - aheadLeft)) s")
+        } else {
+            expect(false, "the train behind must follow the train ahead when it leaves")
+        }
+        expect(session.stationIndex == 1 && session.servingStation && abs(session.score.stops.last?.stopError ?? 9) < 0.6,
+               "it must then berth at the platform as usual")
+
+        // A driver who does not brake for the end of the authority: warned, then braked, and stopped short.
+        func drive(_ difficulty: Difficulty) -> (session: Session, warned: Bool, braked: Bool, short: Double) {
+            var session = Session(line: line, direction: .forward, difficulty: difficulty)
+            var input = DriverInput()
+            session.debugHoldAhead(for: 600)
+            var warned = false, braked = false, short = Double.infinity
+            while session.elapsed < 240 {
+                input.closeDoors = session.doors.phase == .open && session.departureReady
+                // The limits kept, as the automatic driver keeps them, with never a thought for the train ahead.
+                let wanted = line.automaticCommand(speed: session.train.speed, at: session.train.position, direction: .forward, stopAt: nil)
+                input.notch = session.doors.isClosed && !session.emergencyActive ? TrainSpec.notch(nearest: wanted, from: input.notch) : 0
+                session.step(dt: dt, input: input, line: line)
+                if session.curveWarning { warned = true }
+                if session.emergencyCauses.contains(.endOfAuthority) { braked = true }
+                if let room = session.authorityRoom { short = min(short, room) }
+                if braked && session.train.isStopped { break }
+                if gap(session) < 2 { break }
+            }
+            return (session, warned, braked, short)
+        }
+        let careless = drive(.standard)
+        expect(careless.warned && careless.braked, "a driver who does not brake for the end of the authority must be warned, then braked by the train's equipment")
+        expect(careless.short > 0 && gap(careless.session) >= CBTC.safetyMargin - 0.5,
+               "the train must be stopped short of the end of its authority: \(String(format: "%.1f", careless.short)) m short, \(String(format: "%.1f", gap(careless.session))) m from the train ahead")
+        expect(careless.session.score.penalties.count == 1, "being stopped by the equipment must be charged to the driver, once: \(careless.session.score.penalties.map(\.reason))")
+        let relaxed = drive(.relaxed)
+        expect(relaxed.warned && !relaxed.braked, "with relaxed rules the driver must be warned and not braked")
+        if failures == 0 {
+            print(String(format: "  cbtc ok: the automatic driver stands %.1f m behind the train ahead and follows it %.1f s after it leaves, never nearer than %.1f m; a driver who does not brake is stopped %.1f m short of the end of the authority",
+                         stood ?? 0, (followed ?? 0) - (aheadLeft ?? 0), least, careless.short))
+        } else {
+            print("  cbtc: \(failures) failed")
+        }
+        return failures
+    }
+
+    /// What a fault of the radio link does. A silent cell must stop a train that is running on its movement
+    /// authority, by an emergency brake application that is not charged to the driver, raise an alarm in the
+    /// cab and go in the journal; the lineside signals must then be lit for it. When the cell is heard again
+    /// the train must have its movement authority back, and take DÉPART again. The same fault must brake a
+    /// train driven by hand under CBTC just the same, and leave it to run on the signals. A fault that leaves
+    /// the movement authority alone (the supervision not answering) must only raise a caution, and a zone
+    /// controller that changes over within the time allowed must not stop the train either.
+    private nonisolated static func incidentsCheck(line: Line) -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  INCIDENTS FAILED: \(what)")
+            }
+        }
+        let dt = 1.0 / 60.0
+        /// A service under `mode`, run until the train is well on its way between two stations.
+        func underway(_ mode: DrivingMode) -> (Session, DriverInput) {
+            var session = Session(line: line, direction: .forward, difficulty: .standard)
+            var input = DriverInput()
+            input.mode = .automatic
+            // (Wherever the line first lets it: at a fair speed, with room ahead before the next stop.)
+            while session.elapsed < 900 && !(session.train.speed > 6 && session.autopilot && session.distanceToStop > 220) {
+                session.step(dt: dt, input: input, line: line)
+            }
+            if mode == .manual {
+                // The driver takes the train from the automatic driver and keeps it rolling.
+                input.mode = .manual
+                input.notch = 1
+            }
+            session.step(dt: dt, input: input, line: line)
+            session.events.removeAll()
+            return (session, input)
+        }
+        func run(_ session: inout Session, _ input: DriverInput, _ seconds: Double, until done: (Session) -> Bool = { _ in false }) {
+            var t = 0.0
+            while t < seconds && !done(session) {
+                session.step(dt: dt, input: input, line: line)
+                t += dt
+            }
+        }
+        func journal(_ session: Session, has event: PCCLink.Event) -> Bool {
+            session.systems.journal.contains { $0.kind == .link(event) }
+        }
+
+        // A silent cell, under the automatic driver.
+        var (session, input) = underway(.automatic)
+        expect(session.autopilot && session.link.hasAuthority, "under CA between stations the train must have a movement authority")
+        session.debugFault(.cell, for: 10)
+        run(&session, input, 5)
+        expect(session.emergencyCauses.contains(.communication) || session.train.isStopped, "a silent cell must brake a train the automatic driver has: speed \(String(format: "%.1f", session.train.speed)) m/s after 5 s")
+        expect(!session.autopilot, "the automatic driver must let go when the movement authority is lost")
+        expect(session.link.alert?.alarm == true, "a lost link must raise an alarm in the cab")
+        expect(journal(session, has: .fault(.cell)) && journal(session, has: .authorityExpired), "the fault and the loss of the movement authority must be in the journal")
+        run(&session, input, 20) { $0.train.isStopped && $0.link.hasAuthority && !$0.emergencyActive }
+        expect(session.train.isStopped && session.link.hasAuthority && session.link.alert == nil, "once the cell is heard again the train must have its movement authority back and the alarm must clear")
+        expect(session.score.penalties.isEmpty, "a brake application for a lost link must not be charged to the driver: \(session.score.penalties.map(\.reason))")
+        input.depart = true
+        session.step(dt: dt, input: input, line: line)
+        input.depart = false
+        run(&session, input, 30) { $0.autopilot && $0.train.speed > 3 }
+        expect(session.autopilot && session.train.speed > 3, "after DÉPART the automatic driver must take the train again")
+
+        // The same fault, driving by hand under CBTC: the train is braked just the same, the signals ahead
+        // are lit for it, and it may run on them.
+        (session, input) = underway(.manual)
+        expect(session.underControl && session.signalling.next(after: session.train.position).map { session.signalling.cancelled[$0.spec.index] } == true,
+               "the signals ahead of a train under CBTC must be cancelled")
+        session.debugFault(.cell, for: 30)
+        run(&session, input, 6)
+        expect(session.emergencyCauses.contains(.communication) || session.train.isStopped, "a silent cell must brake a train driven by hand under CBTC as it does any other")
+        expect(session.link.alert?.alarm == true, "a lost link must raise an alarm in the cab whoever drives")
+        input.notch = 0
+        run(&session, input, 12) { $0.train.isStopped && !$0.emergencyActive }
+        expect(!session.underControl && session.signalling.next(after: session.train.position).map { !session.signalling.cancelled[$0.spec.index] } == true,
+               "the signals ahead of a train that has lost its movement authority must be lit for it")
+        input.notch = 2
+        run(&session, input, 6)
+        expect(session.train.speed > 2 && session.score.penalties.isEmpty, "a train without its movement authority must be free to run by hand on the signals")
+        input.notch = 0
+
+        // The supervision not answering: a caution, the movement authority kept, no orders meanwhile.
+        (session, input) = underway(.automatic)
+        let orders = session.link.flows[PCCLink.FlowKind.regulation.rawValue].frames
+        session.debugFault(.supervision, for: 12)
+        run(&session, input, 10)
+        expect(session.autopilot && !session.emergencyActive && session.link.hasAuthority, "the supervision not answering must not stop the train")
+        expect(session.link.alert.map { !$0.alarm } == true, "the supervision not answering must raise a caution, not an alarm")
+        expect(session.link.flows[PCCLink.FlowKind.regulation.rawValue].frames == orders && session.link.answer(of: .supervision) == nil,
+               "no order may come from a supervision that cannot be reached")
+
+        // The tunnel's keys failing to renew: it is open again before the movement authority can run out,
+        // wherever in the authority's period it happens.
+        (session, input) = underway(.automatic)
+        for tenths in 0..<6 {
+            run(&session, input, 0.5 + 0.1 * Double(tenths))
+            session.debugFault(.tunnel, for: Double(PCCLink.Fault.tunnel.duration.upperBound))
+            run(&session, input, 4)
+            expect(session.autopilot && !session.emergencyActive && session.link.hasAuthority,
+                   "a tunnel that has to be opened again must not cost the train its movement authority (try \(tenths + 1))")
+        }
+
+        // A zone controller changing over: in time, nothing; too slowly, a stop.
+        (session, input) = underway(.automatic)
+        session.debugFault(.zoneController, for: 2)
+        run(&session, input, 6)
+        expect(session.autopilot && !session.emergencyActive, "a zone controller that changes over within the time allowed must not stop the train")
+        session.debugFault(.zoneController, for: 6.5)
+        run(&session, input, 6)
+        expect(session.emergencyCauses.contains(.communication) || session.train.isStopped, "a zone controller that is too long changing over must stop the train")
+
+        print(failures == 0 ? "  incidents ok: a lost movement authority stops the train, whoever drives, and leaves it to run on the signals; lesser faults only raise a caution"
+              : "  incidents: \(failures) failed")
+        return failures
+    }
+
+    /// A service that begins with the train stabled. Asleep it must draw nothing from the line, run no
+    /// compressor, keep its radios off, its doors shut and its traction locked. Each step must be done by
+    /// what the driver is told to do, and by nothing else, in order: the service switch, the wait for the
+    /// computers, the line breakers, the air, the brake test, the vigilance test, the call to the control
+    /// centre, and the doors. Then the train is in service, the timetable starts from there, and the run to
+    /// the next station is an ordinary one.
+    private nonisolated static func preparationCheck(line: Line) -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  PREPARATION FAILED: \(what)")
+            }
+        }
+        let dt = 1.0 / 60.0
+        var session = Session(line: line, direction: .forward, difficulty: .standard, prepare: true)
+        var input = DriverInput()
+        input.serviceSwitch = false
+        func run(_ seconds: Double, until done: (Session) -> Bool = { _ in false }) {
+            var t = 0.0
+            while t < seconds && !done(session) {
+                session.step(dt: dt, input: input, line: line)
+                t += dt
+            }
+        }
+        /// One press of a button: true for one step.
+        func press(_ key: WritableKeyPath<DriverInput, Bool>) {
+            input[keyPath: key] = true
+            session.step(dt: dt, input: input, line: line)
+            input[keyPath: key] = false
+        }
+
+        // Stabled.
+        run(3)
+        expect(session.preparation == .asleep && !session.servingStation && session.doors.isClosed, "a train to be prepared must begin asleep, its doors shut")
+        expect(session.link.state == .searching && session.link.counters.sent == 0, "the radios of a stabled train must be off")
+        expect(session.systems.converters.allSatisfy { $0.inputCurrent == 0 } && !session.systems.compressorRunning && session.systems.air.mainReservoir < 5.2,
+               "a stabled train must draw nothing from the line and run no compressor")
+        input.notch = 4
+        run(3)
+        expect(session.train.speed == 0, "a train that is not in service must not move: \(session.train.speed) m/s at T4")
+        input.notch = 0
+        press(\.openRight)
+        expect(session.doors.isClosed, "the doors of a train that is not in service must stay shut")
+        press(\.breakers)
+        press(\.vigilance)
+        expect(session.preparation == .asleep, "nothing but the service switch may wake the train")
+
+        // The service switch: the computers start, then the radios.
+        input.serviceSwitch = true
+        run(1)
+        expect(session.preparation == .starting, "the service switch must start the train's computers")
+        run(12) { $0.preparation == .breakers }
+        expect(session.preparation == .breakers, "the computers must be up \(Int(Session.startingTime)) s after the service switch")
+        run(8)
+        expect(session.link.isUp, "once the train is awake its radios must sign in to the network")
+        expect(!session.systems.compressorRunning && session.systems.batteries.allSatisfy { $0.current < 0 },
+               "until the breakers are closed the train must run on its batteries, with no compressor")
+
+        // The breakers, and the air.
+        press(\.breakers)
+        expect(session.preparation == .charging, "DISJONCTEURS must close the line breakers")
+        run(2)
+        expect(session.systems.compressorRunning && session.systems.converters.contains { $0.inputCurrent > 1 }, "with the breakers closed the converters and the compressors must start")
+        input.notch = -5
+        run(3)
+        input.notch = 0
+        expect(session.preparation == .charging, "the brake test may not be taken before the main pipe has its pressure")
+        run(120) { $0.preparation == .brakeTest }
+        expect(session.preparation == .brakeTest && session.systems.air.mainReservoir >= Session.workingPressure,
+               "the main pipe must reach \(Session.workingPressure) bar: \(String(format: "%.1f", session.systems.air.mainReservoir)) bar")
+
+        // The brake test, the vigilance test, the radio check.
+        input.notch = -5
+        run(3)
+        expect(session.preparation == .brakeTest, "the brake test is not over until the brake is let off")
+        input.notch = 0
+        run(4) { $0.preparation == .vigilanceTest }
+        expect(session.preparation == .vigilanceTest, "applying the full service brake and letting it off must pass the brake test")
+        press(\.vigilance)
+        expect(session.preparation == .radioCheck, "pressing VIGILANCE must pass the vigilance test")
+        press(\.radioCall)
+        run(30) { $0.preparation == .departure }
+        expect(session.preparation == .departure, "the control centre's answer to a call must pass the radio check")
+
+        // The doors: the train is in service, and the timetable starts from here.
+        let begun = session.elapsed
+        press(\.openRight)
+        expect(session.preparation == nil && session.servingStation, "opening the doors to the platform must put the train in service")
+        let steps = session.systems.journal.compactMap { event -> Session.Preparation? in
+            if case let .prepared(step) = event.kind { return step } else { return nil }
+        }
+        expect(steps == Session.Preparation.allCases, "every step must be in the journal, in order: \(steps)")
+        /// The run to the next station under PA, the driver doing their share as in any other service.
+        func firstStop(_ session: inout Session, _ input: inout DriverInput) -> StopReport? {
+            input.mode = .semiAutomatic
+            var t = 0.0
+            while t < 400 && session.score.stops.isEmpty {
+                input.depart = false
+                input.closeDoors = false
+                input.openRight = false
+                if session.doors.phase == .open && session.departureReady { input.closeDoors = true }
+                if session.doors.isClosed && session.train.isStopped && !session.autopilot {
+                    if session.arrived && !session.servingStation { input.openRight = true } else { input.depart = true }
+                }
+                session.step(dt: dt, input: input, line: line)
+                t += dt
+            }
+            return session.score.stops.first
+        }
+        let stop = firstStop(&session, &input)
+        // The same run by a train that began its service at the platform, doors open. (The two need not
+        // agree to the second: the train ahead has had the time of the preparation to get away, where it may
+        // hold an ordinary service back. A timetable that began when the train was woken would be out by
+        // the whole of the preparation.)
+        var ordinary = Session(line: line, direction: .forward, difficulty: .standard)
+        var hands = DriverInput()
+        let usual = firstStop(&ordinary, &hands)
+        expect(stop != nil && usual != nil && abs(stop!.arrivalDelay - usual!.arrivalDelay) < 12 && session.score.penalties.isEmpty,
+               "the run to the next station must be an ordinary one, on a timetable that starts when the train enters service: delay \(stop.map { String(format: "%+.0f", $0.arrivalDelay) } ?? "none") s, where a service begun at the platform has \(usual.map { String(format: "%+.0f", $0.arrivalDelay) } ?? "none") s; penalties \(session.score.penalties.map(\.reason))")
+        print(failures == 0 ? String(format: "  preparation ok: in service %.0f s after the service switch, by its eight steps in order; the run that follows is on time", begun - 3 - 3 - 3 * dt)
+              : "  preparation: \(failures) failed")
+        return failures
+    }
+
+    /// The radio between the driver and the control centre. A call from the driver must be answered, and
+    /// what is said must depend on where the train is; a coded report must have its written answer; a
+    /// written instruction that wants acknowledging must stay unacknowledged until the driver does so; an
+    /// emergency brake application must bring a call from the centre; and the radio must go on working
+    /// when the signalling's own link is lost.
+    private nonisolated static func radioCheck(line: Line) -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  RADIO FAILED: \(what)")
+            }
+        }
+        let dt = 1.0 / 60.0
+        var session = Session(line: line, direction: .forward, difficulty: .standard)
+        var input = DriverInput()
+        func run(_ seconds: Double, until done: (Session) -> Bool = { _ in false }) {
+            var t = 0.0
+            while t < seconds && !done(session) {
+                session.step(dt: dt, input: input, line: line)
+                t += dt
+            }
+        }
+        func press(_ key: WritableKeyPath<DriverInput, Bool>) {
+            input[keyPath: key] = true
+            session.step(dt: dt, input: input, line: line)
+            input[keyPath: key] = false
+        }
+        func heard(_ text: String) -> Bool { session.link.messages.contains { !$0.fromDriver && $0.text.contains(text) } }
+        run(8)
+
+        // The driver calls: with nothing to report, it is a radio check.
+        press(\.radioCall)
+        expect(session.link.voice == .calling, "the call key must call the control centre")
+        run(30) { $0.link.voice == .standby && !$0.link.messages.isEmpty }
+        expect(heard(PCCLink.Word.radioGood.text) && session.link.messages.contains { $0.fromDriver && $0.spoken }, "a call with nothing to report must be answered as a radio check")
+
+        // A coded report, and its written answer.
+        input.report = .passengerIll
+        session.step(dt: dt, input: input, line: line)
+        input.report = nil
+        run(8) { $0.link.unacknowledged > 0 }
+        expect(session.link.unacknowledged == 1 && session.link.messages.contains { $0.fromDriver && !$0.spoken && $0.text == PCCLink.Report.passengerIll.text },
+               "a report of a passenger taken ill must bring a written answer to acknowledge")
+        run(2)
+        expect(session.link.unacknowledged == 1, "a written instruction must wait for the driver's acknowledgement")
+        press(\.radioAcknowledge)
+        expect(session.link.unacknowledged == 0, "the acknowledge key must acknowledge it")
+
+        // An emergency brake application on the move: the centre calls, and is told why.
+        input.mode = .automatic
+        run(200) { $0.train.speed > 8 }
+        input.emergency = true
+        run(4)
+        expect(session.link.voice == .ringing, "an emergency brake application must bring a call from the control centre")
+        press(\.radioCall)
+        run(40) { $0.link.voice == .standby }
+        expect(heard(PCCLink.Word.resumeWhenPossible.text) && session.link.messages.contains { $0.fromDriver && $0.text.contains("FREINAGE D'URGENCE") },
+               "asked what has happened, the driver must report the emergency brake application")
+        input.emergency = false
+        run(6)
+
+        // The signalling's link lost: the radio still works, and the centre uses it.
+        session.debugFault(.cell, for: 30)
+        run(12) { $0.link.voice == .ringing }
+        expect(session.link.voice == .ringing && session.link.state == .lost, "when the signalling link is lost the control centre must call by radio")
+        press(\.radioCall)
+        run(30) { $0.link.voice == .standby }
+        expect(heard(PCCLink.Word.linkLostDriveOnSignals.text), "the centre must tell the driver to carry on by hand on the signals")
+        run(40) { $0.link.unacknowledged > 0 }
+        expect(heard(PCCLink.Word.linkBackNormalRunning.text) && session.link.unacknowledged == 1, "when the link is back the centre must say so in writing, to be acknowledged")
+        print(failures == 0 ? "  radio ok: calls both ways, coded reports answered, instructions acknowledged, and the radio works without the signalling link"
+              : "  radio: \(failures) failed")
+        return failures
+    }
+
+    /// The desk of a train being put into service, and its radio. Stabled, its displays and lamps must be
+    /// dark; woken, the displays must start; the check-list must follow the steps as the desk is worked; and
+    /// at the end the train must be in service with its displays as usual. Then the radio buttons: a call
+    /// lights APPEL, and a written instruction flashes ACQUIT until it is acknowledged.
+    private static func deskCheck(game: Game) -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  DESK FAILED: \(what)")
+            }
+        }
+        guard let cab = game.cab else {
+            print("  DESK FAILED: no cab")
+            return 1
+        }
+        let dt = 1.0 / 60.0
+        func run(_ seconds: Double, until done: () -> Bool = { false }) {
+            var t = 0.0
+            while t < seconds && !done() {
+                autoreleasepool { game.update(dt: dt) }
+                t += dt
+            }
+        }
+        func press(_ action: GameAction) {
+            game.perform(action, pressed: true)
+            run(0.1)
+            game.perform(action, pressed: false)
+        }
+        defer {
+            game.demonstratesPreparation = false
+            game.endRun()
+            cab.mode = DrivingMode.manual.rawValue
+        }
+        game.startRun(direction: .forward, difficulty: .standard, seed: 1, prepare: true)
+        run(1)
+        expect(!cab.inService && cab.display.boot == 0 && cab.dash.boot == 0 && cab.lampLevels.allSatisfy { $0 == 0 },
+               "the desk of a stabled train must be dark: switch \(cab.inService ? 1 : 0), displays \(String(describing: cab.display.boot)), lamps \(cab.lampLevels)")
+        press(.closeBreakers)
+        press(.openDoorsRight)
+        expect(game.session.preparation == .asleep && game.session.doors.isClosed, "nothing on the desk but the service switch may wake the train")
+        press(.serviceSwitch)
+        run(1)
+        expect(cab.inService && game.session.preparation == .starting && (cab.display.boot ?? 0) > 0 && cab.lampLevels.allSatisfy { $0 == 1 },
+               "the service switch must start the displays and test the lamps")
+        run(12) { game.session.preparation == .breakers }
+        expect(cab.display.boot == nil && cab.display.preparation == Session.Preparation.breakers.rawValue
+               && cab.lampLevels[CabLamp.lineVoltage.rawValue] == 0, "once started the technical display must show the check-list, and the HT lamp stay out until the breakers are closed")
+        press(.serviceSwitch)
+        run(0.5)
+        // Awake, the switch may still be turned back, and puts the train to sleep again only while it starts.
+        if !cab.inService { press(.serviceSwitch) }
+        game.demonstratesPreparation = true
+        run(150) { game.session.preparation == nil }
+        expect(game.session.preparation == nil && game.session.servingStation && cab.display.preparation == nil && cab.lampLevels[CabLamp.lineVoltage.rawValue] == 1,
+               "worked through its steps from the desk, the train must be in service: step \(String(describing: game.session.preparation))")
+        press(.serviceSwitch)
+        expect(cab.inService, "the service switch of a train in service must stay on 1")
+        // By the pointer too: a click on the knob, and the scroll wheel over it.
+        let aspect: Float = 16.0 / 9.0
+        if let at = game.viewPosition(of: .serviceSwitch, aspect: aspect) {
+            game.pointerDown(ndc: at, aspect: aspect)
+            game.pointerUp()
+            run(0.1)
+            expect(cab.hovered == .serviceSwitch && cab.inService, "a click on the service switch of a train in service must leave it on 1 (the pointer is on \(String(describing: cab.hovered)))")
+            game.scroll(deltaY: -1)
+            run(0.1)
+            expect(cab.inService && game.session.preparation == nil, "scrolling over the service switch of a train in service must leave it on 1")
+            game.pointerMoved(ndc: nil, aspect: aspect)
+        } else {
+            expect(false, "the service switch must be somewhere in front of the driver")
+        }
+
+        // The radio buttons.
+        run(30) { game.session.link.voice == .standby }
+        press(.radioCall)
+        run(0.5)
+        expect(game.session.link.voice != .standby && (cab.buttonLevels[.radioCall] ?? 0) > 0.5, "APPEL must call the control centre and light")
+        run(30) { game.session.link.voice == .standby }
+        game.send(.passengerIll)
+        run(8) { game.session.link.unacknowledged > 0 }
+        var flashed = false
+        run(1.5) {
+            if (cab.buttonLevels[.radioAcknowledge] ?? 0) > 0.5 { flashed = true }
+            return false
+        }
+        expect(game.session.link.unacknowledged == 1 && flashed, "a written instruction must flash ACQUIT")
+        press(.radioAcknowledge)
+        run(0.2)
+        expect(game.session.link.unacknowledged == 0, "ACQUIT must acknowledge it")
+        print(failures == 0 ? "  desk ok: dark when stabled, started by the service switch, in service by its check-list; APPEL and ACQUIT answer" : "  desk: \(failures) failed")
+        return failures
+    }
+
+    /// Follows a train into the next station under CA and through its stop, watching the people of its
+    /// platform. Before it comes there must be as many of them as the service counts waiting. While it runs
+    /// in they must be seen walking to where its doors will stop, not all at once but for most of the time
+    /// it takes, and none may stand on the tactile strip or on top of another. By the time it leaves, the
+    /// platform must hold whom the service still counts there, and those who got out must be on their way.
+    private static func crowdCheck(game: Game) -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  CROWD FAILED: \(what)")
+            }
+        }
+        guard let cab = game.cab, let crowd = game.crowd else {
+            print("  CROWD FAILED: no cab, or no crowd")
+            return 1
+        }
+        let dt = 1.0 / 60.0
+        func run(_ seconds: Double, until done: () -> Bool = { false }) {
+            var t = 0.0
+            while t < seconds && !done() {
+                autoreleasepool { game.update(dt: dt) }
+                t += dt
+            }
+        }
+        defer {
+            game.endRun()
+            cab.mode = DrivingMode.manual.rawValue
+        }
+        game.startRun(direction: .forward, difficulty: .standard, seed: 1)
+        cab.mode = DrivingMode.automatic.rawValue
+        let entry = game.line.platform(game.line.stations[1], .forward).lowerBound
+        var counted: (people: Int, service: Int)?
+        var approach = 0.0, walking = 0.0, most = 0, nearest = Float.infinity, overEdge = 0
+        run(300) {
+            let session = game.session
+            let nose = session.train.position - entry
+            let arrived = session.stationIndex == 1 && session.servingStation
+            for side in [1, -1] { overEdge += crowd.census(station: 1, side: side)?.overEdge ?? 0 }
+            if let census = crowd.census(station: 1, side: 1) {
+                if counted == nil, nose > -260, session.stationIndex == 1 { counted = (census.waiting, session.waiting[1]) }
+                if nose > -170, !arrived {
+                    approach += dt
+                    if census.walking > 0 { walking += dt }
+                    most = max(most, census.walking)
+                    nearest = min(nearest, census.nearestEdge)
+                }
+            }
+            return arrived
+        }
+        expect(counted != nil, "the platform of the next station must be peopled before the train reaches it")
+        if let counted {
+            // (Where the next station is close and the train ahead has only just left it, that may be nobody.)
+            expect(abs(counted.people - counted.service) <= 3 && (counted.people > 0 || counted.service == 0),
+                   "the platform must hold those the service counts waiting there: \(counted.people) people for \(counted.service) counted")
+        }
+        expect(walking > approach * 0.6 && most >= 3,
+               "people must be seen walking to the doors while the train runs in: someone walked for \(String(format: "%.0f", walking)) s of \(String(format: "%.0f", approach)), \(most) at once at most")
+        // The strip ends 0.82 m from the edge, and a person stands on more than a point.
+        expect(nearest > 0.88, "nobody may stand on the tactile strip while a train runs in: someone stood \(String(format: "%.2f", nearest)) m from the edge")
+
+        // The stop: those getting out make for the way out and are not held up; those left when the train
+        // goes are those the service counts.
+        var held = 0.0, out = 0, apart = Float.infinity
+        run(180) {
+            let session = game.session
+            for side in [1, -1] { overEdge += crowd.census(station: 1, side: side)?.overEdge ?? 0 }
+            if let census = crowd.census(station: 1, side: 1) {
+                out = max(out, census.leaving)
+                if census.held > 0 { held += dt }
+                if session.doors.isClosed { apart = min(apart, census.closest) }
+            }
+            return session.stationIndex == 2 && session.train.position - entry > 100
+        }
+        expect(game.session.stationIndex == 2, "the train must have left the station under CA")
+        if let census = crowd.census(station: 1, side: 1) {
+            expect(abs(census.waiting - game.session.waiting[1]) <= 2,
+                   "after the stop the platform must hold those the service still counts there: \(census.waiting) people for \(game.session.waiting[1]) counted")
+        }
+        expect(out > 0, "someone must be seen getting out and making for the way out")
+        expect(held < 4, "those making for the way out must not be held up: someone stood still for \(String(format: "%.1f", held)) s")
+        expect(apart > 0.3, "nobody may stand on top of another: two people stood \(String(format: "%.2f", apart)) m apart")
+        expect(overEdge == 0, "nobody may be beyond the edge of a platform unless a train stands there with its doors open: seen \(overEdge) times")
+        if failures == 0 {
+            print(String(format: "  crowd ok: %d waiting, walking for %.0f s of the %.0f s the train takes to run in (%d at once), none nearer the edge than %.2f m, %d seen leaving",
+                         counted?.people ?? 0, walking, approach, most, nearest, out))
+        } else {
+            print("  crowd: \(failures) failed")
+        }
+        return failures
+    }
+
+    /// The people inside another train, through one stop: they must sit and stand inside the car, some of
+    /// them must get out when the doors open, each by a doorway of the platform side and by no other way,
+    /// nobody may get out once the doors are shut, and whoever steps in must find a place inside.
+    private static func ridersCheck() -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  RIDERS FAILED: \(what)")
+            }
+        }
+        let riders = Riders()
+        riders.reset(seed: 5)
+        let key = Riders.Key(oncoming: true, id: 1)
+        let dt: Float = 1.0 / 60.0
+        var strays = 0, out = 0, astray = 0, late = 0
+        func run(_ seconds: Float, doors: Float, berthed: Bool, shut: Bool = false) {
+            var t: Float = 0
+            while t < seconds {
+                let train = Riders.Train(key: key, direction: .forward, head: 400, doors: doors, berthed: berthed)
+                for arrival in riders.update(dt: dt, trains: [train]) {
+                    out += 1
+                    if shut { late += 1 }
+                    // Out by a doorway: within a leaf's width of the middle of one.
+                    let behindFront = arrival.behindNose.truncatingRemainder(dividingBy: Float(TrainSpec.carLength))
+                    if !RollingStock.doorCentres.contains(where: { abs($0 - behindFront) < RollingStock.leafWidth }) { astray += 1 }
+                }
+                strays += riders.census(key).strays
+                t += dt
+            }
+        }
+        run(2, doors: 0, berthed: false)
+        let aboard = riders.census(key)
+        expect(aboard.riders > 20 && aboard.sitting > aboard.riders / 2, "a train must have people in it, most of them sitting: \(aboard.riders) aboard, \(aboard.sitting) sitting")
+        expect(out == 0, "nobody may get out of a train that is running: \(out) did")
+        run(22, doors: 1, berthed: true)
+        let got = out
+        expect(got >= 3 && got < aboard.riders, "some of those aboard must get out at a stop, and not all: \(got) of \(aboard.riders) did")
+        for _ in 0..<4 {
+            var random = SeededRandom(9)
+            riders.admit(Looks.drawn(&random), to: key, behindNose: 22.3)
+        }
+        run(1, doors: 1, berthed: true)
+        run(12, doors: 0, berthed: true, shut: true)
+        run(6, doors: 0, berthed: false, shut: true)
+        let after = riders.census(key)
+        expect(late == 0, "nobody may get out once the doors are shut: \(late) did")
+        expect(astray == 0, "everyone who gets out must do so by a doorway: \(astray) did not")
+        expect(strays == 0, "nobody may be beyond a side wall of a car except in a doorway of the platform side: seen \(strays) times")
+        expect(after.riders == aboard.riders - out + 4, "those aboard must be those who were, less those who got out, and those who got in: \(after.riders) for \(aboard.riders) − \(out) + 4")
+        print(failures == 0 ? "  riders ok: \(aboard.riders) aboard, \(aboard.sitting) sitting; \(got) got out at the stop, each by a doorway of the platform side; 4 got in"
+              : "  riders: \(failures) failed")
         return failures
     }
 
@@ -804,9 +1660,12 @@ enum Headless {
                 // Where must the train be slow or stopped?
                 let targetIndex = session.servingStation ? session.stationIndex + 1 : session.stationIndex
                 var stopAt = session.stops[min(targetIndex, session.stops.count - 1)]
-                // A red signal on the way is stopped at 10 m short. The starting signal just past the marker does
-                // not move the station stop: the marker comes first.
-                if let next = session.signalling.next(after: u), next.aspect == .red, next.spec.position < stopAt {
+                // Under CBTC the cab shows how far the movement authority reaches, and a careful driver stops
+                // well short of the end of it. On the signals, a red one on the way is stopped at 10 m short.
+                // The starting signal just past the marker does not move the station stop: the marker comes first.
+                if session.underControl, let room = session.authorityRoom {
+                    stopAt = min(stopAt, u + room - 12)
+                } else if let next = session.signalling.next(after: u), next.aspect == .red, next.spec.position < stopAt {
                     stopAt = next.spec.position - 10
                 }
                 let d = stopAt - u

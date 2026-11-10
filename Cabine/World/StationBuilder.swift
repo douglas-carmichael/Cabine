@@ -45,6 +45,11 @@ extension World {
     static let passageTopY: Float = 3.20
     static let passageDepth: Float = 2.8
     static let passageWidth = 2.5
+    /// The doorway in the side of a way-out passage, by which people leave the station and come into it:
+    /// how far behind the platform wall it begins, how wide it is and how high.
+    static let doorwayStart: Float = 0.5
+    static let doorwayWidth: Float = 1.15
+    static let doorwayHeight: Float = 2.06
     static let paintStartY: Float = 3.75
     static let bayPitch = 6.7
     static let bayStart = 4.15
@@ -282,7 +287,6 @@ extension World {
         buildLuminaires(c, station: station, kit: kit)
         buildFurniture(c, station: station, kit: kit)
         buildPlatformFittings(c, station: station, kit: kit)
-        buildPeople(c, station: station)
     }
 
     /// The station's light strips and passage lamps as lights: made once for the station, by `World.build`.
@@ -505,6 +509,29 @@ extension World {
                         mb.material = p.chrome
                         mb.cylinder(from: Vec3(-0.45, 0.21, 0), to: Vec3(-0.45, 1.1, 0), radius: 0.01, segments: 6)
                         mb.cylinder(from: Vec3(0.45, 0.21, 0), to: Vec3(0.45, 1.1, 0), radius: 0.01, segments: 6)
+                    }
+                    // The doorway of the passage, in the cheek that this platform's trains come to first, so
+                    // that from a train running in the people who go through it pass out of sight behind the
+                    // wall. It is a frame in the station's colour round an opening with nothing lit beyond:
+                    // the corridor it would lead to is not built, and whoever crosses it is seen no more.
+                    let cheek = c.alignment.frame(at: s - side * World.passageWidth / 2)
+                    let inward = cheek.tangent * Float(side), back = cheek.right * Float(side)
+                    let wallX = Double(World.stationWall(at: World.platformY).x)
+                    let corner = c.local(cheek.point(x: side * (wallX + Double(World.doorwayStart + World.doorwayWidth)), y: py))
+                    mb.transformed(Mat4(columns: -back, cheek.up, inward, origin: corner)) {
+                        let w = World.doorwayWidth, h = World.doorwayHeight, proud: Float = 0.012
+                        let facing = Vec3(0, 0, 1)
+                        mb.material = p.darkConcrete
+                        mb.color = packShade(0.2)
+                        let a = mb.vertex(Vec3(0, 0, proud), facing, Vec2(0, 0)), b = mb.vertex(Vec3(w, 0, proud), facing, Vec2(w, 0))
+                        mb.color = packShade(0.035)
+                        let top = mb.vertex(Vec3(w, h, proud), facing, Vec2(w, h)), d = mb.vertex(Vec3(0, h, proud), facing, Vec2(0, h))
+                        mb.quad(a, b, top, d)
+                        mb.color = 0xFFFF_FFFF
+                        mb.material = kit.accentGloss
+                        mb.box(center: Vec3(-0.045, (h + 0.09) / 2, 0.014), size: Vec3(0.09, h + 0.09, 0.028))
+                        mb.box(center: Vec3(w + 0.045, (h + 0.09) / 2, 0.014), size: Vec3(0.09, h + 0.09, 0.028))
+                        mb.box(center: Vec3(w / 2, h + 0.045, 0.014), size: Vec3(w, 0.09, 0.028))
                     }
                 }
             }

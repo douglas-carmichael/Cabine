@@ -31,6 +31,10 @@ enum KeyBindings {
         case 124: return .openDoorsRight    // right arrow
         case 51: return .emergencyBrake     // delete
         case 49: return .vigilance          // space
+        // The first three keys of the figure row, wherever the layout puts the figures themselves.
+        case 18: return .viewTechnical
+        case 19: return .viewInstruments
+        case 20: return .viewService
         default: break
         }
         let shift = event.modifierFlags.contains(.shift)
@@ -53,6 +57,11 @@ enum KeyBindings {
         case "]": return .reverserForward
         case "[": return .reverserBackward
         case "r": return .resetView
+        case "g": return .radioCall
+        case "a": return .radioAcknowledge
+        case "u": return .radioEmergency
+        case "m": return .serviceSwitch
+        case "j": return .closeBreakers
         default: return nil
         }
     }
@@ -161,6 +170,7 @@ final class GameMetalView: MTKView {
         }
         controller.poll(model: model, game: game, dt: dt)
         game.renderScale = model.renderScale(forDrawablePixels: Double(drawableSize.width * drawableSize.height))
+        game.viewAspect = Float(drawableSize.width / max(drawableSize.height, 1))
         game.update(dt: dt)
         model.tick(dt: dt)
         let scene = game.buildScene(dt: dt)
@@ -196,7 +206,12 @@ final class GameMetalView: MTKView {
         if game.isDraggingControl {
             NSCursor.closedHand.set()
         } else if let id = game.cab?.hovered, let control = game.cab?.control(id) {
-            if case .lever = control.kind { NSCursor.openHand.set() } else { NSCursor.pointingHand.set() }
+            switch control.kind {
+            case .lever: NSCursor.openHand.set()
+            // A display is looked at, not pressed: the pointer says which way a click will take the view.
+            case .display: (game.focus == id ? NSCursor.zoomOut : NSCursor.zoomIn).set()
+            default: NSCursor.pointingHand.set()
+            }
         } else {
             NSCursor.arrow.set()
         }

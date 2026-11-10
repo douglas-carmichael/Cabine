@@ -33,6 +33,12 @@ struct CabDisplayData: Equatable {
     var signalAspect: SignalAspect?
     var signalName = ""
     var signalDistance = ""
+    /// Under CBTC, in place of the signal: what the movement authority ends at, how far off, and whether
+    /// that is near enough to be braking for.
+    var cabSignalling = false
+    var authorityCause = ""
+    var authorityDistance = ""
+    var authorityShort = false
     /// The next lower limit ahead, in km/h, and how far off it begins; empty when none is in sight.
     var nextLimit = ""
     var nextLimitDistance = ""
@@ -51,6 +57,13 @@ struct CabDisplayData: Equatable {
 
     var technicalPage = TechnicalPage.doors
     var servicePage = ServicePage.service
+    /// While the train is being put into service: nil once the displays are running; 0 while they are dark;
+    /// 1…100 while they start, as how far they have got.
+    var boot: Int?
+    /// The step of putting the train into service that is in hand, and what there is to read of it (the
+    /// pressure the main pipe has reached); nil for a train in service.
+    var preparation: Int?
+    var preparationNote = ""
     /// Counts up a few times a second, so that pages of measurements keep themselves fresh; `quickRefresh`
     /// counts faster, for the page that scrolls with the train.
     var refresh = 0
@@ -60,6 +73,10 @@ struct CabDisplayData: Equatable {
     var technicalFace: CabDisplayData {
         var face = CabDisplayData()
         face.technicalPage = technicalPage
+        face.boot = boot
+        face.preparation = preparation
+        face.preparationNote = preparationNote
+        if boot != nil || preparation != nil { return face }
         if technicalPage.isLive {
             face.refresh = refresh
         } else {
@@ -78,6 +95,8 @@ struct CabDisplayData: Equatable {
     var serviceFace: CabDisplayData {
         var face = CabDisplayData()
         face.servicePage = servicePage
+        face.boot = boot
+        if boot != nil { return face }
         if servicePage.isLive {
             face.refresh = servicePage == .profile ? quickRefresh : refresh
         } else {
@@ -99,6 +118,10 @@ struct CabDisplayData: Equatable {
             face.signalAspect = signalAspect
             face.signalName = signalName
             face.signalDistance = signalDistance
+            face.cabSignalling = cabSignalling
+            face.authorityCause = authorityCause
+            face.authorityDistance = authorityDistance
+            face.authorityShort = authorityShort
             face.nextLimit = nextLimit
             face.nextLimitDistance = nextLimitDistance
             face.gradient = gradient
@@ -134,12 +157,16 @@ final class Cab {
     var mode = 0
     var headlights = true
     var cabLight = false
+    /// Where the service switch stands: on 1 for a train in service, on 0 for one that is stabled.
+    var inService = true
     /// 0 off, 1 dim, 2 bright
     var panelLight = 1
     var emergencyLatched = false
     /// Pages showing on the two displays.
     var technicalPage = TechnicalPage.doors
     var servicePage = ServicePage.service
+    /// The form the instruments in the middle of the desk take: one display, or the three dials.
+    var instruments = CabInstruments.digital
     private(set) var pressed: Set<CabControlID> = []
 
     // MARK: Indications (written by the simulation)
@@ -151,10 +178,14 @@ final class Cab {
     var lampLevels = [Float](repeating: 0, count: CabLamp.allCases.count)
     var buttonLevels: [CabControlID: Float] = [:]
     var display = CabDisplayData()
+    /// What the instrument display in the middle of the desk reads.
+    var dash = CabDash.Data()
     /// Latest state of the train's systems, for the pages that show it.
     var systems: TrainSystems?
     /// The line round the train, for the pages of the service display that draw it.
     var route: RouteView?
+    /// The rame's link to the control centre, for the page that shows it.
+    var link: PCCLink?
 
     var hovered: CabControlID?
     /// 0 in a dark tunnel … 1 in a brightly lit station; lamps and displays are driven harder in bright surroundings.
@@ -166,16 +197,22 @@ final class Cab {
     private var needleSprings: [Spring]
     private var drawnTechnical: CabDisplayData?
     private var drawnService: CabDisplayData?
-    private var serviceDrawnLast = false
-    private var displayTimer: Float = 0
+    private var drawnDash: CabDash.Data?
+    /// Seconds the cab has been animated for, and when each display (technical, service, instruments) was
+    /// last drawn on that clock.
+    private var displayClock: Float = 0
+    private var drawnAt: [Float] = [-1, -1, -1]
     private var hoverLevels: [CabControlID: Float] = [:]
+    private var carNumber = ""
 
     /// Colours of the illuminated push buttons when lit.
     private static let buttonColors: [CabControlID: Vec3] = [
         .vigilance: Vec3(0.15, 0.4, 1.0), .depart: Vec3(1.0, 0.95, 0.85), .doorOpenLeft: Vec3(0.15, 1.0, 0.3),
         .doorOpenRight: Vec3(0.15, 1.0, 0.3), .doorClose: Vec3(1.0, 0.12, 0.05),
         .technicalPrevious: Vec3(1.0, 0.72, 0.45), .technicalNext: Vec3(1.0, 0.72, 0.45),
-        .servicePrevious: Vec3(1.0, 0.72, 0.45), .serviceNext: Vec3(1.0, 0.72, 0.45)
+        .servicePrevious: Vec3(1.0, 0.72, 0.45), .serviceNext: Vec3(1.0, 0.72, 0.45),
+        .radioCall: Vec3(0.15, 1.0, 0.3), .radioAcknowledge: Vec3(1.0, 0.62, 0.1), .radioEmergency: Vec3(1.0, 0.12, 0.05),
+        .breakers: Vec3(1.0, 0.62, 0.1)
     ]
 
     init?(materials: MaterialLibrary, renderer: Renderer, textures: TextureFactory) {
@@ -192,6 +229,13 @@ final class Cab {
 
     func control(_ id: CabControlID) -> CabControl? {
         model.controls.first { $0.id == id }
+    }
+
+    /// Letters the plate over the windscreen with the number of the car this cab belongs to.
+    func showCarNumber(_ number: String) {
+        guard number != carNumber, let plate = model.numberPlate else { return }
+        carNumber = number
+        textures.update(plate) { CabArt.drawCarNumber($0, number) }
     }
 
     // MARK: Input
@@ -281,6 +325,10 @@ final class Cab {
             let v = clamp(panelLight + delta, 0, 2)
             defer { panelLight = v }
             return v != panelLight
+        case .serviceSwitch:
+            let v = delta > 0
+            defer { inService = v }
+            return v != inService
         default:
             return false
         }
@@ -294,6 +342,7 @@ final class Cab {
         case .headlights: headlights ? 1 : 0
         case .cabLight: cabLight ? 1 : 0
         case .panelLight: panelLight
+        case .serviceSwitch: inService ? 1 : 0
         default: 0
         }
     }
@@ -311,7 +360,14 @@ final class Cab {
             return -angles[index]
         case .mushroom:
             return emergencyLatched ? -0.0085 : 0
+        case .display:
+            return 0
         }
+    }
+
+    /// False for a part of the form the instruments are not in at present.
+    private func isShown(_ node: CabNode) -> Bool {
+        node.instruments == nil || node.instruments == instruments
     }
 
     private func needleTarget(_ needle: CabNeedle) -> Float {
@@ -348,6 +404,7 @@ final class Cab {
             case .momentary: spring.update(dt: dt, frequency: 22, damping: 0.7)
             case .rotary: spring.update(dt: dt, frequency: 11, damping: 0.6)
             case .mushroom: spring.update(dt: dt, frequency: 16, damping: 0.55)
+            case .display: break
             }
             springs[control.node] = spring
             model.nodes[control.node].value = spring.value
@@ -365,8 +422,8 @@ final class Cab {
             hoverLevels[id] = current + (goal - current) * damp(18, dt)
         }
         updateMaterials()
-        displayTimer -= dt
-        if displayTimer <= 0 && redrawDisplay() { displayTimer = 0.1 }
+        displayClock += dt
+        redrawDisplay()
     }
 
     /// Lamp levels, button illumination and instrument lighting are expressed through emissive materials.
@@ -404,7 +461,7 @@ final class Cab {
         var items: [DrawItem] = []
         items.reserveCapacity(model.nodes.count + 1)
         items.append(DrawItem(mesh: model.staticMesh, model: cabToCamera, space: SPACE_CAB, lights: lights))
-        for node in model.nodes {
+        for node in model.nodes where isShown(node) {
             let highlight = node.control.flatMap { hoverLevels[$0] } ?? 0
             items.append(DrawItem(mesh: node.mesh, model: cabToCamera * node.transform, space: SPACE_CAB, lights: lights, highlight: highlight))
         }
@@ -418,10 +475,21 @@ final class Cab {
         model.nodes[control.node].transform.transformPoint(control.hitCenter)
     }
 
-    /// Nearest control hit by a ray given in cab space.
+    /// Nearest control hit by a ray given in cab space. A display is hit on its glass, from in front; every
+    /// other control anywhere in its pick sphere.
     func pick(origin: Vec3, direction: Vec3) -> CabControlID? {
         var best: (CabControlID, Float)?
-        for control in model.controls {
+        for control in model.controls where isShown(model.nodes[control.node]) {
+            if case let .display(size) = control.kind {
+                let inverse = model.nodes[control.node].transform.rigidInverse
+                let o = inverse.transformPoint(origin), d = inverse.transformDirection(direction)
+                guard d.z < -1e-5 else { continue }
+                let t = (control.hitCenter.z - o.z) / d.z
+                let p = o + d * t
+                if t > 0, abs(p.x - control.hitCenter.x) <= size.x / 2, abs(p.y - control.hitCenter.y) <= size.y / 2,
+                   best == nil || t < best!.1 { best = (control.id, t) }
+                continue
+            }
             let c = hitCenter(control)
             let oc = origin - c
             let b = simd_dot(oc, direction)
@@ -435,28 +503,39 @@ final class Cab {
 
     // MARK: Displays
 
-    /// Redraws whichever display has something new to show: one a call, taking turns, so that the two never
-    /// land in the same frame. Returns true when it drew.
-    private func redrawDisplay() -> Bool {
+    /// Redraws the display that has waited longest with something new to show: one a call, so that no two
+    /// ever land in the same frame. The two page displays are drawn ten times a second at most; the
+    /// instruments a little faster, because a speed that lags is the first thing a driver sees.
+    private func redrawDisplay() {
         let d = display
         let technical = d.technicalFace, service = d.serviceFace
-        let technicalStale = technical != drawnTechnical, serviceStale = service != drawnService
-        if technicalStale && (serviceDrawnLast || !serviceStale) {
+        var due: (screen: Int, drawn: Float)?
+        func consider(_ screen: Int, stale: Bool, every: Float) {
+            guard stale, displayClock - drawnAt[screen] >= every, due == nil || drawnAt[screen] < due!.drawn else { return }
+            due = (screen, drawnAt[screen])
+        }
+        consider(0, stale: technical != drawnTechnical, every: 0.1)
+        consider(1, stale: service != drawnService, every: 0.1)
+        consider(2, stale: instruments == .digital && dash != drawnDash, every: 0.08)
+        guard let due else { return }
+        drawnAt[due.screen] = displayClock
+        switch due.screen {
+        case 0:
             drawnTechnical = technical
-            serviceDrawnLast = false
             if let screen = model.doorScreen {
                 textures.update(screen, scale: CabPages.scale) { c in CabPages.drawTechnical(c, d, systems) }
             }
-            return true
-        }
-        if serviceStale {
+        case 1:
             drawnService = service
-            serviceDrawnLast = true
             if let screen = model.infoScreen {
-                textures.update(screen, scale: CabPages.scale) { c in CabPages.drawService(c, d, systems, route) }
+                textures.update(screen, scale: CabPages.scale) { c in CabPages.drawService(c, d, systems, route, link) }
             }
-            return true
+        default:
+            let reading = dash
+            drawnDash = reading
+            if let screen = model.dashScreen {
+                textures.update(screen, scale: CabDash.scale) { c in CabDash.draw(c, reading) }
+            }
         }
-        return false
     }
 }

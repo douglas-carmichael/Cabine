@@ -5,6 +5,10 @@
 //  Fixed-block, three-aspect signalling. Each direction has its own chain of signals: one protecting
 //  every platform, one starting signal at each platform end and intermediate block signals in between.
 //
+//  It is what the trains fall back on. A train that holds a movement authority runs on that, in moving
+//  block (CBTC.swift), and the signals it comes to are cancelled for it: dark, with a lit cross. A train
+//  without one runs on the signals, which are lit for it.
+//
 
 import Foundation
 
@@ -26,7 +30,7 @@ struct SignalSpec: Sendable {
 extension Line {
     /// Where the nose of a train rests when it is stopped correctly at a platform.
     func stopPosition(_ station: Station, _ direction: Direction) -> Double {
-        platform(station, direction).upperBound - 2.5
+        platform(station, direction).upperBound - Line.stopSetback
     }
 
     /// Slope along the direction of travel (rise over run).
@@ -63,6 +67,33 @@ extension Line {
         }
     }
 
+    /// Limits that the tail of a train whose nose is at `u` has run clear of within the last `range` metres,
+    /// with how far it has run since.
+    func released(behind u: Double, direction: Direction, length: Double = TrainSpec.length, range: Double = 250) -> [(distance: Double, limit: Double)] {
+        let tail = u - length
+        return zones(in: direction).compactMap { zone in
+            zone.exit < tail && tail - zone.exit < range ? (tail - zone.exit, zone.limit) : nil
+        }
+    }
+
+    /// What the automatic driver asks of a train whose nose is at `u`, running at `speed` m/s, which is to
+    /// come to rest at `stopAt` (a distance travelled) if that is given: +1 full power … -1 full braking.
+    func automaticCommand(speed: Double, at u: Double, direction: Direction, stopAt: Double?) -> Double {
+        // The gradient that acts on the train is the one under the whole of it, car by car, as the train's
+        // own motion has it: a change of gradient comes on a train 75 m long over that length, and what
+        // the driver does about it comes on as gradually.
+        var slope = 0.0
+        for car in 0..<TrainSpec.carCount {
+            slope += grade(u: u - (Double(car) + 0.5) * TrainSpec.carLength, direction: direction)
+        }
+        // It looks far enough ahead to see a lower limit before it would have to hold its speed for it.
+        return AutoDriver.command(speed: speed, limit: speedLimit(head: u, direction: direction),
+                                  restrictions: restrictions(ahead: u, direction: direction, range: 600),
+                                  released: released(behind: u, direction: direction),
+                                  stopDistance: stopAt.map { $0 - u },
+                                  grade: slope / Double(TrainSpec.carCount))
+    }
+
     func makeSignals(_ direction: Direction) -> [SignalSpec] {
         let ordered = stations(in: direction)
         var positions: [(Double, SignalSpec.Kind)] = []
@@ -93,15 +124,31 @@ struct Signalling: Sendable {
 
     let specs: [SignalSpec]
     private(set) var aspects: [SignalAspect]
+    /// True for a signal that is cancelled: the train that will come to it next holds a movement authority,
+    /// and does not need it.
+    private(set) var cancelled: [Bool]
 
     init(line: Line, direction: Direction) {
         specs = line.makeSignals(direction)
         aspects = [SignalAspect](repeating: .green, count: specs.count)
+        cancelled = [Bool](repeating: false, count: specs.count)
     }
 
-    /// Recomputes every aspect from the track occupied by trains (tail...head in travel distance).
-    mutating func update(occupied: [ClosedRange<Double>]) {
+    /// Recomputes every aspect from the track occupied by trains (tail...head in travel distance), and
+    /// which signals are cancelled from which of those trains hold a movement authority (`controlled`, one
+    /// for each of `occupied`; a train not spoken for holds none).
+    mutating func update(occupied: [ClosedRange<Double>], controlled: [Bool] = []) {
         let n = specs.count
+        // A signal is for the train that will reach it next: the one whose nose is nearest behind it.
+        for i in 0..<n {
+            var nearest = -Double.infinity
+            var held = false
+            for (k, train) in occupied.enumerated() where train.upperBound <= specs[i].position && train.upperBound > nearest {
+                nearest = train.upperBound
+                held = k < controlled.count && controlled[k]
+            }
+            cancelled[i] = held
+        }
         for i in 0..<n {
             let start = specs[i].position
             let end = i + 1 < n ? specs[i + 1].position + Signalling.overlap : Double.infinity

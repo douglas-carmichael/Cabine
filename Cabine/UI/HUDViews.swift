@@ -74,6 +74,22 @@ extension CabControlID {
             ControlInfo(title: "Service display: previous page", detail: "Next stop and timetable, energy, and the journal of events.", keys: "⇧Y")
         case .serviceNext:
             ControlInfo(title: "Service display: next page", detail: "Next stop and timetable, energy, and the journal of events.", keys: "Y")
+        case .technicalDisplay:
+            ControlInfo(title: "Technical display", detail: "Click to look at it closely, and again to look ahead.", keys: "1")
+        case .instrumentDisplay:
+            ControlInfo(title: "Instruments", detail: "Speed and limit, brake pressures, traction current and line voltage. Click to look at them closely, and again to look ahead.", keys: "2")
+        case .serviceDisplay:
+            ControlInfo(title: "Service display", detail: "Click to look at it closely, and again to look ahead.", keys: "3")
+        case .radioCall:
+            ControlInfo(title: "Call the control centre", detail: "Calls the control centre by radio, or takes its call when the lamp flashes.", keys: "G")
+        case .radioAcknowledge:
+            ControlInfo(title: "Acknowledge", detail: "Acknowledges a written instruction from the control centre. The lamp flashes while one is waiting.", keys: "A")
+        case .radioEmergency:
+            ControlInfo(title: "Emergency call", detail: "Calls the control centre at once, ahead of every other call.", keys: "U")
+        case .serviceSwitch:
+            ControlInfo(title: "Service switch", detail: "Wakes a stabled train: its batteries, its computers and its displays.", keys: "M")
+        case .breakers:
+            ControlInfo(title: "Line breakers", detail: "Closes the line breakers of a train being put into service, so that its converters and compressors start.", keys: "J")
         }
     }
 }
@@ -230,7 +246,23 @@ private struct DrivingAids: View {
                 .accessibilityLabel("Speed limit")
                 .accessibilityValue("\(hud.limit) kilometres per hour")
 
-            if let signal = hud.signal {
+            if let authority = hud.authority {
+                // Under CBTC: how far the movement authority reaches.
+                Divider().frame(height: 32)
+                VStack(spacing: 2) {
+                    Image(systemName: "arrow.right.to.line")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(authority >= 0 && authority < 150 ? Color.orange : Color.cyan)
+                    Text(authority < 0 ? String(localized: "Clear") : Measurement(value: Double(authority), unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .asProvided)))
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .frame(minWidth: 44)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("End of movement authority")
+                .accessibilityValue(authority < 0 ? String(localized: "Clear") : String(localized: "\(authority) metres"))
+            } else if let signal = hud.signal {
                 Divider().frame(height: 32)
                 VStack(spacing: 2) {
                     Image(systemName: signal.symbol)

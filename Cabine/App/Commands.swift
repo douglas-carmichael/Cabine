@@ -24,6 +24,14 @@ struct CabineCommands: Commands {
         .disabled(!driving)
     }
 
+    /// A coded report to the control centre.
+    private func report(_ title: LocalizedStringKey, systemImage: String, _ report: PCCLink.Report) -> some View {
+        Button(title, systemImage: systemImage) {
+            model.send(report)
+        }
+        .disabled(!driving)
+    }
+
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Service…", systemImage: "plus") {
@@ -50,6 +58,9 @@ struct CabineCommands: Commands {
                 model.resetView()
             }
             .keyboardShortcut("r", modifiers: [])
+            drive("Look at Technical Display", systemImage: "rectangle.lefthalf.inset.filled", .viewTechnical, "1")
+            drive("Look at Instruments", systemImage: "gauge.with.dots.needle.50percent", .viewInstruments, "2")
+            drive("Look at Service Display", systemImage: "rectangle.righthalf.inset.filled", .viewService, "3")
             Button("Zoom In", systemImage: "plus.magnifyingglass") {
                 model.zoom(1)
             }
@@ -99,6 +110,10 @@ struct CabineCommands: Commands {
                 drive("Reverser Forward", systemImage: "arrow.forward.to.line", .reverserForward, "]")
                 drive("Reverser Back", systemImage: "arrow.backward.to.line", .reverserBackward, "[")
             }
+            Section("Putting into Service") {
+                drive("Service Switch", systemImage: "power", .serviceSwitch, "m")
+                drive("Close Line Breakers", systemImage: "bolt.circle", .closeBreakers, "j")
+            }
             Section("Lighting") {
                 drive("Headlights", systemImage: "headlight.high.beam", .toggleHeadlights, "l")
                 drive("Cab Light", systemImage: "lightbulb", .toggleCabLight, "k")
@@ -109,6 +124,21 @@ struct CabineCommands: Commands {
                 drive("Previous Technical Page", systemImage: "rectangle.stack", .technicalPagePrevious, "t", modifiers: .shift)
                 drive("Next Service Page", systemImage: "rectangle.stack", .servicePageNext, "y")
                 drive("Previous Service Page", systemImage: "rectangle.stack", .servicePagePrevious, "y", modifiers: .shift)
+            }
+        }
+
+        CommandMenu("Radio") {
+            drive("Call the Control Centre", systemImage: "phone", .radioCall, "g")
+            drive("Acknowledge Message", systemImage: "checkmark.message", .radioAcknowledge, "a")
+            drive("Emergency Call", systemImage: "phone.badge.waveform", .radioEmergency, "u")
+            Section("Send a Report") {
+                report("Link Test", systemImage: "antenna.radiowaves.left.and.right", .radioCheck)
+                report("Ready to Depart", systemImage: "play.circle", .readyToDepart)
+                report("Stopped at a Signal", systemImage: "light.beacon.max", .stoppedAtSignal)
+                report("Passenger Taken Ill", systemImage: "cross.case", .passengerIll)
+                report("Technical Fault", systemImage: "wrench.and.screwdriver", .technicalFault)
+                report("End of Incident", systemImage: "checkmark.circle", .incidentOver)
+                report("Ask for a Call", systemImage: "phone.arrow.down.left", .requestCall)
             }
         }
 

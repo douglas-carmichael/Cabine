@@ -27,6 +27,8 @@ struct StationTheme: Sendable {
 struct Station: Sendable, Identifiable {
     static let boxLength = 82.0         // length of the station vault / platforms
     static let throat = 30.0            // straight, level approach on both sides
+    /// The way out of a platform opens this far from the end a train comes in by: the same on both sides.
+    static let wayOut = 27.6
 
     let id: Int
     let name: String
@@ -50,6 +52,8 @@ final class Line: Sendable {
     static let trainSpeed = 70.0 / 3.6
     /// Tail tracks beyond the platforms of each terminus.
     static let tail = 170.0
+    /// How far before the end of its platform the nose of a train comes to rest.
+    static let stopSetback = 2.5
 
     let id: String
     /// The figure on the line's roundel.

@@ -33,6 +33,8 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.showHints) private var showHints = true
     @AppStorage(SettingsKey.pauseInBackground) private var pauseInBackground = true
     @AppStorage(SettingsKey.cabSway) private var cabSway = true
+    @AppStorage(SettingsKey.digitalInstruments) private var digitalInstruments = true
+    @AppStorage(SettingsKey.networkIncidents) private var networkIncidents = PCCLink.Incidents.occasional.rawValue
 
     var body: some View {
         Form {
@@ -41,6 +43,20 @@ private struct GeneralSettings: View {
                 Toggle("Show control hints under the pointer", isOn: $showHints)
             } footer: {
                 Text("Driving aids add a speed readout, the current limit and the next signal above the cab view. Everything they show is also on the desk.")
+            }
+            Section {
+                Toggle("Digital instruments", isOn: $digitalInstruments)
+            } footer: {
+                Text("The middle of the desk shows the speed, the brake pressures, the traction current and the line voltage in figures on one display. Turn this off for the three dials with needles instead.")
+            }
+            Section {
+                Picker("Network incidents", selection: $networkIncidents) {
+                    Text("None").tag(PCCLink.Incidents.none.rawValue)
+                    Text("Occasional").tag(PCCLink.Incidents.occasional.rawValue)
+                    Text("Frequent").tag(PCCLink.Incidents.frequent.rawValue)
+                }
+            } footer: {
+                Text("Now and then something goes wrong with the radio link to the control centre: an access point out of service, interference, a zone controller changing over. Most faults only raise an alert. If the train loses its movement authority it brakes to a stand, and you carry on by hand on the lineside signals, which light again, until the link is back. This applies from the next service.")
             }
             Section {
                 Toggle("Pause when Cabine is in the background", isOn: $pauseInBackground)

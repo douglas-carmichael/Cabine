@@ -18,6 +18,23 @@ enum CabControlID: Int, CaseIterable, Sendable {
     case headlights, cabLight, panelLight, emergency
     /// Page keys beside the two displays.
     case technicalPrevious, technicalNext, servicePrevious, serviceNext
+    /// The displays themselves, from left to right: a click on one brings it before the driver's eyes.
+    case technicalDisplay, instrumentDisplay, serviceDisplay
+    /// The radio to the control centre: call (or take a call), acknowledge a written instruction, emergency call.
+    case radioCall, radioAcknowledge, radioEmergency
+    /// Putting the train into service: the service switch, and the button that closes the line breakers.
+    case serviceSwitch, breakers
+
+    /// True for the three displays.
+    var isDisplay: Bool { self == .technicalDisplay || self == .instrumentDisplay || self == .serviceDisplay }
+}
+
+/// The two forms the instruments in the middle of the desk can take.
+enum CabInstruments: Sendable {
+    /// One display that draws the speed, the two pressures, the traction current and the line voltage.
+    case digital
+    /// The three dials with their needles.
+    case dials
 }
 
 enum CabNodeMotion {
@@ -33,6 +50,8 @@ struct CabNode {
     var motion: CabNodeMotion
     var value: Float = 0
     var control: CabControlID? = nil
+    /// The form of the instruments this part belongs to: nil for a part that is always there.
+    var instruments: CabInstruments? = nil
 
     var transform: Mat4 {
         switch motion {
@@ -49,6 +68,8 @@ struct CabControl {
         case momentary
         case rotary(angles: [Float])    // radians, clockwise seen from above, one per position
         case mushroom
+        /// A display: picked by its glass, `size` metres across and up, centred on `hitCenter`.
+        case display(size: Vec2)
     }
 
     let id: CabControlID
@@ -149,6 +170,25 @@ enum CabFrame {
 
     static let lampPosition = Vec3(0, 3.20, 1.45)
     static let lampTarget = Vec3(0, 1.95, 0.95)
+
+    /// The glass of the two side displays, and of the instrument display in the middle of the centre pod,
+    /// in metres; and where the middle of that one sits on the pod's face.
+    static let screenSize = Vec2(0.27, 0.165)
+    static let dashSize = Vec2(0.46, 0.128)
+    static let dashCenter = Vec2(0, -0.022)
+
+    /// Where the driver's eyes go to read a display closely: straight before its glass, less than an arm's
+    /// length off. For the technical display they go a hand and a half higher than that, because the handle
+    /// of the controller stands between the driver and the foot of that display: from there the whole of the
+    /// glass is seen over the handle, in every notch.
+    static func readingPoint(_ id: CabControlID) -> Vec3? {
+        switch id {
+        case .technicalDisplay: face(-1).transformPoint(Vec3(0, 0.13, 0.82))
+        case .instrumentDisplay: face(0).transformPoint(Vec3(dashCenter.x, dashCenter.y, 0.86))
+        case .serviceDisplay: face(1).transformPoint(Vec3(0, 0, 0.84))
+        default: nil
+        }
+    }
 }
 
 struct CabMaterials {
@@ -192,6 +232,10 @@ struct CabModel {
     var materials: CabMaterials
     var infoScreen: MTLTexture?
     var doorScreen: MTLTexture?
+    /// The instrument display in the middle of the desk.
+    var dashScreen: MTLTexture?
+    /// The plate over the windscreen that carries the number of the leading car.
+    var numberPlate: MTLTexture?
 }
 
 @MainActor
@@ -206,6 +250,8 @@ final class CabBuilder {
     private var needles = [Int](repeating: 0, count: CabNeedle.allCases.count)
     private var infoScreen: MTLTexture?
     private var doorScreen: MTLTexture?
+    private var dashScreen: MTLTexture?
+    private var numberPlate: MTLTexture?
 
     init(materials: MaterialLibrary, renderer: Renderer, textures: TextureFactory) {
         library = materials
@@ -222,7 +268,7 @@ final class CabBuilder {
         buildDetails()
         guard let mesh = renderer.makeMesh(mb.build(), label: "cab") else { return nil }
         return CabModel(staticMesh: mesh, nodes: nodes, controls: controls, needles: needles, materials: m,
-                        infoScreen: infoScreen, doorScreen: doorScreen)
+                        infoScreen: infoScreen, doorScreen: doorScreen, dashScreen: dashScreen, numberPlate: numberPlate)
     }
 
     // MARK: Materials
@@ -268,9 +314,10 @@ final class CabBuilder {
     /// Lathe profiles revolve around local y; this turns them so their axis follows the frame's z.
     private func alongZ(_ frame: Mat4) -> Mat4 { frame * Mat4.rotationX(.pi / 2) }
 
-    private func addNode(_ builder: MeshBuilder, base: Mat4, motion: CabNodeMotion, control: CabControlID? = nil, label: String) -> Int {
+    private func addNode(_ builder: MeshBuilder, base: Mat4, motion: CabNodeMotion, control: CabControlID? = nil,
+                         instruments: CabInstruments? = nil, label: String) -> Int {
         guard let mesh = renderer.makeMesh(builder.build(), label: "cab.\(label)") else { return -1 }
-        nodes.append(CabNode(mesh: mesh, base: base, motion: motion, control: control))
+        nodes.append(CabNode(mesh: mesh, base: base, motion: motion, control: control, instruments: instruments))
         return nodes.count - 1
     }
 
@@ -453,21 +500,23 @@ final class CabBuilder {
         buildScreens()
     }
 
-    private func gauge(center: Vec2, dialRadius: Float, texture: TextureID, needles specs: [(CabNeedle, UInt16, Float)]) {
+    /// One dial with its needles. It goes into `gb`, the mesh of the dials, and not into the cab's own: the
+    /// three dials are drawn only when the instruments are set to them.
+    private func gauge(_ gb: MeshBuilder, center: Vec2, dialRadius: Float, texture: TextureID, needles specs: [(CabNeedle, UInt16, Float)]) {
         let frame = CabFrame.face(0) * Mat4.translation(center.x, center.y, 0)
         let ro = dialRadius + 0.011
         // Bezel
-        mb.material = m.satinBlack
+        gb.material = m.satinBlack
         var bezel = Profile([Vec2(ro, 0), Vec2(ro, 0.012), Vec2(ro - 0.004, 0.017), Vec2(dialRadius + 0.002, 0.017),
                              Vec2(dialRadius, 0.013), Vec2(dialRadius, 0.001)])
         bezel.smoothCos = 0.6
-        mb.transformed(alongZ(frame)) { mb.lathe(bezel, segments: 48) }
-        mb.material = m.chrome
-        mb.transformed(alongZ(frame * .translation(0, 0, 0.0165))) { mb.torus(majorRadius: ro - 0.0035, minorRadius: 0.0014, segments: 48, sides: 6) }
+        gb.transformed(alongZ(frame)) { gb.lathe(bezel, segments: 48) }
+        gb.material = m.chrome
+        gb.transformed(alongZ(frame * .translation(0, 0, 0.0165))) { gb.torus(majorRadius: ro - 0.0035, minorRadius: 0.0014, segments: 48, sides: 6) }
         // Face, standing a millimetre proud of the panel behind it: at the same height the two surfaces fight
         // for the depth buffer and patches of the dial drop out.
-        mb.with(material: m.dialFace, texture: texture) {
-            mb.transformed(frame * .translation(0, 0, 0.0026)) { mb.disc(radius: dialRadius, segments: 48) }
+        gb.with(material: m.dialFace, texture: texture) {
+            gb.transformed(frame * .translation(0, 0, 0.0026)) { gb.disc(radius: dialRadius, segments: 48) }
         }
         // Needles
         for (i, spec) in specs.enumerated() {
@@ -480,25 +529,53 @@ final class CabBuilder {
             nb.transformed(Mat4.translation(0, 0, 0.002) * Mat4.rotationX(.pi / 2)) {
                 nb.cylinder(radius: dialRadius * 0.135 * spec.2, height: height + 0.0015, segments: 20, bevel: 0.001, capBottom: false)
             }
-            let index = addNode(nb, base: frame, motion: .rotateZ, label: "needle\(spec.0.rawValue)")
+            let index = addNode(nb, base: frame, motion: .rotateZ, instruments: .dials, label: "needle\(spec.0.rawValue)")
             needles[spec.0.rawValue] = index
         }
         // Glass
-        mb.with(material: m.gaugeGlass, pass: .transparent) {
-            mb.transformed(frame * .translation(0, 0, 0.0135)) { mb.disc(radius: dialRadius + 0.001, segments: 40, uvFit: false) }
+        gb.with(material: m.gaugeGlass, pass: .transparent) {
+            gb.transformed(frame * .translation(0, 0, 0.0135)) { gb.disc(radius: dialRadius + 0.001, segments: 40, uvFit: false) }
         }
     }
 
+    /// The instruments in the middle of the desk, in both their forms: the display that draws them, and the
+    /// three dials. `Cab` draws one or the other.
     private func buildGauges() {
         // Inset panel behind the instruments
         mb.material = m.satinBlack
         mb.transformed(CabFrame.face(0)) {
             mb.extrude(MeshBuilder.roundedRect(width: 0.50, height: CabFrame.faceHeight - 0.02, radius: 0.012), height: 0.0015, bevel: 0.0006)
         }
-        gauge(center: Vec2(0, -0.016), dialRadius: 0.062, texture: art.speedometerDial(), needles: [(.speed, m.needleRed, 1)])
-        gauge(center: Vec2(-0.165, -0.022), dialRadius: 0.043, texture: art.pressureDial(),
+        let gb = MeshBuilder()
+        gauge(gb, center: Vec2(0, -0.016), dialRadius: 0.062, texture: art.speedometerDial(), needles: [(.speed, m.needleRed, 1)])
+        gauge(gb, center: Vec2(-0.165, -0.022), dialRadius: 0.043, texture: art.pressureDial(),
               needles: [(.brakeCylinder, m.needleWhite, 1), (.mainReservoir, m.needleRed, 0.8)])
-        gauge(center: Vec2(0.165, -0.022), dialRadius: 0.043, texture: art.ammeterDial(), needles: [(.current, m.needleWhite, 1)])
+        gauge(gb, center: Vec2(0.165, -0.022), dialRadius: 0.043, texture: art.ammeterDial(), needles: [(.current, m.needleWhite, 1)])
+        _ = addNode(gb, base: .identity, motion: .translateZ, instruments: .dials, label: "dials")
+
+        let (id, texture) = art.makeScreen(width: Int(CabDash.size.width), height: Int(CabDash.size.height), scale: CabDash.scale, label: "screen.dash")
+        dashScreen = texture
+        display(.instrumentDisplay, frame: CabFrame.face(0) * Mat4.translation(CabFrame.dashCenter.x, CabFrame.dashCenter.y, 0),
+                size: CabFrame.dashSize, border: 0.012, texture: id, instruments: .digital, legend: "INSTRUMENTS")
+    }
+
+    /// A display: its bezel, its picture and its glass, as one part of its own, so that it lights up under
+    /// the pointer like any other control and can be picked by its glass.
+    private func display(_ id: CabControlID, frame: Mat4, size: Vec2, border: Float = 0.015, texture: TextureID,
+                         instruments: CabInstruments? = nil, legend: String) {
+        let w = size.x, h = size.y
+        let nb = MeshBuilder()
+        nb.material = m.satinBlack
+        nb.extrude(MeshBuilder.roundedRect(width: w + border * 2, height: h + border * 2, radius: 0.01), height: 0.007, bevel: 0.002)
+        nb.with(material: m.screen, texture: texture) {
+            nb.decal(origin: Vec3(-w / 2, -h / 2, 0.0074), right: Vec3(w, 0, 0), up: Vec3(0, h, 0))
+        }
+        nb.with(material: m.gaugeGlass, pass: .transparent) {
+            nb.quadMetric(Vec3(-w / 2, -h / 2, 0.0082), Vec3(w / 2, -h / 2, 0.0082), Vec3(w / 2, h / 2, 0.0082), Vec3(-w / 2, h / 2, 0.0082))
+        }
+        let node = addNode(nb, base: frame, motion: .translateZ, control: id, instruments: instruments, label: "display\(id.rawValue)")
+        controls.append(CabControl(id: id, node: node, kind: .display(size: size), hitCenter: Vec3(0, 0, 0.0082),
+                                   hitRadius: simd_length(size) / 2, legend: legend))
     }
 
     private func buildAnnunciator() {
@@ -524,26 +601,14 @@ final class CabBuilder {
     }
 
     private func buildScreens() {
-        let w: Float = 0.27, h: Float = 0.165
+        let w = CabFrame.screenSize.x
         for index in [-1, 1] {
             let frame = CabFrame.face(index)
             let (id, texture) = art.makeScreen(width: Int(CabPages.size.width), height: Int(CabPages.size.height), scale: CabPages.scale,
                                                label: index < 0 ? "screen.doors" : "screen.info")
             if index < 0 { doorScreen = texture } else { infoScreen = texture }
-            mb.material = m.satinBlack
-            mb.transformed(frame) {
-                mb.extrude(MeshBuilder.roundedRect(width: w + 0.03, height: h + 0.03, radius: 0.01), height: 0.007, bevel: 0.002)
-            }
-            mb.with(material: m.screen, texture: id) {
-                mb.transformed(frame) {
-                    mb.decal(origin: Vec3(-w / 2, -h / 2, 0.0074), right: Vec3(w, 0, 0), up: Vec3(0, h, 0))
-                }
-            }
-            mb.with(material: m.gaugeGlass, pass: .transparent) {
-                mb.transformed(frame) {
-                    mb.quadMetric(Vec3(-w / 2, -h / 2, 0.0082), Vec3(w / 2, -h / 2, 0.0082), Vec3(w / 2, h / 2, 0.0082), Vec3(-w / 2, h / 2, 0.0082))
-                }
-            }
+            display(index < 0 ? .technicalDisplay : .serviceDisplay, frame: frame, size: CabFrame.screenSize, texture: id,
+                    legend: index < 0 ? "ÉCRAN TECHNIQUE" : "ÉCRAN DE SERVICE")
             // Page keys on the side of the display nearest the driver's line of sight: upper for the previous
             // page, lower for the next.
             let x = -Float(index) * (w / 2 + 0.031)
@@ -711,10 +776,12 @@ final class CabBuilder {
             }
         }
 
-        // Lever
+        // Lever. Its handle stands 135 mm over the pivot and no higher: the technical display is behind it,
+        // seen from the driver's seat, and a taller lever hides the foot of that display.
+        let grip: Float = 0.135
         let nb = MeshBuilder()
         nb.material = m.steel
-        nb.cylinder(from: Vec3(0, 0, 0.03), to: Vec3(0, 0, 0.178), radius: 0.0082, segments: 14, capBottom: false, capTop: false)
+        nb.cylinder(from: Vec3(0, 0, 0.03), to: Vec3(0, 0, grip - 0.006), radius: 0.0082, segments: 14, capBottom: false, capTop: false)
         nb.material = m.satinBlack
         nb.transformed(Mat4.translation(0, 0, radius + 0.001) * Mat4.rotationX(.pi / 2)) {
             var guardProfile = Profile([Vec2(0.0082, 0.007), Vec2(0.017, 0.004), Vec2(0.019, 0), Vec2(0.0082, 0)])
@@ -722,19 +789,19 @@ final class CabBuilder {
             nb.lathe(guardProfile, segments: 20)
         }
         nb.material = m.steel
-        nb.sphere(center: Vec3(0, 0, 0.184), radius: 0.0155, segments: 16, rings: 10)
+        nb.sphere(center: Vec3(0, 0, grip), radius: 0.0155, segments: 16, rings: 10)
         nb.material = m.handle
-        nb.transformed(Mat4.translation(-0.06, 0, 0.184) * Mat4.rotationZ(-.pi / 2)) {
+        nb.transformed(Mat4.translation(-0.06, 0, grip) * Mat4.rotationZ(-.pi / 2)) {
             nb.capsule(radius: 0.0185, height: 0.12, segments: 18, rings: 6)
         }
         nb.material = m.accent
         for sx in [Float(-1), 1] {
-            nb.transformed(Mat4.translation(sx * 0.036, 0, 0.184) * Mat4.rotationZ(-.pi / 2)) {
+            nb.transformed(Mat4.translation(sx * 0.036, 0, grip) * Mat4.rotationZ(-.pi / 2)) {
                 nb.transformed(.translation(0, -0.0035, 0)) { nb.cylinder(radius: 0.0192, height: 0.007, segments: 18, capBottom: false, capTop: false) }
             }
         }
         let node = addNode(nb, base: frame, motion: .rotateX, control: .manipulator, label: "lever")
-        controls.append(CabControl(id: .manipulator, node: node, kind: .lever, hitCenter: Vec3(0, 0, 0.165), hitRadius: 0.075, legend: "MANIPULATEUR"))
+        controls.append(CabControl(id: .manipulator, node: node, kind: .lever, hitCenter: Vec3(0, 0, grip - 0.015), hitRadius: 0.07, legend: "MANIPULATEUR"))
     }
 
     private func buildEmergency(at p: Vec2) {
@@ -757,13 +824,15 @@ final class CabBuilder {
     private func buildDeskControls() {
         let desk = CabFrame.desk
 
-        // Traction / braking controller
+        // Traction / braking controller. It stands in the near half of its plate: the technical display is
+        // behind it, seen from the driver's seat, and further up the desk its handle would hide the foot of
+        // that display.
         let manip = Vec2(-0.50, 0.225)
         plate(desk, center: manip, size: Vec2(0.20, 0.36), items: [
             .text("TRACTION · FREINAGE", at: Vec2(0, 0.166), height: 0.0052),
-            .frame(center: Vec2(0, -0.006), size: Vec2(0.132, 0.31), radius: 0.008)
+            .frame(center: Vec2(0, -0.026), size: Vec2(0.132, 0.27), radius: 0.008)
         ], label: "traction")
-        buildManipulator(at: manip)
+        buildManipulator(at: manip + Vec2(0, -0.04))
 
         // Reverser and horn
         plate(desk, center: Vec2(-0.75, 0.225), size: Vec2(0.20, 0.36), items: [
@@ -820,6 +889,26 @@ final class CabBuilder {
         rotarySwitch(.panelLight, at: Vec2(0.645, 0.135), angles: [-45, 0, 45], legend: "PUPITRE")
 
         buildEmergency(at: Vec2(0.81, 0.21))
+
+        // On the near side of the desk, before the driver: what puts the train into service, and the radio.
+        plate(desk, center: Vec2(-0.118, 0.122), size: Vec2(0.215, 0.145), items: [
+            .text("0", at: Vec2(-0.078, 0.036), height: 0.0048), .text("1", at: Vec2(-0.026, 0.036), height: 0.0048),
+            .text("MISE EN", at: Vec2(-0.052, -0.046), height: 0.0042),
+            .text("SERVICE", at: Vec2(-0.052, -0.055), height: 0.0042),
+            .line(from: Vec2(0, -0.058), to: Vec2(0, 0.058)),
+            .text("DISJONCTEURS", at: Vec2(0.052, -0.050), height: 0.0042)
+        ], label: "service")
+        rotarySwitch(.serviceSwitch, at: Vec2(-0.170, 0.120), angles: [-35, 35], legend: "MISE EN SERVICE")
+        pushButton(.breakers, at: Vec2(-0.066, 0.124), unlit: Vec3(0.20, 0.13, 0.02), legend: "DISJONCTEURS")
+        plate(desk, center: Vec2(0.118, 0.122), size: Vec2(0.215, 0.145), items: [
+            .text("RADIO PCC", at: Vec2(0, 0.056), height: 0.0048),
+            .text("APPEL", at: Vec2(-0.068, -0.050), height: 0.0042),
+            .text("ACQUIT", at: Vec2(0, -0.050), height: 0.0042),
+            .text("URGENCE", at: Vec2(0.068, -0.050), height: 0.0042)
+        ], label: "radio")
+        pushButton(.radioCall, at: Vec2(0.050, 0.124), size: 0.028, unlit: Vec3(0.03, 0.16, 0.05), legend: "APPEL PCC")
+        pushButton(.radioAcknowledge, at: Vec2(0.118, 0.124), size: 0.028, unlit: Vec3(0.20, 0.13, 0.02), legend: "ACQUIT")
+        pushButton(.radioEmergency, at: Vec2(0.186, 0.124), size: 0.028, unlit: Vec3(0.22, 0.03, 0.02), legend: "URGENCE")
     }
 
     // MARK: Small details
@@ -847,10 +936,13 @@ final class CabBuilder {
         mb.box(center: Vec3(1.02, 1.985, 1.53), size: Vec3(0.06, 0.035, 0.05), bevel: 0.012)
         mb.box(center: Vec3(1.02, 1.985, 1.71), size: Vec3(0.06, 0.035, 0.05), bevel: 0.012)
 
-        // Cab number plate above the windscreen
-        let texture = art.faceplate(size: Vec2(0.16, 0.05), items: [.text("M 2107", at: .zero, height: 0.022)], background: 0x101113, pixelsPerMetre: 3200, label: "cabNumber")
+        // The number of the leading car, on a plate above the windscreen: `Cab.showCarNumber` letters it for
+        // the set that works each service.
+        let (texture, plate) = art.carNumberTexture()
+        numberPlate = plate
+        let size = CabArt.carNumberPlate.size
         mb.with(material: m.decal, texture: texture) {
-            mb.decal(origin: Vec3(-0.08, CabFrame.glassTop.y + 0.08, CabFrame.glassTop.x + 0.002), right: Vec3(0.16, 0, 0), up: Vec3(0, 0.05, 0))
+            mb.decal(origin: Vec3(-size.x / 2, CabFrame.glassTop.y + 0.08, CabFrame.glassTop.x + 0.002), right: Vec3(size.x, 0, 0), up: Vec3(0, size.y, 0))
         }
     }
 }

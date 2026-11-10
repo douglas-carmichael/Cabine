@@ -2,8 +2,10 @@
 //  Traffic.swift
 //  Cabine
 //
-//  The other trains on the line. Each one is driven by the automatic driver, stops at every station,
-//  obeys the signals and occasionally dawdles, so the player meets yellow and red aspects from time to time.
+//  The other trains on the line. Each one is driven by the automatic driver, stops at every station and
+//  occasionally dawdles. They run under CBTC, in moving block (CBTC.swift): each is given leave to run as
+//  far as a margin short of the train ahead, whatever the lineside signals would show, so that the player
+//  may come up close behind one of them.
 //
 
 import Foundation
@@ -58,8 +60,18 @@ struct Traffic: Sendable {
         trains.map { $0.body.tail...$0.body.position }
     }
 
-    mutating func step(dt: Double, line: Line, others: [ClosedRange<Double>] = []) {
-        signalling.update(occupied: occupied + others)
+    /// Keeps the train nearest ahead of `u` at the platform it stands at for `seconds` longer (for tests).
+    mutating func hold(after u: Double, for seconds: Double) {
+        guard let i = trains.indices.filter({ trains[$0].body.tail > u }).min(by: { trains[$0].body.tail < trains[$1].body.tail }),
+              trains[i].phase == .dwelling else { return }
+        trains[i].timer += seconds
+    }
+
+    /// - Parameters:
+    ///   - others: track occupied by trains that are not this traffic's own: the driver's.
+    ///   - controlled: whether each of those holds a movement authority.
+    mutating func step(dt: Double, line: Line, others: [ClosedRange<Double>] = [], controlled: [Bool] = []) {
+        signalling.update(occupied: occupied + others, controlled: [Bool](repeating: true, count: trains.count) + controlled)
 
         if let headway {
             spawnTimer -= dt
@@ -94,18 +106,14 @@ struct Traffic: Sendable {
             case .running, .leaving:
                 let u = train.body.position
                 var stopAt = train.phase == .leaving ? endOfLine : stops[train.stationIndex]
-                if let next = signalling.next(after: u), next.aspect == .red {
-                    stopAt = min(stopAt, next.spec.position - 7)
+                // The movement authority: as far as a margin short of the rear of the train ahead, where the
+                // automatic driver stops a little short of its end.
+                for other in others where other.lowerBound > u { stopAt = min(stopAt, other.lowerBound - CBTC.safetyMargin - CBTC.stoppingShort) }
+                for (j, other) in trains.enumerated() where j != i && other.body.tail > u {
+                    stopAt = min(stopAt, other.body.tail - CBTC.safetyMargin - CBTC.stoppingShort)
                 }
-                // Never run into the train ahead, whatever the signals say.
-                for other in others where other.lowerBound > u { stopAt = min(stopAt, other.lowerBound - 25) }
-                for (j, other) in trains.enumerated() where j != i && other.body.tail > u { stopAt = min(stopAt, other.body.tail - 25) }
 
-                let limit = line.speedLimit(head: u, direction: direction)
-                let command = AutoDriver.command(speed: train.body.speed, limit: limit,
-                                                 restrictions: line.restrictions(ahead: u, direction: direction),
-                                                 stopDistance: stopAt - u,
-                                                 grade: line.grade(u: u - TrainSpec.length / 2, direction: direction))
+                let command = line.automaticCommand(speed: train.body.speed, at: u, direction: direction, stopAt: stopAt)
                 let dir = direction
                 train.body.step(dt: dt, command: command, emergencyBrake: false, grade: { line.grade(u: $0, direction: dir) },
                                 curvature: { line.curvature(u: $0, direction: dir) })

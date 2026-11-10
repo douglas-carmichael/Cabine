@@ -56,8 +56,9 @@ enum Rame {
     static let motorCars = cars.indices.filter { cars[$0].kind == .motor }
     static let trailerCars = cars.indices.filter { cars[$0].kind == .drivingTrailer }
     static let designation = "MP 89 CC"
-    /// Fleet number of the set the player drives (invented).
-    static let number = "21"
+    /// The MP 89 CC fleet: fifty-two sets, numbered 01 to 52 (published). Each service is worked by one of
+    /// them: see `RameIdentity`.
+    static let fleet = 52
 
     static let passengerMass = 70.0
     /// Inertia of wheels, gears and rotors, as a factor on the mass that has to be accelerated.
@@ -114,4 +115,38 @@ enum Rame {
     static let newTread = 16.0                  // mm
     static let newBrakePad = 24.0               // mm
     static let newShoe = 40.0                   // mm of wear strip on a collector shoe
+}
+
+/// The set that works one service. Every service is given a set of its own from the fleet, with that set's
+/// number, the numbers painted on its cars and the distance it has run.
+///
+/// The numbering is the RATP's (as the French Wikipedia article "MP 89" gives it): sets 01 to 52, and for
+/// set n in five cars the cars 89 S (2n − 1), 89 N1 (2n − 1), 89 N2 (2n), 89 N1 (2n) and 89 S (2n). Set 04
+/// is 89 S 007, 89 N1 007, 89 N2 008, 89 N1 008, 89 S 008. The distance run is an estimate: nobody
+/// publishes a set's odometer.
+struct RameIdentity: Sendable, Equatable {
+    /// 1…52.
+    let number: Int
+    /// The numbers painted on the cars, leading car first.
+    let cars: [String]
+    /// km on the set when the service began.
+    let odometer: Double
+
+    /// As it is written on the desk and in the journal: two figures.
+    var label: String { String(format: "%02d", number) }
+
+    /// - Parameters:
+    ///   - seed: what the service is drawn from: the same seed gives the same set.
+    ///   - direction: which way the service runs. A set keeps its place on the line, so its odd-numbered
+    ///     driving trailer leads one way and its even-numbered one the other.
+    init(seed: UInt64, direction: Direction) {
+        number = Int((seed &- 1) % UInt64(Rame.fleet)) + 1
+        let odd = number * 2 - 1, even = number * 2
+        let formation = [String(format: "89 S %03d", odd), String(format: "89 N1 %03d", odd), String(format: "89 N2 %03d", even),
+                         String(format: "89 N1 %03d", even), String(format: "89 S %03d", even)]
+        cars = direction == .forward ? formation : formation.reversed()
+        // The first sets were delivered three years before the last, at about 85 000 km a year since.
+        var random = SeededRandom(seed &* 0x9E37_79B9 &+ 0x52_41_4D_45)
+        odometer = (2_300_000 + Double(Rame.fleet - number) * 4_900 + random.rangeDouble(0, 70_000)).rounded()
+    }
 }

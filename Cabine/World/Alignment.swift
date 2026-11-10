@@ -119,6 +119,12 @@ final class Alignment: Sendable {
         return TrackFrame(position: p, tangent: tangent, right: right, up: up)
     }
 
+    /// The way the line is heading at a chainage, rad, positive turning right from its start.
+    func heading(at s: Double) -> Double {
+        let (i, t) = locate(s)
+        return yaw[i] + (yaw[i + 1] - yaw[i]) * t
+    }
+
     func curvature(at s: Double) -> Double {
         let (i, t) = locate(s)
         return curvature[i] + (curvature[i + 1] - curvature[i]) * t

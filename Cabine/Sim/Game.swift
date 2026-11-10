@@ -20,13 +20,21 @@ enum GameAction: String, CaseIterable, Sendable {
     case reverserForward, reverserBackward
     case technicalPagePrevious, technicalPageNext, servicePagePrevious, servicePageNext
     case lookLeft, lookRight, lookUp, lookDown, resetView, zoomIn, zoomOut
+    /// Look closely at one of the three displays, or away from it again.
+    case viewTechnical, viewInstruments, viewService
+    /// The radio to the control centre: call it or take its call, acknowledge a written instruction, call
+    /// it in emergency.
+    case radioCall, radioAcknowledge, radioEmergency
+    /// Putting a stabled train into service: its service switch, and the button that closes its line breakers.
+    case serviceSwitch, closeBreakers
 
     /// Actions that stay active while their key or button is held.
     var isMomentary: Bool {
         switch self {
         case .horn, .vigilance, .depart, .openDoorsLeft, .openDoorsRight, .closeDoors,
              .technicalPagePrevious, .technicalPageNext, .servicePagePrevious, .servicePageNext,
-             .lookLeft, .lookRight, .lookUp, .lookDown, .zoomIn, .zoomOut: true
+             .lookLeft, .lookRight, .lookUp, .lookDown, .zoomIn, .zoomOut,
+             .radioCall, .radioAcknowledge, .radioEmergency, .closeBreakers: true
         default: false
         }
     }
@@ -52,6 +60,9 @@ final class HUDModel {
     var notch = "0"
     var signal: SignalAspect?
     var signalDistance = 0
+    /// Under CBTC: metres to the end of the movement authority, in place of the signal; -1 when the way is
+    /// clear as far as an authority reaches.
+    var authority: Int?
     var score = 0
     var toasts: [Toast] = []
     var hoveredControl: CabControlID?
@@ -75,6 +86,8 @@ final class HUDModel {
 final class SystemsModel {
     /// Nil until a service is running.
     var snapshot: TrainSystems?
+    /// The train's link to the control centre, for the Network pane.
+    var link: PCCLink?
 }
 
 /// Where the driver is looking.
@@ -82,6 +95,8 @@ struct ViewState {
     var yaw: Float = 0                  // radians, positive looks right
     var pitch: Float = radians(-10)     // radians, positive looks up
     var fov: Float = radians(64)        // vertical field of view
+    /// How far the driver's head has moved from its place, in cab space: it leans in to read a display.
+    var lean = Vec3.zero
 
     static let home = ViewState()
 }
@@ -113,17 +128,28 @@ final class Game {
     private(set) var world: World
     let cab: Cab?
     let rollingStock: RollingStock?
+    /// The people on the platforms.
+    let crowd: Crowd?
     let hud = HUDModel()
     let systems = SystemsModel()
 
     private(set) var session: Session
     /// True until the player starts a run: the scene is alive but the controls are inert.
     private(set) var isAttract = true
+    /// How often something goes wrong with the link to the control centre in the services started from now on.
+    var incidents = PCCLink.Incidents.none
     var paused = false
 
     var time: Double = 0
     var view = ViewState.home
     private var viewTarget = ViewState.home
+    /// The display the driver has turned to look at closely, if any, and the view to go back to from it.
+    private(set) var focus: CabControlID?
+    private var viewBeforeFocus = ViewState.home
+    /// Seconds left of the turn towards a display, or away from it, which is taken more slowly than a look.
+    private var focusTurn = 0.0
+    /// Width over height of the view the scene is drawn in: what a display must fit when it is looked at.
+    var viewAspect: Float = 16.0 / 9.0
     var showCab = true
     var post = PostSettings()
     var renderScale: Float = 1
@@ -160,8 +186,12 @@ final class Game {
     /// Seconds between two detents when the automatic driver moves the controller, and since it last did.
     private static let leverStep = 0.07
     private var leverClock = 0.0
+    /// What the automatic driver asks of the train, eased, which is what the lever is moved to show.
+    private var leverCommand = 0.0
     /// The refresh tick at which the service display's picture of the line was last taken.
     private var routeDrawn = -1
+    /// The set that worked the last service, so that the next is given another.
+    private var lastRame: Int?
     /// The furthest any world light reaches along the track: a station's light strips.
     private static let lightReach = 60.0
 
@@ -175,6 +205,7 @@ final class Game {
         line = LineCatalog.line(id)
         cab = Cab(materials: materials, renderer: renderer, textures: textures)
         rollingStock = RollingStock(line: line, materials: materials, renderer: renderer, textures: textures)
+        crowd = Crowd(materials: materials, renderer: renderer)
         worldMaterials = materials.count
         world = World(line: line, materials: materials, renderer: renderer, textures: textures, seed: seed ?? .random(in: 0 ... .max))
         session = Session(line: line, direction: .forward, difficulty: .standard)
@@ -195,9 +226,17 @@ final class Game {
 
     // MARK: Runs
 
-    func startRun(direction: Direction, difficulty: Difficulty, startStation: Int = 0, seed: UInt64? = nil) {
-        session = Session(line: line, direction: direction, difficulty: difficulty, startStation: startStation,
-                          seed: seed ?? UInt64(Date().timeIntervalSince1970))
+    /// - Parameter prepare: true for a service that begins with the train stabled, for the driver to put
+    ///   into service step by step.
+    func startRun(direction: Direction, difficulty: Difficulty, startStation: Int = 0, seed: UInt64? = nil, prepare: Bool = false) {
+        // Every service is worked by another set of the fleet: a service drawn from the clock is drawn again
+        // if that gives it the set that worked the last one.
+        var drawn = seed ?? UInt64(Date().timeIntervalSince1970)
+        if seed == nil, RameIdentity(seed: drawn, direction: direction).number == lastRame { drawn &+= 1 }
+        session = Session(line: line, direction: direction, difficulty: difficulty, startStation: startStation, seed: drawn, incidents: incidents,
+                          prepare: prepare)
+        lastRame = session.systems.rame.number
+        crowd?.reset(seed: worldSeed ?? drawn)
         isAttract = false
         paused = false
         hud.toasts = []
@@ -209,17 +248,57 @@ final class Game {
             cab.headlights = true
             cab.technicalPage = .doors
             cab.servicePage = .service
+            // A train to be put into service is found as it was left: asleep, its reverser at neutral.
+            cab.inService = !prepare
+            if prepare { cab.reverser = 1 }
         }
         view = .home
         viewTarget = .home
+        focus = nil
         cameraCutPending = true
         accumulator = 0
         coachStep = 0
+        coachedStep = nil
         syncCabFromSession(snap: true)
-        post(text: "\(session.currentStation.name): passengers are boarding. Wait for the DÉPART lamp.", style: .info, duration: 7)
+        if !prepare {
+            post(text: "\(session.currentStation.name): passengers are boarding. Wait for the DÉPART lamp.", style: .info, duration: 7)
+        }
+    }
+
+    /// The step of putting the train into service that the driver was last told how to do, and when.
+    private var coachedStep: Session.Preparation?
+    private var coachedAt = 0.0
+
+    /// For pictures and checks: the game puts the train into service by itself, working the desk a step at
+    /// a time as a driver would, a moment after each step is asked for.
+    var demonstratesPreparation = false
+
+    private func demonstratePreparation() {
+        guard demonstratesPreparation, let cab, let step = session.preparation, session.preparationClock > 1.5 else { return }
+        switch step {
+        case .asleep: cab.inService = true
+        case .starting, .charging: break
+        case .breakers: edges.breakers = true
+        case .brakeTest: cab.setNotch(session.preparationClock < 5 ? -5 : 0)
+        case .vigilanceTest: edges.vigilance = true
+        case .radioCheck: if session.link.voice == .standby { edges.radioCall = true }
+        case .departure:
+            cab.reverser = 2
+            edges.openRight = true
+        }
     }
 
     private func coach() {
+        // Putting a train into service is coached whatever the setting: it was asked for with its steps.
+        // Each step is told when it begins, and again if nothing has come of it after a while.
+        if !isAttract, let step = session.preparation {
+            if step != coachedStep || time - coachedAt > 24 {
+                coachedStep = step
+                coachedAt = time
+                post(text: step.instruction, style: .info, duration: 22)
+            }
+            return
+        }
         guard coaching, !isAttract, coachStep < 5 else { return }
         let s = session
         guard !s.autopilot else { return }
@@ -259,8 +338,10 @@ final class Game {
         isAttract = true
         paused = false
         session = Session(line: line, direction: .forward, difficulty: .standard)
+        crowd?.reset(seed: worldSeed ?? UInt64(Date().timeIntervalSince1970))
         cab?.setNotch(0)
         cab?.emergencyLatched = false
+        focus = nil
         cameraCutPending = true
         hud.toasts = []
         syncCabFromSession(snap: true)
@@ -280,8 +361,20 @@ final class Game {
         case .technicalPageNext: .technicalNext
         case .servicePagePrevious: .servicePrevious
         case .servicePageNext: .serviceNext
+        case .radioCall: .radioCall
+        case .radioAcknowledge: .radioAcknowledge
+        case .radioEmergency: .radioEmergency
+        case .closeBreakers: .breakers
         default: nil
         }
+    }
+
+    /// Sends the control centre a coded report.
+    func send(_ report: PCCLink.Report) {
+        guard !isAttract, !paused else { return }
+        edges.report = report
+        activity = true
+        pendingClicks += 1
     }
 
     /// Entry point for keyboard, menu and controller input.
@@ -293,7 +386,15 @@ final class Game {
         case .lookLeft, .lookRight, .lookUp, .lookDown, .zoomIn, .zoomOut:
             return
         case .resetView:
-            if pressed { viewTarget = .home }
+            if pressed {
+                viewTarget = .home
+                focus = nil
+            }
+            return
+        case .viewTechnical, .viewInstruments, .viewService:
+            if pressed && !isAttract && !paused {
+                toggleFocus(action == .viewTechnical ? .technicalDisplay : (action == .viewInstruments ? .instrumentDisplay : .serviceDisplay))
+            }
             return
         default:
             break
@@ -337,9 +438,23 @@ final class Game {
             if cab.stepRotary(.reverser, by: 1) { pendingClicks += 1 }
         case .reverserBackward:
             if cab.stepRotary(.reverser, by: -1) { pendingClicks += 1 }
+        case .serviceSwitch:
+            turnServiceSwitch(to: !cab.inService)
         default:
             break
         }
+    }
+
+    /// Turns the service switch, by its key, by a click or by scrolling over it. It only does anything to a
+    /// train that is being put into service: one that is in service stays in service, with its passengers
+    /// aboard, and the knob stays on 1. (`quiet` leaves that unsaid: scrolling would say it over and over.)
+    private func turnServiceSwitch(to on: Bool, quiet: Bool = false) {
+        guard let cab else { return }
+        guard session.preparation != nil else {
+            if !quiet { post(text: "The train is in service: the service switch stays on 1", style: .info) }
+            return
+        }
+        if cab.stepRotary(.serviceSwitch, by: on ? 1 : -1) { pendingClicks += 1 }
     }
 
     /// Presses or releases one of the desk's push buttons and raises the matching edge for the simulation.
@@ -361,6 +476,10 @@ final class Game {
         case .technicalNext: cab.turnTechnicalPage(by: 1)
         case .servicePrevious: cab.turnServicePage(by: -1)
         case .serviceNext: cab.turnServicePage(by: 1)
+        case .radioCall: edges.radioCall = true
+        case .radioAcknowledge: edges.radioAcknowledge = true
+        case .radioEmergency: edges.radioEmergency = true
+        case .breakers: edges.breakers = true
         default: break
         }
     }
@@ -375,12 +494,12 @@ final class Game {
     private func pointerRay(ndc: Vec2, aspect: Float) -> (origin: Vec3, direction: Vec3) {
         let t = tan(view.fov * 0.5)
         let local = simd_normalize(Vec3(ndc.x * aspect * t, ndc.y * t, -1))
-        return (CabFrame.eye, lookMatrix().transformDirection(local))
+        return (CabFrame.eye + view.lean, lookMatrix().transformDirection(local))
     }
 
     /// Projects a cab-space point to normalised device coordinates.
     private func project(_ p: Vec3, aspect: Float) -> Vec2? {
-        let v = lookMatrix().rigidInverse.transformDirection(p - CabFrame.eye)
+        let v = lookMatrix().rigidInverse.transformDirection(p - CabFrame.eye - view.lean)
         guard v.z < -0.01 else { return nil }
         let t = tan(view.fov * 0.5)
         return Vec2(v.x / (-v.z * t * aspect), v.y / (-v.z * t))
@@ -407,7 +526,8 @@ final class Game {
     func pointerDown(ndc: Vec2, aspect: Float) -> Bool {
         pointerMoved(ndc: ndc, aspect: aspect)
         guard let cab, let id = cab.hovered, let control = cab.control(id) else { return false }
-        activity = true
+        // Working a control tells the vigilance device the driver is there; looking at a display does not.
+        if case .display = control.kind {} else { activity = true }
         switch control.kind {
         case .lever:
             draggingLever = true
@@ -419,11 +539,53 @@ final class Game {
             // Clicking to the right of the knob turns it clockwise, to the left anticlockwise.
             let center = project(cab.hitCenter(control), aspect: aspect) ?? ndc
             let delta = ndc.x >= center.x ? 1 : -1
-            if cab.stepRotary(id, by: delta) || cab.stepRotary(id, by: -delta) { pendingClicks += 1 }
+            if id == .serviceSwitch {
+                // A switch of two positions: a click on either side turns it over, if the train lets it.
+                turnServiceSwitch(to: !cab.inService)
+            } else if cab.stepRotary(id, by: delta) || cab.stepRotary(id, by: -delta) {
+                pendingClicks += 1
+            }
         case .mushroom:
             perform(.emergencyBrake)
+        case .display:
+            toggleFocus(id)
         }
         return true
+    }
+
+    // MARK: Looking at a display
+
+    /// The view that puts a display in the middle of what the driver sees, as large as the window lets it be:
+    /// the driver leans in to where it reads best, and looks at the middle of its glass.
+    private func viewState(facing control: CabControl, size: Vec2) -> ViewState? {
+        guard let cab, let eye = CabFrame.readingPoint(control.id) else { return nil }
+        let toward = cab.hitCenter(control) - eye
+        let distance = simd_length(toward)
+        guard distance > 0.05 else { return nil }
+        // The glass fills nine tenths of the view's height or of its width, whichever it reaches first.
+        let fromHeight = 2 * atan(size.y / 2 / distance / 0.9)
+        let fromWidth = 2 * atan(size.x / 2 / distance / 0.9 / max(viewAspect, 0.3))
+        return ViewState(yaw: atan2(toward.x, -toward.z), pitch: asin(toward.y / distance), fov: max(fromHeight, fromWidth),
+                         lean: eye - CabFrame.eye)
+    }
+
+    /// Turns the driver's eyes to a display, close enough to read it, or back to where they were looking
+    /// if it is the one they are already on. Turning to another display keeps the view to go back to.
+    func toggleFocus(_ id: CabControlID) {
+        guard let cab, let control = cab.control(id), case let .display(size) = control.kind else { return }
+        if focus == id {
+            viewTarget = viewBeforeFocus
+            focus = nil
+        } else if let facing = viewState(facing: control, size: size) {
+            if focus == nil { viewBeforeFocus = viewTarget }
+            viewTarget = facing
+            focus = id
+        } else {
+            return
+        }
+        focusTurn = 0.7
+        // With Reduce Motion the view is simply there, without the sweep across the cab.
+        if reduceMotion { view = viewTarget }
     }
 
     /// `deltaY` is the pointer movement in points (positive up); `viewHeight` the height of the view.
@@ -447,24 +609,28 @@ final class Game {
 
     /// While the automatic driver has the train it works the controller as a driver would: the lever goes, a
     /// detent at a time, to the notch nearest what it asks for, and back to the driver's own when it lets go.
+    /// It moves in silence: the click of a detent is the sound of a hand on the lever, and no hand is on it.
     private func workLever(_ dt: Double) {
         guard let cab else { return }
         guard !isAttract, let command = session.automaticCommand else {
-            let before = cab.leverNotch
             cab.followAutomatic(nil)
-            if cab.leverNotch != before { pendingClicks += 1 }
             return
         }
         // The driver has just taken the lever: the session lets go at its next step.
         guard !edges.controllerMoved else { return }
         let held = cab.leverNotch
-        if cab.autoNotch == nil { cab.followAutomatic(held) }
+        if cab.autoNotch == nil {
+            cab.followAutomatic(held)
+            leverCommand = command
+        }
+        // The lever follows the command a fifth of a second behind, so that it settles into a notch and
+        // stays there while the command finds its level.
+        leverCommand += (command - leverCommand) * damp(5, dt)
         leverClock = min(leverClock + dt, Game.leverStep)
-        let wanted = TrainSpec.notch(nearest: command, from: held)
+        let wanted = TrainSpec.notch(nearest: leverCommand, from: held)
         if wanted != held && leverClock >= Game.leverStep {
             leverClock = 0
             cab.followAutomatic(held + (wanted > held ? 1 : -1))
-            pendingClicks += 1
         }
     }
 
@@ -494,7 +660,12 @@ final class Game {
                 perform(step > 0 ? .notchUp : .notchDown)
                 return
             case .rotary:
-                if cab.stepRotary(id, by: step) { pendingClicks += 1; activity = true }
+                if id == .serviceSwitch {
+                    if (step > 0) != cab.inService { turnServiceSwitch(to: step > 0, quiet: true) }
+                } else if cab.stepRotary(id, by: step) {
+                    pendingClicks += 1
+                    activity = true
+                }
                 return
             default:
                 break
@@ -509,7 +680,8 @@ final class Game {
     }
 
     func zoom(by delta: Float) {
-        viewTarget.fov = clamp(viewTarget.fov + delta, radians(22), radians(80))
+        // A display being looked at may be brought closer than the view through the windscreen ever is.
+        viewTarget.fov = clamp(viewTarget.fov + delta, focus == nil ? radians(22) : min(viewTarget.fov, radians(22)), radians(80))
     }
 
     // MARK: Update
@@ -546,16 +718,22 @@ final class Game {
         if heldActions.contains(.lookDown) { look(deltaYaw: 0, deltaPitch: -lookRate * 0.7) }
         if heldActions.contains(.zoomIn) { zoom(by: -Float(dt) * 0.9) }
         if heldActions.contains(.zoomOut) { zoom(by: Float(dt) * 0.9) }
-        let ease = damp(14, Float(dt))
+        focusTurn = max(0, focusTurn - dt)
+        let ease = damp(focusTurn > 0 ? 7 : 14, Float(dt))
         view.yaw += (viewTarget.yaw - view.yaw) * ease
         view.pitch += (viewTarget.pitch - view.pitch) * ease
         view.fov += (viewTarget.fov - view.fov) * ease
+        view.lean += (viewTarget.lean - view.lean) * ease
 
         if !paused {
+            demonstratePreparation()
             stepSimulation(dt)
             workLever(dt)
             coach()
         }
+        // While the game is paused the people hold still, but they are there: a picture taken frozen has
+        // its platforms peopled too.
+        crowd?.update(dt: paused ? 0 : Float(dt), session: session, line: line)
         updateCameraMotion(Float(dt))
         syncCabFromSession(snap: false)
         cab?.update(dt: Float(dt))
@@ -565,6 +743,7 @@ final class Game {
         if systemsTimer >= 0.25 {
             systemsTimer = 0
             systems.snapshot = isAttract ? nil : session.systems
+            systems.link = isAttract ? nil : session.link
         }
         if hud.toasts.contains(where: { $0.expires < time }) {
             hud.toasts.removeAll { $0.expires < time }
@@ -586,6 +765,7 @@ final class Game {
                 input.horn = cab.isPressed(.horn)
                 input.headlights = cab.headlights
                 input.cabLight = cab.cabLight
+                input.serviceSwitch = cab.inService
             }
             if first {
                 input.vigilance = edges.vigilance
@@ -593,6 +773,11 @@ final class Game {
                 input.openLeft = edges.openLeft
                 input.openRight = edges.openRight
                 input.closeDoors = edges.closeDoors
+                input.radioCall = edges.radioCall
+                input.radioAcknowledge = edges.radioAcknowledge
+                input.radioEmergency = edges.radioEmergency
+                input.report = edges.report
+                input.breakers = edges.breakers
                 input.activity = activity
                 input.controllerMoved = edges.controllerMoved
                 edges = DriverInput()
@@ -610,8 +795,8 @@ final class Game {
             }
         }
         session.events.removeAll(keepingCapacity: true)
-        world.applySignals(session.signalling.aspects, direction: session.direction)
-        world.applySignals(session.oncoming.signalling.aspects, direction: session.direction.opposite)
+        world.applySignals(session.signalling, direction: session.direction)
+        world.applySignals(session.oncoming.signalling, direction: session.direction.opposite)
     }
 
     /// The body sways with the train: nodding under braking, leaning in curves, a little vibration at speed.
@@ -626,9 +811,9 @@ final class Game {
         swayRoll.target = -curvature * v * v * 0.0045 * scale
         swayPitch.update(dt: dt, frequency: 1.1, damping: 0.55)
         swayRoll.update(dt: dt, frequency: 0.9, damping: 0.7)
-        // Glance slightly into curves.
-        let goal = clamp(curvature * 9, -0.16, 0.16) * scale
-        curveYaw += (goal - curveYaw) * damp(1.6, dt)
+        // Glance slightly into curves, unless the eyes are on a display.
+        let goal = focus == nil ? clamp(curvature * 9, -0.16, 0.16) * scale : 0
+        curveYaw += (goal - curveYaw) * damp(focus == nil ? 1.6 : 6, dt)
     }
 
     /// Pushes instrument readings, lamps and display contents into the cab.
@@ -642,12 +827,27 @@ final class Game {
 
         let flash: Float = blink.truncatingRemainder(dividingBy: 0.7) < 0.35 ? 1 : 0
         let driverEmergency = cab.emergencyLatched || cab.notch <= -6
+        // A train being put into service: dark while it sleeps, every lamp lit for a moment as it wakes, and
+        // no line voltage on it until its breakers are closed.
+        let asleep = s.preparation == .asleep
+        let starting = s.preparation == .starting
+        let live = s.preparation.map { $0.rawValue > Session.Preparation.breakers.rawValue } ?? true
+        defer {
+            if asleep {
+                for lamp in CabLamp.allCases { cab.lampLevels[lamp.rawValue] = 0 }
+                for key in cab.buttonLevels.keys { cab.buttonLevels[key] = 0 }
+            } else if starting && s.preparationClock < 2.5 {
+                for lamp in CabLamp.allCases { cab.lampLevels[lamp.rawValue] = 1 }
+            } else if !live {
+                cab.lampLevels[CabLamp.lineVoltage.rawValue] = 0
+            }
+        }
         cab.lampLevels[CabLamp.lineVoltage.rawValue] = 1
         cab.lampLevels[CabLamp.doors.rawValue] = s.doors.isClosed ? 0 : 1
         cab.lampLevels[CabLamp.brake.rawValue] = s.brakeCylinder > 0.25 ? 1 : 0
         cab.lampLevels[CabLamp.emergency.rawValue] = (s.emergencyActive || driverEmergency) ? 1 : 0
         cab.lampLevels[CabLamp.vigilance.rawValue] = s.vigilanceAlarm ? flash : 0
-        cab.lampLevels[CabLamp.overspeed.rawValue] = s.overspeed ? flash : 0
+        cab.lampLevels[CabLamp.overspeed.rawValue] = s.overspeed || s.curveWarning ? flash : 0
         cab.lampLevels[CabLamp.autopilot.rawValue] = s.autopilot ? 1 : 0
         cab.lampLevels[CabLamp.departure.rawValue] = s.departureReady ? 1 : 0
 
@@ -664,9 +864,56 @@ final class Game {
         cab.buttonLevels[.vigilance] = s.vigilanceAlarm ? flash : 0
         // The page keys are backlit all the time.
         for key in [CabControlID.technicalPrevious, .technicalNext, .servicePrevious, .serviceNext] { cab.buttonLevels[key] = 0.05 }
+        // The radio: the call button flashes while the control centre rings and stays lit through a call;
+        // the acknowledge button flashes while a written instruction waits.
+        switch s.link.voice {
+        case .standby: cab.buttonLevels[.radioCall] = 0.04
+        case .ringing: cab.buttonLevels[.radioCall] = flash
+        case .calling, .talking: cab.buttonLevels[.radioCall] = 0.8
+        }
+        cab.buttonLevels[.radioAcknowledge] = s.link.unacknowledged > 0 ? flash : 0.03
+        cab.buttonLevels[.radioEmergency] = 0.05
+        // The breakers' button is lit while they are closed, and flashes when it is waiting to be pressed.
+        cab.buttonLevels[.breakers] = s.preparation == .breakers ? flash : (live ? 0.45 : 0)
 
         cab.systems = s.systems
+        cab.link = s.link
+        cab.showCarNumber(s.systems.rame.cars[0])
+
+        // The instrument display, each figure rounded to the step it shows.
+        var dash = CabDash.Data()
+        dash.speed = (cab.speedKmh * 4).rounded() / 4
+        dash.limit = Int((s.speedLimit(line: line) * 3.6).rounded())
+        dash.lineSpeed = Int((line.lineSpeed * 3.6).rounded())
+        dash.mainReservoir = (Float(s.mainReservoir) * 20).rounded() / 20
+        dash.brakeCylinder = (Float(s.brakeCylinder) * 20).rounded() / 20
+        dash.current = (Float(s.current) / 5).rounded() * 5
+        dash.voltage = (Float(s.systems.supply.voltage) / 2).rounded() * 2
+        dash.breakersOpen = !live
+        dash.mode = (DrivingMode(rawValue: cab.mode) ?? .manual).code
+        dash.automatic = s.autopilot
+        dash.notch = Game.notchLabel(cab.leverNotch)
+        dash.emergency = s.emergencyActive || driverEmergency
+        // The displays of a train being put into service: dark, then starting, a step of a tenth at a time.
+        let boot: Int? = asleep ? 0 : (starting ? max(1, Int(s.preparationClock / Session.startingTime * 10) * 10) : nil)
+        dash.boot = boot
+        dash.controlled = s.underControl
+        if let room = s.authorityRoom, let ceiling = s.permittedSpeed {
+            dash.permitted = Int((ceiling * 3.6).rounded(.down))
+            dash.room = s.link.authority?.limit == .horizon ? nil : Int(max(room, 0) / 10) * 10
+        }
+        cab.dash = dash
+
         var d = CabDisplayData()
+        d.boot = boot
+        if let step = s.preparation, boot == nil {
+            d.preparation = step.rawValue
+            if step == .charging {
+                d.preparationNote = String(format: "%.1f / %.1f bar", (s.mainReservoir * 10).rounded(.down) / 10, Session.workingPressure).replacingOccurrences(of: ".", with: ",")
+            } else if step == .radioCheck {
+                d.preparationNote = s.link.voice == .standby ? "" : (s.link.voice == .calling ? "APPEL EN COURS" : "EN COMMUNICATION")
+            }
+        }
         d.technicalPage = cab.technicalPage
         d.servicePage = cab.servicePage
         d.refresh = Int(time * 3.3)
@@ -692,8 +939,10 @@ final class Game {
             d.message = "FREINAGE D'URGENCE"
         } else if s.overspeed {
             d.message = "SURVITESSE"
-        } else if s.heldAtSignal {
-            d.message = "ATTENTE SIGNAL"
+        } else if s.curveWarning {
+            d.message = "FREINEZ · FIN D'AUTORISATION"
+        } else if s.heldAtPlatform {
+            d.message = "RETENUE À QUAI"
         } else if s.autopilot {
             d.message = mode == .automatic ? "CONDUITE AUTO" : "PILOTAGE AUTO"
         } else if cab.reverser != 2 && s.train.isStopped {
@@ -766,10 +1015,16 @@ final class Game {
         hud.set(\.deviation, Int(s.scheduleDeviation.rounded()))
         hud.set(\.clock, Game.clockString(s.clock))
         hud.set(\.notch, Game.notchLabel(cab?.leverNotch ?? 0))
-        if let next = s.signalling.next(after: s.train.position) {
+        if let room = s.authorityRoom {
+            // Under CBTC the driver is shown the end of the movement authority, to the nearest ten metres.
+            hud.set(\.signal, nil)
+            hud.set(\.authority, s.link.authority?.limit == .horizon ? -1 : Int(max(room, 0) / 10) * 10)
+        } else if let next = s.signalling.next(after: s.train.position) {
+            hud.set(\.authority, nil)
             hud.set(\.signal, next.aspect)
             hud.set(\.signalDistance, Int(next.spec.position - s.train.position))
         } else {
+            hud.set(\.authority, nil)
             hud.set(\.signal, nil)
         }
         hud.set(\.score, s.score.total)
@@ -818,7 +1073,7 @@ final class Game {
 
         let direction = session.direction
         let pose = carPose()
-        let cameraPosition = pose.origin + DVec3(pose.rotation * CabFrame.eye)
+        let cameraPosition = pose.origin + DVec3(pose.rotation * (CabFrame.eye + view.lean))
         // A faint vibration that grows with speed.
         let v = Float(abs(session.train.speed))
         var shake = Vec3.zero
@@ -838,8 +1093,8 @@ final class Game {
         // The world builds itself round the train: a little more than is drawn, so that the lights of what
         // lies just beyond reach the last chunks in view. Signals built this frame take their aspects at once.
         if world.prepare(from: near - Game.lightReach, to: far + Game.lightReach) {
-            world.applySignals(session.signalling.aspects, direction: direction)
-            world.applySignals(session.oncoming.signalling.aspects, direction: direction.opposite)
+            world.applySignals(session.signalling, direction: direction)
+            world.applySignals(session.oncoming.signalling, direction: direction.opposite)
         }
         let range = world.chunkRange(from: near, to: far)
         scene.worldDraws.reserveCapacity(range.count + 16)
@@ -865,7 +1120,8 @@ final class Game {
             }
             scene.sprites.append(SpriteInstance(positionRadius: Vec4(rel, light.glareRadius), color: Vec4(light.color * strength, 1.6)))
         }
-        if cab?.headlights ?? true {
+        // A stabled train shows no lights.
+        if cab?.headlights ?? true, session.preparation != .asleep {
             let forward = -pose.rotation.columns.2
             let aim = simd_normalize(forward - pose.rotation.columns.1 * 0.035)
             for x in [Float(-0.74), 0.74] {
@@ -876,7 +1132,9 @@ final class Game {
             }
         }
 
-        addTraffic(to: &scene, eye: eye, ownChainage: s)
+        // A study of the figures stands across both tracks: no train is drawn through it.
+        if crowd?.study == nil { addTraffic(to: &scene, eye: eye, ownChainage: s) }
+        crowd?.draw(into: &scene, eye: eye, world: world, line: line, around: s)
 
         scene.materials = materials.materials
         let ambient = world.ambient(at: s)
@@ -926,6 +1184,23 @@ final class Game {
                     let ambient = world.ambient(at: carChainage)
                     let mesh = index == 0 || last ? stock.cabCar : stock.middleCar
                     scene.worldDraws.append(DrawItem(mesh: mesh, model: model, space: SPACE_WORLD, lights: lights, ambient: ambient))
+                    // The door leaves: those of the platform side, which is the train's right, slide apart
+                    // as its doors open. The last car is turned end for end, so its own left is that side.
+                    let slide = Float(train.doors) * RollingStock.leafTravel
+                    var rightLeaves: [InstanceData] = [], leftLeaves: [InstanceData] = []
+                    for centre in RollingStock.doorCentres {
+                        for right in [true, false] {
+                            let open = right != last ? slide : 0
+                            for z in [centre - RollingStock.leafWidth - open, centre + open] {
+                                let leaf = InstanceData(model: model * Mat4.translation(0, 0, z), tint: Vec4(1, 1, 1, 1), misc: .zero)
+                                if right { rightLeaves.append(leaf) } else { leftLeaves.append(leaf) }
+                            }
+                        }
+                    }
+                    scene.worldDraws.append(DrawItem(mesh: stock.rightLeaf, model: .identity, space: SPACE_WORLD, lights: lights, ambient: ambient,
+                                                     instances: rightLeaves))
+                    scene.worldDraws.append(DrawItem(mesh: stock.leftLeaf, model: .identity, space: SPACE_WORLD, lights: lights, ambient: ambient,
+                                                     instances: leftLeaves))
                     if index == 0 || last {
                         let tint = index == 0 ? Vec4(1.0, 0.93, 0.82, 1) : Vec4(1.0, 0.02, 0.01, 0.12)
                         scene.worldDraws.append(DrawItem(mesh: stock.lamps, model: model, space: SPACE_WORLD, lights: lights, ambient: ambient, tint: tint))
@@ -962,12 +1237,29 @@ extension Game {
         }
         if arguments.contains("--no-cab") { showCab = false }
         let direction: Direction = value("--dir") == "reverse" ? .reverse : .forward
+        if let study = value("--figures").flatMap({ Int($0) }) {
+            crowd?.study = study
+            crowd?.studyDirection = direction
+        }
         let station = value("--station").flatMap { Int($0) } ?? 0
-        startRun(direction: direction, difficulty: .standard, startStation: station, seed: 21)
+        let prepare = arguments.contains("--prepare")
+        startRun(direction: direction, difficulty: .standard, startStation: station, seed: 21, prepare: prepare)
+        // A train being put into service, woken at once; or put into service by the game itself.
+        if arguments.contains("--wake") { cab?.inService = true }
+        demonstratesPreparation = arguments.contains("--demonstrate")
+        // A service begins with the train signing in to the network, which takes it some six seconds, and
+        // until then it is on the lineside signals. A picture is of a train in its ordinary state: it is
+        // given that time at its platform first, unless it is the putting into service that is to be shown.
+        if !prepare {
+            for _ in 0..<(8 * 30) { session.step(dt: 1.0 / 30.0, input: DriverInput(), line: line) }
+            session.events.removeAll()
+        }
         hud.toasts = []
         if let offset = value("--offset").flatMap({ Double($0) }) { session.debugMove(by: offset) }
         if let u = value("--u").flatMap({ Double($0) }) { session.debugMove(to: u) }
         if let speed = value("--speed").flatMap({ Double($0) }) { session.debugSetSpeed(speed / 3.6) }
+        // Wherever it has been put, it holds the movement authority for that place.
+        session.debugRenewAuthority()
         if let yaw = value("--yaw").flatMap({ Float($0) }) { view.yaw = radians(yaw) }
         if let pitch = value("--pitch").flatMap({ Float($0) }) { view.pitch = radians(pitch) }
         if let fov = value("--fov").flatMap({ Float($0) }) { view.fov = radians(fov) }
@@ -986,15 +1278,23 @@ extension Game {
         }
         guard let cab else { return }
         if let passengers = value("--pax").flatMap({ Int($0) }) { session.debugSetPassengers(passengers) }
+        if let name = value("--fault"), let fault = PCCLink.Fault.allCases.first(where: { String(describing: $0) == name }) {
+            session.debugFault(fault, for: 120)
+        }
         if let page = value("--tech").flatMap({ Int($0) }).flatMap({ TechnicalPage(rawValue: $0) }) { cab.technicalPage = page }
         if let page = value("--svc").flatMap({ Int($0) }).flatMap({ ServicePage(rawValue: $0) }) { cab.servicePage = page }
         if let mode = value("--mode").flatMap({ Int($0) }) { cab.mode = clamp(mode, 0, 2) }
         if arguments.contains("--cab-light") { cab.cabLight = true }
+        if arguments.contains("--dials") { cab.instruments = .dials }
+        if let name = value("--look"), let id = CabControlID.allCases.first(where: { String(describing: $0) == name }) {
+            toggleFocus(id)
+            view = viewTarget
+        }
         if arguments.contains("--no-headlights") { cab.headlights = false }
         if let n = value("--notch").flatMap({ Int($0) }) { cab.setNotch(n) }
         if let p = value("--panel").flatMap({ Int($0) }) { cab.panelLight = p }
-        world.applySignals(session.signalling.aspects, direction: session.direction)
-        world.applySignals(session.oncoming.signalling.aspects, direction: session.direction.opposite)
+        world.applySignals(session.signalling, direction: session.direction)
+        world.applySignals(session.oncoming.signalling, direction: session.direction.opposite)
         syncCabFromSession(snap: true)
         paused = arguments.contains("--frozen")
     }

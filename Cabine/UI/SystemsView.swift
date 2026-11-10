@@ -12,7 +12,7 @@ import Charts
 
 /// The systems the window can show, in sidebar order.
 enum SystemsSection: String, CaseIterable, Identifiable, Hashable {
-    case overview, supply, traction, braking, air, doors, auxiliaries, running, passengers, energy, journal
+    case overview, supply, traction, braking, air, doors, auxiliaries, running, passengers, energy, network, journal
 
     var id: SystemsSection { self }
 
@@ -28,6 +28,7 @@ enum SystemsSection: String, CaseIterable, Identifiable, Hashable {
         case .running: "Running Gear"
         case .passengers: "Passengers and Comfort"
         case .energy: "Energy and Statistics"
+        case .network: "Network"
         case .journal: "Journal"
         }
     }
@@ -44,6 +45,7 @@ enum SystemsSection: String, CaseIterable, Identifiable, Hashable {
         case .running: "circle.circle"
         case .passengers: "person.3.fill"
         case .energy: "chart.bar.xaxis"
+        case .network: "antenna.radiowaves.left.and.right"
         case .journal: "list.bullet.rectangle"
         }
     }
@@ -94,7 +96,7 @@ extension TrainSystems.EventKind {
     /// The event in the reader's language (the cab's own journal page is in French).
     var title: String {
         switch self {
-        case .inService: String(localized: "Train put into service")
+        case let .inService(rame): String(localized: "Rame \(String(format: "%02d", rame)) put into service")
         case let .compressorStarted(car): String(localized: "Compressor \(Rame.cars[car].name) started")
         case let .compressorStopped(car): String(localized: "Compressor \(Rame.cars[car].name) stopped")
         case let .doorsOpened(side): side == .right ? String(localized: "Doors opened on the right") : String(localized: "Doors opened on the left")
@@ -107,14 +109,62 @@ extension TrainSystems.EventKind {
         case let .automaticDriving(engaged): engaged ? String(localized: "Automatic driving engaged") : String(localized: "Driver took control")
         case let .departure(station): String(localized: "Departed \(station)")
         case let .arrival(station): String(localized: "Arrived at \(station)")
+        case let .link(event): event.title
+        case let .prepared(step): String(localized: step.done)
         }
     }
 
     var tint: Color {
         switch self {
         case .emergencyBrake, .lowLineVoltage: .red
+        case let .link(event) where event.isAlarm: .red
+        case let .link(event) where event.isCaution: .orange
         case .rheostaticBraking: .orange
         default: .primary
+        }
+    }
+}
+
+extension PCCLink.Event {
+    /// The event in the reader's language.
+    var title: String {
+        switch self {
+        case let .cellHeard(accessPoint): String(localized: "Network: access point \(accessPoint) heard, synchronising")
+        case .authenticating: String(localized: "Network: authenticating (802.1X)")
+        case .authenticated: String(localized: "Network: authentication accepted")
+        case let .admitted(network): String(localized: "Network: admission control passed, signalling network \(network)")
+        case let .routed(paths): String(localized: "Network: on-board router ready, \(paths) radio paths")
+        case .tunnelOpened: String(localized: "Network: encrypted tunnel opened")
+        case let .zoneSession(zone): String(localized: "Network: session opened with zone controller \(zone + 1)")
+        case .registered: String(localized: "Network: train registered with the control centre")
+        case let .discovered(rames): String(localized: "Network: traffic picture received, \(rames) other trains")
+        case let .zoneTransfer(from, to): String(localized: "Network: handed from zone controller \(from + 1) to \(to + 1)")
+        case .reauthenticated: String(localized: "Network: authentication renewed")
+        case .keysRenewed: String(localized: "Network: tunnel keys renewed")
+        case .lost: String(localized: "Network: radio link lost")
+        case .restored: String(localized: "Network: radio link restored")
+        case let .fault(fault):
+            switch fault {
+            case .accessPoint: String(localized: "Network: access point out of service, one radio only")
+            case .interference: String(localized: "Network: interference, messages being lost")
+            case .zoneController: String(localized: "Network: zone controller changing over to its standby")
+            case .supervision: String(localized: "Network: supervision at the control centre not answering")
+            case .tunnel: String(localized: "Network: tunnel keys not renewed, tunnel closed")
+            case .cell: String(localized: "Network: radio cell silent")
+            }
+        case let .faultCleared(fault):
+            switch fault {
+            case .accessPoint: String(localized: "Network: both radios carrying again")
+            case .interference: String(localized: "Network: interference over")
+            case .zoneController: String(localized: "Network: standby zone controller has the train")
+            case .supervision: String(localized: "Network: supervision answering again")
+            case .tunnel: String(localized: "Network: encrypted tunnel reopened")
+            case .cell: String(localized: "Network: radio cell heard again")
+            }
+        case .authorityExpired: String(localized: "Network: movement authority expired")
+        case .authorityRenewed: String(localized: "Network: movement authority renewed")
+        case .ringing: String(localized: "Radio: the control centre is calling")
+        case let .said(word, _): String(localized: word.gist)
         }
     }
 }
@@ -316,12 +366,12 @@ struct SystemsView: View {
             let section = model.systemsSection ?? .overview
             if let game = model.game, model.isServiceActive, let systems = game.systems.snapshot {
                 ScrollView {
-                    SystemsPane(section: section, systems: systems) { model.systemsSection = $0 }
+                    SystemsPane(section: section, systems: systems, link: game.systems.link) { model.systemsSection = $0 }
                         .padding(20)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .navigationTitle(Text(section.title))
-                .navigationSubtitle(Text("Rame \(Rame.number) · \(Rame.designation)"))
+                .navigationSubtitle(Text("Rame \(systems.rame.label) · \(Rame.designation)"))
             } else {
                 ContentUnavailableView("No Train in Service", systemImage: "train.side.front.car",
                                        description: Text("Start a service to follow what the train's systems are doing."))
@@ -335,12 +385,13 @@ struct SystemsView: View {
 private struct SystemsPane: View {
     let section: SystemsSection
     let systems: TrainSystems
+    let link: PCCLink?
     let select: (SystemsSection) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             switch section {
-            case .overview: OverviewPane(s: systems, select: select)
+            case .overview: OverviewPane(s: systems, link: link, select: select)
             case .supply: SupplyPane(s: systems)
             case .traction: TractionPane(s: systems)
             case .braking: BrakingPane(s: systems)
@@ -350,6 +401,7 @@ private struct SystemsPane: View {
             case .running: RunningPane(s: systems)
             case .passengers: PassengersPane(s: systems)
             case .energy: EnergyPane(s: systems)
+            case .network: NetworkPane(s: systems, link: link)
             case .journal: JournalPane(s: systems)
             }
         }
@@ -360,6 +412,7 @@ private struct SystemsPane: View {
 
 private struct OverviewPane: View {
     let s: TrainSystems
+    let link: PCCLink?
     let select: (SystemsSection) -> Void
 
     var body: some View {
@@ -431,6 +484,13 @@ private struct OverviewPane: View {
             return .init(tint: .green, lines: [
                 String(localized: "\(figure(s.consumption, 2)) kWh/km net"),
                 String(localized: "\(figure(s.regenerationRate * 100)) % returned to the line")
+            ])
+        case .network:
+            guard let link else { return .init(tint: .secondary, lines: []) }
+            let dropped = link.counters.dropped
+            return .init(tint: link.state == .established ? .green : (link.state == .lost ? .red : .orange), lines: [
+                link.state.title,
+                link.isUp ? String(localized: "\(figure(link.counters.success * 100, 2)) % through, \(figure(Double(dropped))) lost") : ""
             ])
         case .journal:
             return .init(tint: .green, lines: [s.journal.last?.kind.title ?? "", String(localized: "Entries: \(s.journal.count)")])
@@ -511,6 +571,11 @@ private struct CarCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            // The number painted on the car: it changes with the set that works the service.
+            Text(verbatim: s.rame.cars[car])
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Car number \(s.rame.cars[car])")
             Meter(fraction: load, tint: load >= 1 ? .red : (load >= 0.75 ? .orange : .green))
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 3) {
                 GridRow {
@@ -924,18 +989,19 @@ private struct PassengersPane: View {
             }
         }
         Panel(title: "By Car") {
-            Sheet(columns: ["Car", "Passengers", "Load (%)", "Mass (t)", "Saloon (°C)", "Ventilation"],
+            Sheet(columns: ["Car", "Number", "Passengers", "Places", "Load (%)", "Mass (t)", "Saloon (°C)", "Ventilation"],
                   rows: Rame.cars.indices.map { car in
                       let load = s.load(ofCar: car)
                       let saloon = s.saloons[car]
                       let fans = saloon.ventilation == 2 ? String(localized: "High") : (saloon.ventilation == 1 ? String(localized: "Low") : String(localized: "Stopped"))
-                      return [.init(Rame.cars[car].name), .init(figure(saloon.passengers)),
+                      return [.init(Rame.cars[car].name), .init(s.rame.cars[car], .secondary), .init(figure(saloon.passengers)),
+                              .init(figure(Double(Rame.cars[car].capacity)), .secondary),
                               .init(figure(load * 100), load >= 1 ? .red : (load >= 0.75 ? .orange : .primary)),
                               .init(figure(s.mass(ofCar: car) / 1000, 1)),
                               .init(figure(saloon.temperature, 1), saloon.temperature > 28 ? .orange : .primary), .init(fans)]
                   })
         }
-        Text("The saloons are ventilated, not refrigerated: every passenger adds about a hundred watts, and the fans go to full speed when a car is warm or busy.")
+        Text("Passengers are counted car by car as they get in and out at each stop, and the load is that count over the car's places at four standing to the square metre. The saloons are ventilated, not refrigerated: every passenger adds about a hundred watts, and the fans go to full speed when a car is warm or busy.")
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -1036,16 +1102,156 @@ private struct JournalPane: View {
     }
 }
 
+// MARK: - Network
+
+extension PCCLink.State {
+    var title: String {
+        switch self {
+        case .searching: String(localized: "Looking for a cell")
+        case .signingIn: String(localized: "Signing in")
+        case .established: String(localized: "Link established")
+        case .degraded: String(localized: "Link degraded")
+        case .lost: String(localized: "Link lost")
+        }
+    }
+}
+
+extension PCCLink.Equipment {
+    func title(zone: Int) -> String {
+        switch self {
+        case .gateway: String(localized: "Security gateway")
+        case .authentication: String(localized: "Authentication server")
+        case .zoneController: String(localized: "Zone controller \(zone + 1)")
+        case .supervision: String(localized: "Supervision at the control centre")
+        case .time: String(localized: "Time server")
+        case .maintenance: String(localized: "Maintenance server")
+        }
+    }
+}
+
+extension PCCLink.FlowKind {
+    var title: String {
+        switch self {
+        case .location: String(localized: "Location report")
+        case .status: String(localized: "Train status")
+        case .authority: String(localized: "Movement authority")
+        case .lineData: String(localized: "Line data")
+        case .health: String(localized: "Health check")
+        case .regulation: String(localized: "Regulation orders")
+        }
+    }
+}
+
+/// The train's link to the control centre: the radios, how the train stands with the network, what it
+/// reaches at the wayside, and what has become of every message.
+private struct NetworkPane: View {
+    let s: TrainSystems
+    let link: PCCLink?
+
+    var body: some View {
+        if let link {
+            content(link)
+        } else {
+            Text("The link to the control centre opens when a service starts.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ l: PCCLink) -> some View {
+        let lost = l.state == .lost
+        Panel(title: "The Link") {
+            Tiles {
+                Readout(title: "State", value: l.state == .signingIn ? String(localized: "Signing in, step \(l.stepsDone + 1) of \(PCCLink.Step.allCases.count)") : l.state.title,
+                        tint: l.state == .established ? .green : (lost ? .red : .orange))
+                Readout(title: "Answers in", value: l.isUp ? figure(l.latency) : "—", unit: "ms", tint: l.latency > 150 ? .orange : .primary)
+                Readout(title: "Messages lost", value: l.isUp ? figure(l.loss * 100, 1) : "—", unit: "%", tint: l.loss > 0.01 ? .orange : .primary)
+                Readout(title: "Sent", value: figure(l.uplinkRate / 1000, 1), unit: "kbit/s")
+                Readout(title: "Received", value: figure(l.downlinkRate / 1000, 1), unit: "kbit/s")
+            }
+        }
+        Panel(title: "Radios") {
+            Sheet(columns: ["Radio", "Access point", "Level (dBm)", "Cell", "Channel (MHz)"],
+                  rows: [(String(localized: "Front"), l.front), (String(localized: "Rear"), l.rear)].map { name, radio in
+                      [.init(name), .init(radio.attached ? String(format: "%03d", radio.accessPoint) : "—"),
+                       .init(radio.attached ? figure(radio.level) : "—", !radio.attached ? .red : (radio.level >= PCCLink.plannedLevel ? .primary : .orange)),
+                       .init(String(format: "%02d", l.cell + 1)), .init(figure(l.channel, 1))]
+                  })
+        }
+        Panel(title: "Access and Security") {
+            Sheet(columns: ["Step", "State", "Detail"], rows: access(l))
+        }
+        Panel(title: "Wayside Equipment") {
+            Sheet(columns: ["Equipment", "Address", "Answers in (ms)"],
+                  rows: PCCLink.Equipment.allCases.map { equipment in
+                      let answer = l.answer(of: equipment)
+                      return [.init(equipment.title(zone: l.zone)), .init(l.address(of: equipment), .secondary),
+                              .init(answer.map { figure($0) } ?? (lost ? String(localized: "Unreachable") : "—"), lost ? .red : .primary)]
+                  })
+        }
+        Panel(title: "Messages Since Signing In") {
+            let n = l.counters
+            Tiles {
+                Readout(title: "Sent", value: figure(Double(n.sent)))
+                Readout(title: "Acknowledged", value: figure(Double(n.acknowledged)))
+                Readout(title: "Received", value: figure(Double(n.received)))
+                Readout(title: "Lost", value: figure(Double(n.sent - n.acknowledged + n.missed)), tint: n.sent - n.acknowledged + n.missed > 0 ? .orange : .primary)
+                Readout(title: "Rejected", value: figure(Double(n.rejected)), tint: n.rejected > 0 ? .orange : .primary)
+                Readout(title: "Delivered", value: n.sent + n.received > 0 ? figure(n.success * 100, 2) : "—", unit: "%", tint: n.success < 0.99 ? .orange : .green)
+            }
+            Tiles {
+                Readout(title: "Cell changes", value: figure(Double(n.cellChanges)))
+                Readout(title: "Zone transfers", value: figure(Double(n.zoneTransfers)))
+                Readout(title: "Changes of radio", value: figure(Double(l.access.changes)))
+                Readout(title: "Other trains known", value: l.isUp ? figure(Double(l.others.count)) : "—")
+            }
+        }
+        Panel(title: "What Is Exchanged") {
+            Sheet(columns: ["Flow", "Direction", "Every (ms)", "Messages"],
+                  rows: l.flows.map { flow in
+                      [.init(flow.kind.title), .init(flow.kind.isUplink ? String(localized: "Train to wayside") : String(localized: "Wayside to train"), .secondary),
+                       .init(flow.kind.period.map { figure($0 * 1000) } ?? "—"), .init(figure(Double(flow.frames)))]
+                  })
+        }
+        Text("The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand.")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One row for each thing the network grants the train: what it is, whether it has it, and the detail.
+    private func access(_ l: PCCLink) -> [[Sheet.Cell]] {
+        func state(_ granted: Bool, _ step: PCCLink.Step, _ done: String) -> Sheet.Cell {
+            if l.state == .lost { return .init(String(localized: "Suspended"), .red) }
+            if granted { return .init(done, .green) }
+            return l.step == step ? .init(String(localized: "In progress"), .orange) : .init("—", .secondary)
+        }
+        let a = l.access, n = l.counters
+        return [
+            [.init(String(localized: "Authentication (802.1X)")), state(a.authenticated, .authentication, String(localized: "Accepted")),
+             .init(a.authenticated ? String(localized: "Certificate of rame \(s.rame.label), to be renewed in \(duration(a.reauthentication))") : "", .secondary)],
+            [.init(String(localized: "Admission control")), state(a.admitted, .admission, String(localized: "Admitted")),
+             .init(a.admitted ? String(localized: "Signalling network \(PCCLink.signallingNetwork)") : "", .secondary)],
+            [.init(String(localized: "On-board router")), state(a.routed, .routing, String(localized: "Ready")),
+             .init(a.routed ? (a.byFront ? String(localized: "\(l.address), sending by the front radio") : String(localized: "\(l.address), sending by the rear radio")) : "", .secondary)],
+            [.init(String(localized: "Encrypted tunnel")), state(a.tunnelled, .tunnel, String(localized: "Open")),
+             .init(a.tunnelled ? String(localized: "Keys to be renewed in \(duration(a.keys))") : "", .secondary)],
+            [.init(String(localized: "Message checks")), state(l.isUp, .zone, String(localized: "Active")),
+             .init(l.isUp ? (n.rejected == 0 ? String(localized: "No message rejected") : String(localized: "\(figure(Double(n.rejected))) rejected")) : "", n.rejected > 0 ? .orange : .secondary)]
+        ]
+    }
+}
+
 // MARK: - Development aid
 
 extension SystemsView {
     /// Renders every pane to a PNG file without opening a window, to check the layouts against real figures.
     /// Returns the number of files written.
     @MainActor
-    static func writePanes(for systems: TrainSystems, to directory: URL, width: CGFloat = 940) -> Int {
+    static func writePanes(for systems: TrainSystems, link: PCCLink? = nil, to directory: URL, width: CGFloat = 940) -> Int {
         var written = 0
         for section in SystemsSection.allCases {
-            let pane = SystemsPane(section: section, systems: systems) { _ in }
+            let pane = SystemsPane(section: section, systems: systems, link: link) { _ in }
                 .padding(20)
                 .frame(width: width, alignment: .topLeading)
                 .background(Color(nsColor: .windowBackgroundColor))

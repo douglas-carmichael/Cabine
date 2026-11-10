@@ -103,6 +103,16 @@ struct StartPanel: View {
                                 .frame(minHeight: 34, alignment: .top)
                         }
                     }
+                    GridRow {
+                        Text("Train")
+                        VStack(alignment: .leading, spacing: 6) {
+                            Toggle("Put the train into service myself", isOn: $model.prepareTrain)
+                            Text("The train is found stabled at the platform. You wake it, close its breakers, wait for its air, test its brakes and call the control centre, with each step told as you come to it.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
                 .onChange(of: model.direction) { _, _ in model.startStation = 0 }
 

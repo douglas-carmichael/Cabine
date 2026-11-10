@@ -39,6 +39,8 @@ struct TrainSystems: Sendable {
         var resistance = 0.0
         var curveDrag = 0.0
         var passengers = 0
+        /// The passengers in each car, leading car first: whole people, as the session counts them in and out.
+        var carPassengers: [Int] = []
         var doors = DoorState()
         /// Curvature of the track under the train, 1/m.
         var curvature = 0.0
@@ -51,6 +53,19 @@ struct TrainSystems: Sendable {
         var horn = false
         var headlights = true
         var cabLight = false
+        /// How far the train has been put into service.
+        var power = Power.live
+    }
+
+    /// How far a train has been put into service.
+    enum Power: Sendable {
+        /// Stabled: nothing runs but what the batteries keep alive.
+        case asleep
+        /// The batteries feed the control circuits and the cab; the line breakers are open, so nothing
+        /// that runs off the line does: no converters, no compressors, no ventilation.
+        case battery
+        /// The line breakers are closed and everything runs.
+        case live
     }
 
     // MARK: Parts
@@ -317,7 +332,7 @@ struct TrainSystems: Sendable {
     }
 
     enum EventKind: Sendable, Equatable {
-        case inService
+        case inService(rame: Int)
         case compressorStarted(car: Int)
         case compressorStopped(car: Int)
         case doorsOpened(DoorSide)
@@ -330,6 +345,10 @@ struct TrainSystems: Sendable {
         case automaticDriving(engaged: Bool)
         case departure(station: String)
         case arrival(station: String)
+        /// A step of the train's signing in to the network, or something that has happened to its link since.
+        case link(PCCLink.Event)
+        /// A step of putting the train into service is done.
+        case prepared(Session.Preparation)
     }
 
     struct Event: Sendable, Identifiable {
@@ -364,8 +383,10 @@ struct TrainSystems: Sendable {
     private(set) var journal: [Event] = []
     /// Air around the train, °C.
     private(set) var ambient = 21.5
+    /// The set this is: its number, the numbers on its cars and what it had run when the service began.
+    let rame: RameIdentity
     /// km on the set when the service began.
-    let odometerAtStart: Double
+    var odometerAtStart: Double { rame.odometer }
     /// Total draw of the auxiliaries at the line, W.
     private(set) var auxiliaryPower = 0.0
     /// What the cab's instruments read: brake cylinder of the leading car and traction current of the leading motor car.
@@ -379,8 +400,6 @@ struct TrainSystems: Sendable {
     private var sampleTime = 0.0
     private var sampleCount = 0
     private var eventCount = 0
-    private var seating: [Double]
-    private var seatedFor = -1
     private var lastDoorPhase = DoorPhase.closed
     private var sinceBraking = 10.0
     private var wasEmergency = false
@@ -397,9 +416,11 @@ struct TrainSystems: Sendable {
     ///   - substations: where the line is fed, as distances along it.
     ///   - clock: time of day the service begins, seconds.
     ///   - seed: gives every tyre, door and meter its own history.
-    init(substations: [Double], clock: Double, seed: UInt64) {
+    ///   - rame: the set that works the service.
+    init(substations: [Double], clock: Double, seed: UInt64, rame: RameIdentity) {
         self.substations = substations.sorted()
         self.clock = clock
+        self.rame = rame
         var random = SeededRandom(seed &+ 0x21)
         // A set that has been out since the start of the morning peak: warm, not hot.
         traction = Rame.motorCars.map { car in
@@ -441,16 +462,8 @@ struct TrainSystems: Sendable {
                              shoeThickness: random.rangeDouble(14, Rame.newShoe - 2))
             }
         }
-        odometerAtStart = (2_380_000 + random.rangeDouble(0, 90_000)).rounded()
-        seating = TrainSystems.evenSeating
-        record(.inService)
+        record(.inService(rame: rame.number))
     }
-
-    /// Share of the passengers in each car when they spread out evenly: the end cars lose floor to the cabs.
-    private static let evenSeating: [Double] = {
-        let total = Double(Rame.cars.reduce(0) { $0 + $1.capacity })
-        return Rame.cars.map { Double($0.capacity) / total }
-    }()
 
     // MARK: Readings
 
@@ -496,6 +509,20 @@ struct TrainSystems: Sendable {
         energy.drawn > 1 ? energy.returned / energy.drawn : 0
     }
 
+    /// Leaves the train as one that has stood out of service: its air leaked down, its batteries part used.
+    mutating func stable() {
+        air.mainReservoir = 5.1
+        for i in air.compressors.indices { air.compressors[i].running = false }
+        for i in batteries.indices { batteries[i].charge = 0.86 }
+    }
+
+    /// For tools that put a train on the move: its brakes are off, as they would be by the time it had
+    /// got up to that speed, where a train just placed would still show the brake that held it at rest.
+    mutating func debugReleaseBrakes() {
+        for car in brakes.indices { brakes[car].cylinder = 0 }
+        cabCylinder = 0
+    }
+
     /// Adds a line to the journal.
     mutating func record(_ kind: EventKind) {
         eventCount += 1
@@ -533,7 +560,7 @@ struct TrainSystems: Sendable {
         // Tunnels run warmer than stations.
         ambient += (lerp(24.5, 21.0, x.inStation) - ambient) * damp(0.15, dt)
 
-        seat(x.passengers, dt: dt)
+        seat(x)
         let total = mass
         let inertia = total * Rame.rotatingMass
 
@@ -732,22 +759,15 @@ struct TrainSystems: Sendable {
 
     // MARK: Passengers
 
-    /// Passengers do not spread evenly: where they stand changes at every stop, and they shuffle along afterwards.
-    private mutating func seat(_ passengers: Int, dt: Double) {
-        if passengers != seatedFor {
-            seatedFor = passengers
-            // A different crowd pattern for each new headcount, repeatable from run to run.
-            var random = SeededRandom(UInt64(passengers) &* 2_654_435_761 &+ UInt64(eventCount))
-            var shares = TrainSystems.evenSeating.map { $0 * random.rangeDouble(0.78, 1.22) }
-            let sum = shares.reduce(0, +)
-            for i in shares.indices { shares[i] /= sum }
-            seating = shares
-        }
-        let k = damp(0.5, dt)
-        for car in saloons.indices {
-            // Nobody stands where there is no room left.
-            let wanted = min(seating[car] * Double(passengers), Double(Rame.cars[car].capacity) * 1.25)
-            saloons[car].passengers += (wanted - saloons[car].passengers) * k
+    /// Each saloon holds the passengers the session counts in that car: those who got in by its doors, less
+    /// those who got out, give or take the few who have walked through from the next car since. Without a
+    /// count for each car, the train's passengers are shared out by the room each car has.
+    private mutating func seat(_ x: Input) {
+        if x.carPassengers.count == saloons.count {
+            for car in saloons.indices { saloons[car].passengers = Double(x.carPassengers[car]) }
+        } else {
+            let places = Double(Rame.cars.reduce(0) { $0 + $1.capacity })
+            for car in saloons.indices { saloons[car].passengers = Double(x.passengers) * Double(Rame.cars[car].capacity) / places }
         }
     }
 
@@ -882,6 +902,21 @@ struct TrainSystems: Sendable {
         if x.cabLight { dc += 60 }
 
         auxiliaryPower = 0
+        guard x.power == .live else {
+            // Off the line: the converters carry nothing, and the batteries feed what is awake.
+            let drain = x.power == .asleep ? 3.0 : 38.0 + (x.headlights ? 4.4 : 0) + (x.cabLight ? 0.8 : 0)
+            for i in converters.indices {
+                converters[i].acLoad = 0
+                converters[i].dcLoad = 0
+                converters[i].inputCurrent = 0
+                converters[i].temperature += (ambient + 2 - converters[i].temperature) * damp(1.0 / 240, dt)
+                batteries[i].current = -drain
+                batteries[i].charge = max(0, batteries[i].charge - drain * dt / (Rame.batteryCapacity * 3600))
+                batteries[i].voltage = 74.5 + 3 * batteries[i].charge - 0.03 * drain
+                batteries[i].temperature += (ambient + 2.5 - batteries[i].temperature) * damp(1.0 / 900, dt)
+            }
+            return
+        }
         for i in converters.indices {
             var load = ac / Double(converters.count)
             if air.compressors[i].running { load += 15_000 }
@@ -918,8 +953,13 @@ struct TrainSystems: Sendable {
 
         let lead = air.compressors.firstIndex { $0.lead } ?? 0
         let lag = lead == 0 ? 1 : 0
-        if p < Rame.compressorCutIn.lead { startCompressor(lead) }
-        if p < Rame.compressorCutIn.lag { startCompressor(lag) }
+        // The compressors run off the converters: with the line breakers open there is nothing to run them.
+        if x.power == .live {
+            if p < Rame.compressorCutIn.lead { startCompressor(lead) }
+            if p < Rame.compressorCutIn.lag { startCompressor(lag) }
+        } else {
+            for i in air.compressors.indices { air.compressors[i].running = false }
+        }
         if p >= Rame.compressorCutOut && compressorRunning {
             for i in air.compressors.indices where air.compressors[i].running {
                 air.compressors[i].running = false

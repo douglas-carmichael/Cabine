@@ -141,36 +141,61 @@ struct CabArt {
 
     /// Engraved plate. `size` in metres; the texture is drawn at `pixelsPerMetre`.
     func faceplate(size: Vec2, items: [PlateItem], background: UInt32 = CabArt.plateBackground, pixelsPerMetre: Float = 2600, label: String) -> TextureID {
-        let w = max(32, Int((size.x * pixelsPerMetre).rounded())), h = max(32, Int((size.y * pixelsPerMetre).rounded()))
+        let pixels = CabArt.platePixels(size: size, pixelsPerMetre: pixelsPerMetre)
+        return register(textures.make(width: pixels.width, height: pixels.height, label: "plate.\(label)") { c in
+            CabArt.drawPlate(c, size: size, items: items, background: background, pixelsPerMetre: pixelsPerMetre)
+        })
+    }
+
+    /// The plate that carries the number of the leading car, over the windscreen. Its lettering changes with
+    /// the set that works the service, so the texture is kept to be drawn again (`drawCarNumber`).
+    static let carNumberPlate = (size: Vec2(0.19, 0.05), pixelsPerMetre: Float(3200))
+
+    func carNumberTexture() -> (TextureID, MTLTexture?) {
+        let plate = CabArt.carNumberPlate
+        let pixels = CabArt.platePixels(size: plate.size, pixelsPerMetre: plate.pixelsPerMetre)
+        let texture = textures.make(width: pixels.width, height: pixels.height, label: "plate.carNumber") { CabArt.drawCarNumber($0, "") }
+        return (register(texture), texture)
+    }
+
+    static func drawCarNumber(_ c: Canvas, _ number: String) {
+        drawPlate(c, size: carNumberPlate.size, items: [.text(number, at: .zero, height: 0.02)], background: 0x101113,
+                  pixelsPerMetre: carNumberPlate.pixelsPerMetre)
+    }
+
+    private static func platePixels(size: Vec2, pixelsPerMetre: Float) -> (width: Int, height: Int) {
+        (max(32, Int((size.x * pixelsPerMetre).rounded())), max(32, Int((size.y * pixelsPerMetre).rounded())))
+    }
+
+    /// Draws a plate's engraving into a canvas of the plate's size in pixels.
+    private static func drawPlate(_ c: Canvas, size: Vec2, items: [PlateItem], background: UInt32, pixelsPerMetre: Float) {
         let ppm = CGFloat(pixelsPerMetre)
         func pt(_ p: Vec2) -> CGPoint { CGPoint(x: (CGFloat(p.x) + CGFloat(size.x) / 2) * ppm, y: (CGFloat(size.y) / 2 - CGFloat(p.y)) * ppm) }
-        return register(textures.make(width: w, height: h, label: "plate.\(label)") { c in
-            c.fill(Canvas.color(background))
-            for item in items {
-                switch item {
-                case let .text(string, at, height, align, color):
-                    // Cap height in metres → font size (DIN caps are about 0.71 em).
-                    let font = Canvas.font(CabArt.engraving, CGFloat(height) * ppm / 0.71)
-                    c.text(string, at: pt(at), font: font, color: Canvas.color(color), align: align, tracking: CGFloat(height) * ppm * 0.08)
-                case let .line(from, to, width, color):
-                    c.line(from: pt(from), to: pt(to), Canvas.color(color), width: CGFloat(width) * ppm, cap: .round)
-                case let .arc(center, radius, fromDegrees, toDegrees, width, color):
-                    // Angles clockwise from 12 o'clock.
-                    c.arc(center: pt(center), radius: CGFloat(radius) * ppm, from: CGFloat(radians(fromDegrees)) - .pi / 2,
-                          to: CGFloat(radians(toDegrees)) - .pi / 2, Canvas.color(color), width: CGFloat(width) * ppm)
-                case let .dot(at, radius, color):
-                    c.fillCircle(center: pt(at), radius: CGFloat(radius) * ppm, Canvas.color(color))
-                case let .rect(center, rsize, radius, fill):
-                    let o = pt(center)
-                    let rw = CGFloat(rsize.x) * ppm, rh = CGFloat(rsize.y) * ppm
-                    c.fillRect(CGRect(x: o.x - rw / 2, y: o.y - rh / 2, width: rw, height: rh), Canvas.color(fill), radius: CGFloat(radius) * ppm)
-                case let .frame(center, rsize, radius, width, color):
-                    let o = pt(center)
-                    let rw = CGFloat(rsize.x) * ppm, rh = CGFloat(rsize.y) * ppm
-                    c.strokeRect(CGRect(x: o.x - rw / 2, y: o.y - rh / 2, width: rw, height: rh), Canvas.color(color), width: CGFloat(width) * ppm, radius: CGFloat(radius) * ppm)
-                }
+        c.fill(Canvas.color(background))
+        for item in items {
+            switch item {
+            case let .text(string, at, height, align, color):
+                // Cap height in metres → font size (DIN caps are about 0.71 em).
+                let font = Canvas.font(CabArt.engraving, CGFloat(height) * ppm / 0.71)
+                c.text(string, at: pt(at), font: font, color: Canvas.color(color), align: align, tracking: CGFloat(height) * ppm * 0.08)
+            case let .line(from, to, width, color):
+                c.line(from: pt(from), to: pt(to), Canvas.color(color), width: CGFloat(width) * ppm, cap: .round)
+            case let .arc(center, radius, fromDegrees, toDegrees, width, color):
+                // Angles clockwise from 12 o'clock.
+                c.arc(center: pt(center), radius: CGFloat(radius) * ppm, from: CGFloat(radians(fromDegrees)) - .pi / 2,
+                      to: CGFloat(radians(toDegrees)) - .pi / 2, Canvas.color(color), width: CGFloat(width) * ppm)
+            case let .dot(at, radius, color):
+                c.fillCircle(center: pt(at), radius: CGFloat(radius) * ppm, Canvas.color(color))
+            case let .rect(center, rsize, radius, fill):
+                let o = pt(center)
+                let rw = CGFloat(rsize.x) * ppm, rh = CGFloat(rsize.y) * ppm
+                c.fillRect(CGRect(x: o.x - rw / 2, y: o.y - rh / 2, width: rw, height: rh), Canvas.color(fill), radius: CGFloat(radius) * ppm)
+            case let .frame(center, rsize, radius, width, color):
+                let o = pt(center)
+                let rw = CGFloat(rsize.x) * ppm, rh = CGFloat(rsize.y) * ppm
+                c.strokeRect(CGRect(x: o.x - rw / 2, y: o.y - rh / 2, width: rw, height: rh), Canvas.color(color), width: CGFloat(width) * ppm, radius: CGFloat(radius) * ppm)
             }
-        })
+        }
     }
 
     /// Yellow emergency-stop collar with the legend around the button.

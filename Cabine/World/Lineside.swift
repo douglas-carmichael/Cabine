@@ -12,9 +12,12 @@ import simd
 /// a change of emissive colour.
 struct SignalHead {
     let spec: SignalSpec
-    /// Indexed by `SignalAspect.rawValue`: red, yellow, green.
+    /// Indexed by `SignalAspect.rawValue`: red, yellow, green; and after them the cross that is lit when
+    /// the signal is cancelled.
     let lensMaterials: [UInt16]
     let lensPositions: [DVec3]
+    /// Where the cross is, below the head.
+    let crossPosition: DVec3
     let lightIndex: Int
 }
 
@@ -107,8 +110,9 @@ extension World {
         // red, yellow, green — matching SignalAspect raw values; green sits at the top.
         let offsets: [Float] = [-0.25, 0, 0.25]
         // The lenses keep their materials from one building of the chunk to the next.
-        let lensMaterials = signalLenses[spec.direction.rawValue][spec.index] ?? (0..<3).map { i in
-            materials.add(color: (SignalAspect(rawValue: i) ?? .red).color * 0.035 + Vec3(repeating: 0.006), roughness: 0.25)
+        let lensMaterials = signalLenses[spec.direction.rawValue][spec.index] ?? (0..<4).map { i in
+            i < 3 ? materials.add(color: (SignalAspect(rawValue: i) ?? .red).color * 0.035 + Vec3(repeating: 0.006), roughness: 0.25)
+                  : materials.add(color: Vec3(0.05, 0.05, 0.052), roughness: 0.3)
         }
         signalLenses[spec.direction.rawValue][spec.index] = lensMaterials
         var lensPositions: [DVec3] = []
@@ -130,12 +134,23 @@ extension World {
             mb.with(material: p.decalMatte, texture: plate) {
                 mb.decal(origin: Vec3(-0.13, -0.60, 0.0), right: Vec3(0.26, 0, 0), up: Vec3(0, 0.0975, 0))
             }
+            // Below the name, the St Andrew's cross that is lit when the signal is cancelled for a train
+            // that holds a movement authority: two bars across a dark plate.
+            mb.material = p.signalHousing
+            mb.box(center: Vec3(0, -0.78, -0.012), size: Vec3(0.27, 0.27, 0.024), bevel: 0.005)
+            mb.material = lensMaterials[3]
+            for turn in [Float.pi / 4, -Float.pi / 4] {
+                mb.transformed(.translation(0, -0.78, 0.004) * Mat4.rotationZ(turn)) {
+                    mb.box(center: .zero, size: Vec3(0.30, 0.036, 0.008))
+                }
+            }
         }
+        let crossPosition = c.origin + DVec3(frame.transformPoint(Vec3(0, -0.78, 0.03)))
         let facing = simd_normalize(frame.transformDirection(Vec3(0, 0, 1)))
         let light = addLight(WorldLight(kind: .point, position: lensPositions[2], color: SignalAspect.green.color, range: 9,
                                         radius: 0.06, intensity: 1.4, glare: 18, glareRadius: 0.17, glareFacing: facing,
                                         sMin: s - 9, sMax: s + 9))
-        noteSignal(SignalHead(spec: spec, lensMaterials: lensMaterials, lensPositions: lensPositions, lightIndex: light))
+        noteSignal(SignalHead(spec: spec, lensMaterials: lensMaterials, lensPositions: lensPositions, crossPosition: crossPosition, lightIndex: light))
     }
 
     private func buildSpeedBoard(_ c: ChunkContext, chainage s: Double, direction: Direction, limit: Int?) {
@@ -183,17 +198,23 @@ extension World {
 
     // MARK: Runtime
 
-    /// Applies the aspects of one direction's signals to the lenses and lights of those that are built.
-    func applySignals(_ aspects: [SignalAspect], direction: Direction) {
+    /// Applies the state of one direction's signals to the lenses and lights of those that are built: each
+    /// shows its aspect, or, cancelled, shows no aspect and its cross.
+    func applySignals(_ signalling: Signalling, direction: Direction) {
+        let aspects = signalling.aspects
+        let cross = Vec3(0.92, 0.95, 1.0)
         for head in signalHeads[direction.rawValue].values where head.spec.index < aspects.count {
-            let aspect = aspects[head.spec.index]
+            let aspect = aspects[head.spec.index], cancelled = signalling.cancelled[head.spec.index]
             for (i, material) in head.lensMaterials.enumerated() {
-                let lit = i == aspect.rawValue
-                let color = (SignalAspect(rawValue: i) ?? .red).color
-                materials.setEmissive(material, lit ? color * 42 : .zero)
+                if i >= 3 {
+                    materials.setEmissive(material, cancelled ? cross * 26 : .zero)
+                } else {
+                    let color = (SignalAspect(rawValue: i) ?? .red).color
+                    materials.setEmissive(material, !cancelled && i == aspect.rawValue ? color * 42 : .zero)
+                }
             }
-            lights[head.lightIndex].color = aspect.color
-            lights[head.lightIndex].position = head.lensPositions[aspect.rawValue]
+            lights[head.lightIndex].color = cancelled ? cross * 0.45 : aspect.color
+            lights[head.lightIndex].position = cancelled ? head.crossPosition : head.lensPositions[aspect.rawValue]
         }
     }
 }
