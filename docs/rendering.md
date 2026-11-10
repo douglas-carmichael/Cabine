@@ -26,9 +26,9 @@ scene itself, the renderer remembers only the previous camera (for motion blur) 
 2. The camera: the leading car's pose plus `CabFrame.eye`, a faint shake that grows with speed, the look
    rotation (yaw, pitch, cab sway, a glance into curves), `view.fov`, a 4 cm near plane.
 3. A `DrawItem` per world chunk from 130 m behind the train to 720 m ahead, with the chunk's lights and
-   ambient.
-4. Every `WorldLight`, made camera-relative, and a glare sprite for each lit lamp with `glare > 0` within
-   900 m (signals only from in front).
+   ambient. `World.prepare(from:to:)` first builds any of them that the train has only now come to.
+4. Every `WorldLight` of the built stretch, made camera-relative, and a glare sprite for each lit lamp with
+   `glare > 0` within 900 m (signals only from in front).
 5. The train's headlights as two dynamic spot lights; then, from `addTraffic`, the cars, lamps and lamp
    sprites of other trains within 900 m and the headlights of the two nearest within 260 m.
 6. The material table, the fog colour (from the local ambient) and the fog density.
@@ -201,7 +201,7 @@ lights counting four times), and a draw evaluates only its own list. Moving ligh
 aspect by moving its light to the lit lens, recolouring it and setting its lens materials' emissive
 (`World.applySignals`).
 
-**World surfaces** then add their draw's `ambient`, a bounce term set per chunk by `World.assignAmbient`
+**World surfaces** then add their draw's `ambient`, a bounce term each chunk takes from `World.ambient(at:)`
 (bright and tinted under station vaults, fading quickly into the tunnels), and are darkened further where
 occlusion is low. Exponential fog (`fogColor.a` is the density per metre) blends them towards the fog colour,
 which is also the clear colour. The cab is never fogged.
@@ -308,7 +308,9 @@ above 1 adds pixels per drawing unit, so artwork sharpens without being redrawn.
 redraws an existing texture: the two desk displays are made once by `CabArt.makeScreen` (648 × 396 units at
 scale 2) and redrawn by `Cab` from `CabPages` at most every 0.1 s, one display at a time.
 `Canvas.image(width:height:scale:draw:)` returns a `CGImage` instead, which `--pages` writes to PNG. Geometry
-can use a texture once `Renderer.registerTexture(_:)` has given it a `TextureID`.
+can use a texture once `Renderer.registerTexture(_:)` has given it a `TextureID`. `releaseTexture(_:)` lets one
+go and keeps its number for the next texture registered, which is how the world sheds the name plates and
+signal plates of the stretch the train has left ([world.md](world.md#chunks)).
 
 [`Cab/CabArt.swift`](../Cabine/Cab/CabArt.swift) draws the desk's printed parts in DIN Alternate and DIN
 Condensed: the speedometer face (1024², 0 to 100 km/h over 270°, red from 70 km/h); the CP/CF pressure face (0
@@ -318,7 +320,8 @@ engraved faceplates (`faceplate`: `PlateItem`s placed in metres from the plate c
 text sized by cap height on the basis that DIN capitals are about 0.71 em); the emergency-stop collar; and
 blank display textures. `GaugeScale` gives the dial angles (clockwise from 12 o'clock) to both the artwork and
 the needle animation. Signs, posters, lineside boards and the saloon interiors seen through other trains'
-windows are drawn the same way, in `World/Signage.swift` and `World/RollingStock.swift`.
+windows are drawn the same way, in `World/Signage.swift`, `World/Adverts.swift` and
+`World/RollingStock.swift`.
 
 ## MeshBuilder
 

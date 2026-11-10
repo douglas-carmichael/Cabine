@@ -155,8 +155,10 @@ A heated part integrates `(heat in − G × (T − ambient)) / C`:
 
 ## Supply
 
-`Session` gives the model a substation at the centre of every third station: Porte du Levant, Jardin d'Hiver,
-Carrefour Saint-Aubin and Les Trois Moulins. `updateSupply` feeds the train from the nearest substation behind
+`Session` gives the model the line's substations (`Line.substations`). On Ligne 21 there is one at the centre
+of every third station: Porte du Levant, Jardin d'Hiver, Carrefour Saint-Aubin and Les Trois Moulins. On a
+real line, where nobody publishes them, they are an estimate, 1.5 to 2.5 km apart
+([lines.md](lines.md#from-data-to-a-line)). `updateSupply` feeds the train from the nearest substation behind
 it and the nearest ahead in parallel, each through its own 0.014 Ω and 0.021 Ω a kilometre of bars and rails;
 `substationDistance` is the nearer of the two.
 
@@ -379,8 +381,9 @@ technical model. The brake cylinder pressure and the compressor's state also rea
 at twice that. The text is French, as on the real train. Every page has a title band with a status on the
 right and a tab strip along the bottom, and draws the cars with the leading car on the right. `T`/`⇧T` and
 `Y`/`⇧Y`, or the keys beside each display, turn the pages, going round at the ends. Live pages redraw about
-3.3 times a second through `CabDisplayData.refresh`; the others only when their part of `CabDisplayData`
-changes. `Cab` redraws one display at a time, taking turns, and at most every 0.1 s.
+3.3 times a second through `CabDisplayData.refresh`, and PROFIL, which moves with the train, six times a
+second through `quickRefresh`; the others only when their part of `CabDisplayData` changes. `Cab` redraws
+one display at a time, taking turns, and at most every 0.1 s.
 
 Technical display, left of the instruments:
 
@@ -388,6 +391,7 @@ Technical display, left of the instruments:
 | --- | --- | --- |
 | PORTES | PORTES; the door state | the five cars from above with both leaves of every door, left side on top: green closed, red moving, amber open; platform side, passengers, boarding progress. Not live |
 | RAME | RAME 21; MP 89 CC · RAS (nothing to report) or FREINAGE D'URGENCE | per car: passengers, weighed load, effort and DC-link current of the motor cars, CF, saloon temperature, a lamp for each door; line voltage and current, CP, battery voltage |
+| MARCHE | MARCHE (running); TRACTION, FREINAGE, MARCHE SUR L'ERRE or À L'ARRÊT | speed, acceleration, the gradient under the train (RAMPE up, PENTE down, PALIER level, in ‰), the radius of the curve it is on, its mass; every force at the rail in kN on bars that grow right for what drives the train and left for what holds it back: motors, electric brake, friction brake, rolling, air, curve, gradient, and what is left (RÉSULTANTE); power at the rim, the grip asked of the driven tyres (ADHÉRENCE µ), and the distance needed to stop from the present speed in F5 and in FU, the gradient and the resistances counted |
 | TRACTION | TRACTION; TRACTION, FREINAGE ÉLECTRIQUE, MARCHE SUR L'ERRE (coasting) or À L'ARRÊT | per motor car: breaker, filter voltage, effort, line current on the ammeter's scale, modulation, inverter temperature, both phase currents, frequency, slip and speed of the front motor, both stator temperatures |
 | FREIN | FREINAGE; URGENCE, ÉLECTRIQUE + PNEUMATIQUE, ÉLECTRIQUE · RHÉOSTAT, ÉLECTRIQUE · RÉCUPÉRATION, PNEUMATIQUE, IMMOBILISATION (holding) or DESSERRÉ (released) | per car: CF with a bar, disc and electric force, brake mode, rheostat temperature, both bogies' disc temperatures and linings; a strip sharing the braking effort between motors and discs (full scale 260 kN); line receptivity |
 | AIR | AIR COMPRIMÉ; COMPRESSION or PRESSION ÉTABLIE | the main reservoir pipe (CONDUITE PRINCIPALE) on a 5–10 bar scale marked at 7.0, 7.6 and 9.0; each compressor's state, lead (PILOTE), delivery temperature, hours and starts; per car the air springs, weighed load (PESAGE) and CF |
@@ -399,13 +403,34 @@ RAME | TRACTION
 :---:|:---:
 ![Technical display, RAME page](images/display-rame.png) | ![Technical display, TRACTION page in electric braking](images/display-traction.png)
 
+The MARCHE page takes its figures from `TrainSystems.motion`, a `Motion`: the forces at the rail that the
+model works out at each step from what `TrainBody` reports of the mass, the gradient and the resistances
+([operations.md](operations.md#the-trains-motion)). Here the train is climbing at 15 ‰ on ligne 11: of the
+motors' 117 kN, 19 go into the gradient and 16 into rolling and air resistance.
+
+![Technical display, MARCHE page: the forces on the train while climbing](images/display-marche.png)
+
 Service display, right of the instruments:
 
 | Tab | Shows |
 | --- | --- |
-| SERVICE | line badge, destination and clock; next stop (or TERMINUS) and the distance to it (À QUAI once at the platform); departure time, deviation (red when more than 15 s late) and speed limit; the notch (T1–T4, 0, F1–F5, FU), the driving mode and a message. Not live, and the one page that does not use the technical model |
+| SERVICE | line badge, destination and clock; next stop (or TERMINUS) and the distance to it (À QUAI once at the platform); departure time, deviation (red when more than 15 s late), speed limit, and the passengers aboard with the load in per cent; the signal ahead with its aspect, name and distance, the next lower limit and where it begins, the gradient under the train; the notch (T1–T4, 0, F1–F5, FU), the driving mode and a message. Not live, and it does not use the technical model |
+| PROFIL | the gradient under the train in the title band; the line from 150 m behind the nose to 1 250 m ahead, to one scale, in four bands: the speed limits as a ceiling (amber where restricted) with the train's speed against it (red when over); the rail level against the level the train is on, each climb (amber) and fall (blue) with its gradient in ‰; the plan of the track, bending up the page for a curve to the left and down for one to the right, with each curve's radius (R 164 G: 164 m to the left, *gauche*; D to the right, *droite*); the track, with this train, the platforms with their stopping points and names, every signal in its aspect with its name, and the trains ahead in red |
+| LIGNE | the line's number and the destination in the title band; the whole line as a bar with every station, this train, the other trains on this track above it and those on the other track below; then a table of the stations from the one before: distance, scheduled arrival and departure, and the deviation recorded on arriving (the forecast one for the next stop) |
 | ÉNERGIE | consumption in the title band; energy drawn, returned, burnt and used by the auxiliaries in kWh; two minutes of power at the shoes from −1.8 to +2.4 MW, drawn above the axis, returned below it and the rheostats' share under that, with the speed across it; distance, commercial speed, top speed and the share returned (RÉCUPÉRATION) |
+| BILAN | distance and time in the title band; how the time divided between powering, coasting, braking and standing; commercial and top speed, brakings, door cycles, peak power and current, the range of the line voltage, compressor starts, the hottest windings, rheostats and discs, the odometer; and where the motors' work at the rail went, in kWh: electric brake, friction brake, resistances, the climb (DÉNIVELÉ) and the speed the train still has |
 | JOURNAL | the odometer (COMPTEUR) in the title band; the eleven newest journal entries with their times |
+
+PROFIL and LIGNE do not use the technical model either. They are drawn from a `RouteView`
+([`Cab/RouteView.swift`](../Cabine/Cab/RouteView.swift)): the levels, curvature and limits sampled every
+10 m round the train, the signals, platforms and trains within reach, and every station with its times. `Game`
+takes a new one each time the page is about to be redrawn, and none while neither page is showing.
+
+PROFIL | LIGNE
+:---:|:---:
+![Service display, PROFIL page on ligne 4 at Château Rouge](images/display-profil.png) | ![Service display, LIGNE page on ligne 11](images/display-ligne.png)
+
+![Service display, BILAN page](images/display-bilan.png)
 
 ### Train Systems window
 
@@ -469,10 +494,12 @@ go wrong, and run `--selftest`.
 
 **A display page.** Add a case to `TechnicalPage` or `ServicePage` with its `tab` legend; the tab strip, the
 page keys and `--pages` all follow `allCases`. Write its drawing function in `CabPages` from `frame`,
-`carHeader`, `label`, `value`, `bar` and `centredBar` in the 648 × 396 space, and add it to the switch in
-`drawTechnical` or `drawService`. Decide `isLive`: a page of measurements redraws on `refresh`, while a page
-of session data needs its fields in `CabDisplayData`, filled in `Game.syncCabFromSession(snap:)` and copied in
-`technicalFace` or `serviceFace`. The `--tech` and `--svc` capture options take the page's raw value, and the
+`carHeader`, `label`, `value`, `bar` and `centredBar` in the 648 × 396 space (`Canvas.polyline` and
+`fillPolygon` draw a curve in one stroke), and add it to the switch in `drawTechnical` or `drawService`.
+Decide `isLive`: a page of measurements redraws on `refresh`, while a page of session data needs its fields
+in `CabDisplayData`, filled in `Game.syncCabFromSession(snap:)` and copied in `technicalFace` or
+`serviceFace`. A page that draws the line takes it from `RouteView`: add what it needs to
+`RouteView.make(session:line:)`. The `--tech` and `--svc` capture options take the page's raw value, and the
 README lists their range.
 
 **A Train Systems pane.** Add a case to `SystemsSection` with a `title` and an SF Symbol, write a private pane

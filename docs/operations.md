@@ -10,8 +10,10 @@ themselves are listed in the README ([Driving](../README.md#driving)); what happ
 
 A service is one `Session` ([`Sim/Session.swift`](../Cabine/Sim/Session.swift)), a `Sendable` value type owned by
 `Game`. `Game.startRun(direction:difficulty:startStation:seed:)` creates it; normal play seeds it from the clock,
-while offscreen captures and the self-test use seed 21. Behind the start screen an idle `Session` (westbound,
-Standard) runs with neutral controls, and its messages and sounds are dropped.
+while offscreen captures and the self-test use seed 21. Behind the start screen an idle `Session` (forward,
+Standard) runs with neutral controls, and its messages and sounds are dropped. A session runs on whichever
+line the game has loaded ([lines.md](lines.md)); the figures on this page are Ligne 21's unless they say
+otherwise.
 
 `Game.stepSimulation` advances it at a fixed 120 Hz from an accumulator (a frame's `dt` is first clamped to
 0.1 s). Every sub-step gets a `DriverInput` read from the cab; button edges and `activity` go to the first
@@ -56,16 +58,27 @@ directions are pushed to the lineside lamps. The self-test calls `Session.step` 
 ## The train's motion
 
 `TrainBody` ([`Sim/TrainPhysics.swift`](../Cabine/Sim/TrainPhysics.swift)) is a longitudinal model shared by the
-player's train, the traffic and the timetable's reference runs. Its figures are in `TrainSpec`:
+player's train, the traffic and the timetable's reference runs. Each step it adds up the forces at the rail
+and divides them by the mass that has to be accelerated. Its figures are in `TrainSpec`. Those marked
+published are the RATP's for the MP 89, as the French and English Wikipedia articles on it report them; the
+others are estimates of the usual order, chosen to agree with them.
 
 | Constant | Value |
 | --- | --- |
 | Formation | 5 cars × 15 m = 75 m, 2.40 m wide; 130 seats, 560 passengers |
-| `maxAcceleration` | 1.30 m/s² up to `baseSpeed` 9.5 m/s (34 km/h); above it, × 9.5 / v (constant power) |
-| `maxSpeed` | 80 km/h; no traction above it |
-| `serviceBrake` | 1.25 m/s² at F5 |
-| `emergencyBrake` | 2.1 m/s², which also caps service plus emergency braking together |
-| `resistance(speed:)` | 0.075 + 0.00022 v² m/s² (0.16 m/s² at 70 km/h) |
+| `tare` | 118.95 t empty, from the published 144.2 t of the six-car set |
+| `nominalMass` | 158.15 t with every place taken, at 70 kg a passenger: the load the performance is quoted at |
+| `typicalMass` | 132.0 t, a third full: what the other trains and the timetable's reference runs weigh |
+| `Rame.rotatingMass` | 1.07: wheels, gears and rotors add 7 % to the mass that has to be accelerated (estimate) |
+| `maxAcceleration` | 1.25 m/s² from rest, on the level, at the nominal load (published) |
+| `startingEffort` | 223 kN at the rail, which is what that takes, up to `baseSpeed` 9.5 m/s (34 km/h, an estimate) |
+| `tractivePower` | 2 120 kW at the rail above the base speed, where the effort falls as 1 / v |
+| `maxSpeed` | 70 km/h (published); no traction above it |
+| `serviceBrake` | 1.25 m/s² at F5 (estimate) |
+| `emergencyBrake` | 1.78 m/s², published as 6.4 km/h a second; it also caps service and emergency braking together |
+| `rollingResistance` | 0.075 N a kilogram: 7.5 kg a tonne, for tyres on steel roll ways (estimate) |
+| `airResistance` | 34.8 N for every (m/s)², which is 13 kN at 70 km/h in a tunnel (estimate) |
+| `curveResistance` | half the weight for every 1/m of curvature: 5 ‰ on a 100 m curve (estimate) |
 | `cabSetback`, `markerSetback` | nose to driver's eye 1.92 m; nose to the middle of the side window, where the stop marker should appear, 1.33 m |
 
 | Notch | T4 | T3 | T2 | T1 | 0 | F1 | F2 | F3 | F4 | F5 | FU |
@@ -75,33 +88,54 @@ player's train, the traffic and the timetable's reference runs. Its figures are 
 - The realised `effort` follows the command at limited rates, which gives jerk limiting and brake build-up:
   power builds at 1.1 per second and is cut at 3.5; the brake applies at 1.7 and releases at 2.4. The emergency
   application builds at 4 per second and releases at 1.4.
-- Braking is `−effort × 1.25 + emergency × 2.1` m/s², capped at 2.1. A positive command is ignored during an
+- **The mass is the train's own.** `Session` sets `train.mass` at every step to the tare plus 70 kg for each
+  passenger aboard, so a train that fills up along the line gets heavier.
+- **The drive is matched to the load**, as the real one is by weighing the air springs:
+  `availableEffort(speed:mass:)` is the effort that gives 1.25 m/s² to the train as it is loaded, up to the
+  nominal load and to the power. So a notch gives the same acceleration from rest full or empty, on the
+  level; over the base speed a fuller train has less of it. The brakes are matched to the load without limit:
+  braking is `−effort × 1.25 + emergency × 1.78` m/s², capped at 1.78. A positive command is ignored during an
   emergency or while the interlock withholds traction.
-- Gravity uses the mean of the gradient at the nose, the middle and the tail: `−9.81 g / √(1 + g²)`.
-- At rest the brakes and rolling resistance hold the train unless the net drive overcomes them, and with no
-  power demanded a further 1.25 m/s² of hill-hold is added. Friction can stop the train but never reverse it.
+- **The gradient is taken under each car.** A train 75 m long is rarely all on one gradient, so the slope
+  and the curvature are read under the middle of each of the five cars and averaged. Gravity is
+  `−9.81 × slope / 1.07` m/s²: 0.37 m/s² on a 40 ‰ gradient, the steepest there is, against 1.25 m/s² of
+  traction from rest and about 0.75 m/s² at 60 km/h. Uphill at speed there is little to spare; downhill the
+  train gathers speed with the controller at neutral and takes longer to stop.
+- **Resistance** is the tyres' rolling resistance and the air's, `resistance(speed:mass:)`: 0.16 m/s² at
+  70 km/h a third full. A curve adds `curveDrag(curvature:)` while the train moves: 0.05 m/s² on a 100 m
+  curve.
+- **At rest** the brakes and rolling resistance hold the train unless the net drive overcomes them, and with
+  no power demanded a holding brake of 1.25 m/s² is added. The train starts only in the direction the
+  reverser selects: it does not roll back down a gradient while the motors take up the load. Friction can
+  stop the train but never reverse it.
 - With the reverser on AR the traction acts backwards and is cut beyond 2.6 m/s.
 - `isStopped` means below 0.02 m/s. Each step also records `tractionDemand`, `serviceBrakeDemand` and
-  `emergencyBrakeDemand` in m/s², which the technical model turns into forces, currents and pressures.
+  `emergencyBrakeDemand` in m/s², which the technical model turns into forces, currents and pressures, and
+  what the track did: `gravity`, `resistance` and `curveDrag` in m/s², and the `gradient` and `curvature`
+  under the train. The technical model makes the force balance of the MARCHE page from them
+  ([train-systems.md](train-systems.md#the-two-displays)), and the self-test checks that the work the motors
+  did is all accounted for ([developer-tools.md](developer-tools.md#1-automatic-services)).
 
 ## The line as operated
 
 Positions in `Session` are distances travelled in the direction of the service; `Line.chainage(_:_:)` converts to
-and from centre-line chainage. `.west` runs Porte du Levant → Porte du Couchant (increasing chainage), `.east` the
-other way, on the right-hand track. The alignment is 7 617.5 m long
-([`World/Line.swift`](../Cabine/World/Line.swift)).
+and from centre-line chainage. `.forward` runs from the line's first station to its last (Porte du Levant →
+Porte du Couchant, increasing chainage), `.reverse` the other way, on the right-hand track. Ligne 21's
+alignment is 7 617.5 m long ([`World/Line.swift`](../Cabine/World/Line.swift)).
 
 - Every platform is 82 m long and on the right of the train. The stop marker is where the nose rests, 2.5 m
   before the end of the platform (`Line.stopPosition`).
 - The line speed is 70 km/h. `Line.computeSpeedZones` adds a restriction wherever the eased curvature would give
   more than 0.9 m/s² of uncompensated lateral acceleration, that is on any curve tighter than 420 m: the limit is
   √(0.9 R), rounded down to 5 km/h, and the zone extends 5 m beyond the curve at each end. Zones apply to both
-  directions.
+  directions. A real line's track is canted: its curves allow 1.7 m/s², so only those tighter than about 220 m
+  are restricted, and the limits its data records apply as well ([lines.md](lines.md#from-data-to-a-line)).
 - `speedLimit(head:direction:)` is the lowest limit anywhere under the 75 m train, so a limit applies until the
   tail has left the zone. `restrictions(ahead:direction:)` lists the lower limits starting within 400 m, for the
   automatic driver.
 
-Derived from the route as it stands (westbound order; eastbound is the same legs reversed):
+Derived from Ligne 21's route as it stands (forward order; in reverse the legs are the same, the other way
+round):
 
 | Leg | Stop to stop | Block signals | Curves (radius → limit) |
 | --- | --- | --- | --- |
@@ -126,7 +160,8 @@ Fixed-block, three-aspect signalling, one chain of signals per direction
 - **block** signals spaced evenly between one station's exit signal and the next station's entry signal, as few
   as keep every block within 250 m (`ceil(gap / 250) − 1` of them).
 
-That makes 41 signals per direction, named in order of travel: `A 01`–`A 41` westbound, `B 01`–`B 41` eastbound.
+That makes 41 signals per direction on Ligne 21, named in order of travel: `A 01`–`A 41` forward, `B 01`–`B 41`
+in reverse.
 
 `Signalling.update(occupied:)` recomputes every aspect from scratch: a signal is red when any occupied range
 (tail to nose) overlaps the track from the signal to the next signal plus a 12 m `overlap`; the last signal
@@ -226,11 +261,23 @@ attempt is refused with a message saying which.
   starting signal has cleared. While the starting signal holds it, the desk shows ATTENTE SIGNAL. Under CA the
   train presses the same door buttons as the driver, so every interlock, sound and score is unchanged.
 
+**The controller follows the automatic driver.** While it has the train, under PA or CA, the lever on the desk
+moves by itself to the notch nearest what `AutoDriver` asks for (`Session.automaticCommand`,
+`TrainSpec.notch(nearest:from:)`): forward to T4 to pull away, back through the braking notches into a
+station, F3 or F4 while CA holds the train at a platform. It moves a detent every 0.07 s, with its click, and
+a command that lies between two notches leaves it where it is, so it does not rock. The SERVICE page shows
+the notch the lever is in. Only the lever is moved: `DriverInput.notch`, the driver's own position, stays at
+0, and the train does exactly what the automatic driver asks, not what the nearest notch would give. When the
+automatic driver lets go the lever returns to the driver's position; when the driver takes the lever it is
+theirs from the notch it stood in (`Cab.takeLever`, `Game.workLever`). This is the game's way of showing what
+the automatic driver is doing: nothing we have read says the real controller moves by itself.
+
 Hand-over rules (`updateAutomaticDriving`):
 
-- Moving the controller off 0, taking the reverser off AV or any emergency application releases the train. Under
-  CA it then stays with the driver (`takenOver`) until DÉPART is pressed with the obstacle cleared; under PA the
-  driver simply has control.
+- Moving the controller, wherever that leaves it (`DriverInput.controllerMoved`), taking the reverser off AV or
+  any emergency application releases the train. Under CA it then stays with the driver (`takenOver`) until
+  DÉPART is pressed with the obstacle cleared; under PA the driver simply has control. Returning the
+  controller to 0 and pressing DÉPART in the same instant hands the train over: it does not take it back.
 - Selector to CM: released at once. PA up to CA on the move: the train keeps itself and carries on under CA. CA
   down to PA on the move: PA carries on to the next stop. CA down to PA while standing at a platform: released,
   because PA only has the train between a departure and the next platform.
@@ -295,7 +342,8 @@ Harsh events are only counted while the driver drives: braking at F3 or harder w
 | Left more than 10 s early | 30 |
 
 `ScoreSheet.total` is the stops' points less the penalties; `maximum` is 300 per stop, so 3 000 for a run from one
-terminus to the other. 2.2 s after the service finishes, `AppModel` shows the summary.
+terminus of Ligne 21 to the other, and 8 400 on ligne 4, the line with most stations. 2.2 s after the service
+finishes, `AppModel` shows the summary.
 
 ## Difficulty
 
@@ -321,15 +369,25 @@ SIGNAL, CONDUITE AUTO or PILOTAGE AUTO, INVERSEUR SUR AR or INVERSEUR AU NEUTRE 
 AUTORISÉ. While control hints are on in Settings, `Game.coach` walks the driver through the first run of each
 service in five prompts (none while automatic driving has the train).
 
-![Service display, SERVICE page: next stop and distance, scheduled departure, deviation, limit, notch and mode](images/display-service.png)
+The SERVICE page also says what lies before the train: the next signal with its aspect and distance, the
+next lower limit and how far off it begins (within 1 250 m), the gradient under the train in thousandths, and
+how full the train is. `CabDisplayData.describeRoute(_:line:)` fills those in, in steps coarse enough that
+the page is not redrawn at every frame. The PROFIL and LIGNE pages draw the line itself from a `RouteView`
+([`Cab/RouteView.swift`](../Cabine/Cab/RouteView.swift)), a picture of the session that `Game` takes about
+six times a second while one of them is showing.
+
+![Service display, SERVICE page: next stop and distance, departure, deviation, limit and load, then the signal ahead, the next limit and the gradient](images/display-service.png)
 
 ## Real-world basis
 
 The `DrivingMode` comments state the model: PA works as on lines that keep a driver in the cab, and CA as on
 driverless lines; the README notes that the split of duties follows RATP's own account of its GoA2 and GoA4 lines.
 The header of `Line.swift` says stations sit on humps, as on many classic metro lines. The train's systems are
-modelled on the MP 89 CC ([train-systems.md](train-systems.md)). The code claims no real-world source for the
-other operating figures on this page (signal spacing, door timings, supervision thresholds, scoring).
+modelled on the MP 89 CC ([train-systems.md](train-systems.md)), and so is its motion: the starting
+acceleration, the top speed, the emergency deceleration and the mass are the published ones, and the
+resistances and the service braking rate are estimates ([above](#the-trains-motion)). The code claims no
+real-world source for the other operating figures on this page (signal spacing, door timings, supervision
+thresholds, scoring).
 
 ## Changing it
 
@@ -356,7 +414,7 @@ other operating figures on this page (signal spacing, door timings, supervision 
 | [`Sim/TrainPhysics.swift`](../Cabine/Sim/TrainPhysics.swift) | `TrainSpec`, `TrainBody` (longitudinal dynamics), `AutoDriver` |
 | [`Sim/Signalling.swift`](../Cabine/Sim/Signalling.swift) | Signal placement, stop positions, gradients and limits along a direction, aspects from occupancy |
 | [`Sim/Traffic.swift`](../Cabine/Sim/Traffic.swift) | The other trains: spawning, dwell, phases, keeping their distance |
-| [`World/Line.swift`](../Cabine/World/Line.swift) | Ligne 21's route, stations, platforms, curve speed zones and directions of travel |
+| [`World/Line.swift`](../Cabine/World/Line.swift) | A line's stations, platforms, speed zones, substations and directions of travel; Ligne 21's route |
 | [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | Input to `DriverInput`, the fixed-rate stepping, events to toasts and sounds, lamps and desk display text, coaching |
 | [`App/Headless.swift`](../Cabine/App/Headless.swift) | The self-test's PA, CA, hand-over and manual-drive checks |
 | [`UI/Panels.swift`](../Cabine/UI/Panels.swift) | Line Inspector (timetable, score) and the end-of-service summary |

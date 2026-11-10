@@ -2,17 +2,24 @@
 
 A metro driving simulator for macOS, seen from the driver's seat. You work a fully modelled 3D desk —
 traction/brake controller, door buttons, selector switches, gauges and displays — and take a five-car
-rubber-tyred train along **Ligne 21**, eleven stations between Porte du Levant and Porte du Couchant.
+rubber-tyred train along **Ligne 21**, eleven invented stations between Porte du Levant and Porte du
+Couchant, or along a real line of the Paris Métro: **lignes 1, 4, 6, 11 and 14**, with their stations where
+they really are and their real curves between them.
 
 ![Running into Jardin d'Hiver](docs/images/cab-station.jpg)
 
 Cabine is an original game. It is inspired by the genre of browser metro simulators such as Paris Metro
-Driver, but shares no name, line data, artwork, sounds or code with any of them; the line, stations,
-livery and signage are all invented. What is under the floor is not: the train's systems are modelled on a
-real one, the RATP's MP 89 CC (see [The train](#the-train)).
+Driver, but shares no name, data, artwork, sounds or code with any of them. Ligne 21, the livery, the posters
+and the signage are invented. The real lines are built from open data (OpenStreetMap, Île-de-France Mobilités
+and IGN: see [The lines](#the-lines)), and the train's systems are modelled on a real one, the RATP's MP 89 CC
+(see [The train](#the-train)). Cabine is not an RATP product. As it stands it has no agreement with the RATP
+and uses nothing of its but the names and numbers of its lines and stations; it is to be released only with
+the RATP's authorisation, which has still to be obtained
+([Lines](docs/lines.md#before-a-release)).
 
 - Swift 6 · SwiftUI app shell · Metal renderer · macOS 27
-- No art, model or sound assets: geometry, textures, signage, dial faces and audio are all generated in code
+- No art, model or sound assets: geometry, textures, signage, dial faces and audio are all generated in code.
+  The only data files hold the real lines' stations, curves and ground levels
 - English and French
 - How it works, module by module: [docs/](docs/README.md)
 
@@ -72,6 +79,33 @@ Three driving modes on the CONDUITE selector:
 In PA and CA, moving the controller or an emergency brake application hands the train back to you; under CA,
 return the controller to 0 and press DÉPART to hand it back.
 
+## The lines
+
+Choose the line in the start panel, then the direction, the station to start from and the rules.
+
+| Line | | Stations | Length | The MP 89 CC there |
+| --- | --- | ---: | ---: | --- |
+| 21 | Porte du Levant – Porte du Couchant | 11 | 7.1 km | An invented line |
+| 1 | La Défense (Grande Arche) – Château de Vincennes | 25 | 16.4 km | 1997–2012 |
+| 4 | Porte de Clignancourt – Bagneux – Lucie Aubrac | 29 | 13.2 km | 2011–2023 |
+| 6 | Charles de Gaulle – Étoile – Nation | 28 | 13.6 km | Since 2023 |
+| 11 | Châtelet – Rosny-Bois-Perrier | 19 | 12.2 km | Never |
+| 14 | Saint-Denis – Pleyel – Aéroport d'Orly | 21 | 27.8 km | Never |
+
+![Ligne 4 running into Châtelet](docs/images/ligne-4-chatelet.jpg)
+
+On the real lines the stations are in order under their own names, each at its real distance along the track
+from the last, and the line turns where it turns in Paris: hard round Bastille on ligne 1, through a right
+angle between Gare du Nord and Gare de l'Est on ligne 4. Ligne 11 keeps the speed limits it really has. The
+stations and their distances come from OpenStreetMap (© OpenStreetMap contributors), the curves from
+OpenStreetMap or from Île-de-France Mobilités' open data, whichever draws the line more finely.
+
+Three things are not the real line's. Gradients are an estimate made from the ground level above (IGN),
+because nobody publishes the real ones. Every station is drawn straight, with a platform on each side. And
+the stretches that are really in the open air run in tunnel like the rest: 6.1 km of ligne 6's 13.6, the
+bridges at Neuilly and Bastille on ligne 1, the viaduct at Coteaux Beauclair on ligne 11.
+[Lines](docs/lines.md) has the detail, the sources and their licences, and the importer that builds the data.
+
 ## The train
 
 The rame is an **MP 89 CC in the five-car formation of Ligne 6**: two driving trailers (S) carrying the
@@ -94,6 +128,14 @@ train's motion and what the driver asks of it, what every part is doing:
 - **Energy and statistics**: energy drawn, returned, burnt and used by the auxiliaries, consumption per
   kilometre, times powering, coasting and braking, peaks, counters, two minutes of history and a journal.
 
+The motion itself comes from the forces on the train, not from a table of accelerations: the motors' effort
+(223 kN from rest, then 2 120 kW), the brakes, the rolling resistance of the tyres, the air in the tunnel, the
+drag of the curves and the gradient under each of the five cars, all acting on a mass that goes from 119 t
+empty to 158 t with every place taken. The published performance is met at that full load on the level: 1.25
+m/s² from rest, 70 km/h, 1.78 m/s² in an emergency stop. Gradients reach 40 ‰, which is nearly a third of the
+starting acceleration, so the same notch does not do the same thing twice running; the PROFIL page shows what
+is coming and the MARCHE page what each force is doing ([Operations](docs/operations.md#the-trains-motion)).
+
 The model only observes: `TrainBody` remains the single source of the train's motion, so the timetable,
 scoring and automatic driving are unaffected by it. It feeds the instruments on the desk (the ammeter and
 the CP/CF duplex gauge), the pages of the two displays, and the **Train Systems** window (`⌘T`), where every
@@ -102,25 +144,32 @@ system can be opened in detail.
 Published figures come from the French and English Wikipedia articles on the MP 89 and from Métropolitor:
 formation S-N-N-N-S, 75.4 m, 2 000 kW for eight Alstom 4 ELA 2848 C motors (so 250 kW each), GTO inverters,
 9.113 reduction, 750 V, regenerative and disc braking, 144.2 t for six cars, 1.65 m doors with electric
-operators. Everything finer than that (efficiencies, thermal constants, pressures, ratings of the auxiliaries,
-substation spacing) is not published and is an engineering estimate, chosen to be consistent with those
-figures; `Cabine/Sim/Rame.swift` says which is which. How automatic driving is shared between the train and
-its driver follows RATP's own account of its GoA2 and GoA4 lines. [Train systems](docs/train-systems.md) goes
-through the model in detail.
+operators, 1.25 m/s² of acceleration, 70 km/h and 1.78 m/s² of emergency braking. Everything finer than that
+(efficiencies, thermal constants, pressures, ratings of the auxiliaries, substation spacing) is not published
+and is an engineering estimate, chosen to be consistent with those figures; `Cabine/Sim/Rame.swift` says which
+is which. How automatic driving is shared between the train and its driver follows RATP's own account of its
+GoA2 and GoA4 lines. [Train systems](docs/train-systems.md) goes through the model in detail.
 
 ## What is in the box
 
 - **Cab**: shell, glazing and wrap-around desk; an 11-position controller, illuminated push buttons, selector
   switches, emergency stop; speedometer, duplex brake gauge and ammeter with sprung needles; eight annunciator
-  lamps; two live displays with page keys: eight technical pages (doors, the rame at a glance, traction,
-  braking, air, supply, tyres, passengers) and three service pages (next stop and timetable, energy, journal).
-  Every control can be operated with the pointer and shows its name when hovered.
-- **World**: 7.6 km of double-track tunnel with easement curves and gradients, refuge niches, cable runs and
-  lamps; eleven vaulted, tiled stations with posters, name plates, seats, way-out passages, strip lighting and
-  waiting passengers; rubber-tyre track with roll ways and guide bars.
+  lamps; two live displays with page keys: nine technical pages (doors, the rame at a glance, the forces on
+  it, traction, braking, air, supply, tyres, passengers) and six service pages (next stop and what lies
+  before it, the profile of the line ahead, the whole line with its trains and timetable, energy, the figures
+  of the service, journal). Every control can be operated with the pointer and shows its name when hovered.
+- **World**: double-track tunnel with easement curves and gradients, refuge niches, cable runs and lamps,
+  7.6 km of it on Ligne 21 and up to 28 km on a real line, with an alarm point and a distance plate every
+  hundred metres and a relay cabinet by each signal; vaulted, tiled stations with name plates, seats, way-out
+  passages, strip lighting, litter bins and waiting passengers, a barrier and an alarm point at each end of
+  the platforms and a mirror at their head for the driver; forty posters for invented shows, shops and
+  services, of which each station carries five to seven, drawn by lot each time a line is loaded;
+  rubber-tyre track with roll ways and guide bars. Only the stretch round the train is built at any moment,
+  so a long line costs no more than a short one.
 - **Operation**: fixed-block three-aspect signalling, other trains ahead and on the opposite track, permanent
   speed restrictions with lineside boards, door interlocks, boarding, a timetable built from reference runs,
-  speed supervision, signal protection, vigilance device, and two levels of automatic driving (PA and CA).
+  speed supervision, signal protection, vigilance device, and two levels of automatic driving (PA and CA),
+  under which the controller moves by itself to the notch the train is asking for.
 - **Rendering**: forward HDR pipeline with 4× MSAA, GGX shading, analytic tube and spot lights, light entering
   the cab only through its windows, a shadow-mapped cab lamp, screen-space ambient occlusion in the cab,
   camera motion blur, bloom, eye adaptation and ACES tone mapping. MetalFX upscales when rendering below the
@@ -148,8 +197,9 @@ Start | Driving
 The [docs](docs/README.md) folder explains how Cabine works and how to change it:
 
 - [Architecture](docs/architecture.md): modules, launch, the frame loop, state, input, windows, concurrency
+- [Lines](docs/lines.md): the real lines, what is real and what is estimated, sources and licences, the importer
 - [Rendering](docs/rendering.md): the Metal pipeline, lighting, post-processing, procedural textures and meshes
-- [The world](docs/world.md): Ligne 21, the alignment, tunnels, stations, lineside, rolling stock, the cab model
+- [The world](docs/world.md): a line as data, the alignment, tunnels, stations, lineside, rolling stock, the cab model
 - [Train systems](docs/train-systems.md): the MP 89 CC model, its figures and sources, displays and windows
 - [Operations](docs/operations.md): dynamics, signalling, traffic, supervision, doors, driving modes, scoring
 - [Sound](docs/audio.md): the synthesiser, its voices, station announcements
@@ -163,11 +213,14 @@ Cabine/
   UI/       SwiftUI: root window, HUD, panels, Train Systems window, Settings, Help, and the Metal host view
             with input handling
   Engine/   renderer, shaders, procedural surface textures, mesh builder, text/texture factory
-  World/    line definition, tunnel/station/lineside builders, rolling stock, signage, passengers
+  World/    lines (the invented one, and real ones read from Lines/), tunnel/station/lineside builders,
+            rolling stock, signage, passengers
   Cab/      cab model, control behaviour and animation, faceplate and dial artwork, display pages
   Sim/      train physics, the technical model of the rame, signalling, traffic, the service session
             (rules, timetable, scoring), game glue
   Audio/    synthesiser and audio engine
+  Lines/    one data file for each real line
+Tools/      import_lines.py, which builds those files from open data
 ```
 
 ## Developer tools
@@ -179,16 +232,30 @@ APP=build/DerivedData/Build/Products/Release/Cabine.app/Contents/MacOS/Cabine
 
 # Simulation and sound self-test: runs both directions end to end under PA and under CA, checks the technical
 # model's figures and energy account, who has the train when control changes hands and where a stop counts as
-# an arrival, then drives a service by hand
-$APP --selftest
+# an arrival, drives a service by hand, runs a service each way on every real line, watches the controller
+# follow the automatic driver, builds every line's world from end to end, and puts the start panel through
+# every line. --line runs it all on one line instead of Ligne 21
+$APP --selftest [--line 4]
+
+# Describe every line: stations, distances, levels, curves, limits
+$APP --lines [--line 4] [--verbose]
 
 # Render a frame offscreen to a PNG
 $APP --capture shot.png --station 3 --offset -60 --size 1920x1080 [--yaw 40 --pitch -10 --fov 50]
-     [--u <metres>] [--dir east] [--speed 60] [--no-cab] [--frozen] [--simulate 20] [--scale 0.67]
-     [--notch 3] [--pax 300] [--mode 0|1|2] [--tech 0…7] [--svc 0…2]
+     [--line 4] [--u <metres>] [--dir reverse] [--speed 60] [--no-cab] [--frozen] [--simulate 20]
+     [--scale 0.67] [--notch 3] [--pax 300] [--mode 0|1|2] [--tech 0…8] [--svc 0…5] [--seed 7]
 
 # Let a service run itself for a while, then write every display page and every Train Systems pane to PNGs
-$APP --pages <directory> [--at 300] [--dir east]
+$APP --pages <directory> [--line 4] [--at 300] [--dir reverse]
+
+# Draw every poster, and say which ones the first stations of a line carry
+$APP --adverts <directory> [--line 4] [--seed 7]
+
+# Draw the start panel for each line, without a window on the screen
+$APP --panels <directory>
+
+# Rebuild the real lines' data files from OpenStreetMap, Île-de-France Mobilités and IGN (see docs/lines.md)
+python3 Tools/import_lines.py
 
 # Regenerate the app icon
 $APP --make-icon Cabine/Assets.xcassets/AppIcon.appiconset

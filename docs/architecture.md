@@ -41,11 +41,11 @@ The dependencies mostly run one way:
 ## Launch
 
 1. `Launcher.main()` in [`App/CabineApp.swift`](../Cabine/App/CabineApp.swift) is the `@main` entry point.
-   It line-buffers standard output and, if the arguments contain `--capture`, `--selftest`, `--pages` or
-   `--make-icon`, runs `Headless.run` and exits with its status without starting the UI
-   ([developer tools](developer-tools.md)). Otherwise it calls `CabineApp.main()`.
+   It line-buffers standard output and, if the arguments contain `--capture`, `--selftest`, `--pages`,
+   `--panels`, `--lines`, `--adverts` or `--make-icon`, runs `Headless.run` and exits with its status without
+   starting the UI ([developer tools](developer-tools.md)). Otherwise it calls `CabineApp.main()`.
 2. `CabineApp` creates the `AppModel` as `@State`. Its initialiser registers the default of every setting
-   (`SettingsKey.registerDefaults()`), reads the rule set and direction last used, and observes
+   (`SettingsKey.registerDefaults()`), reads the line, rule set and direction last used, and observes
    `UserDefaults.didChangeNotification`, so a change made in Settings applies at once.
 3. The main window shows `RootView`. Its bottom layer is `GameSurface`, an `NSViewRepresentable` that makes a
    `GameMetalView` on the system default Metal device, with a `bgra8Unorm` drawable, no depth buffer and an
@@ -54,17 +54,20 @@ The dependencies mostly run one way:
    subscribes to the window's occlusion and the app's deactivation, and, once, starts a main-actor task that
    yields first (so the window appears, showing "Preparing the line…") and then calls `load()`.
 5. `load()` creates the `Renderer` (pipelines, render targets and the GPU bake of the procedural surface
-   textures; see [rendering](rendering.md)) and then `Game(renderer:)`, which generates everything at once,
-   on the main actor: the `TextureFactory`, `Line()`, the `World` (every tunnel and station chunk of the line,
-   its lights, signage and signal heads; see [the world](world.md)), the `Cab`, the `RollingStock` meshes, and
-   an idle `Session`. No geometry is generated later; each frame draws a window of the chunks.
+   textures; see [rendering](rendering.md)) and then `Game(renderer:line:)` for the line last chosen, on the
+   main actor: the `TextureFactory`, the `Line` ([lines](lines.md)), the `Cab`, the `RollingStock` meshes,
+   the `World` (the line cut into chunks, with its signage; see [the world](world.md)) and an idle
+   `Session`. The world's geometry is not built here: each frame the world builds what the train is coming
+   to and lets go of what it has left, so a long line starts as fast as a short one.
 6. `AppModel.attach(_:)` keeps the game, creates the `SoundEngine`, applies the settings and moves the phase
    from `.loading` to `.title`. If there is no Metal device or the renderer throws, `AppModel.fail(_:)` keeps
    the message and `RootView` shows "Cabine Can't Start" instead.
 
-Until a service starts, `Game` is in attract mode (`isAttract`): a westbound session under Standard rules
-stands at the first platform behind the start panel, the controls are inert and its messages and sounds are
-dropped. `Game.startRun(direction:difficulty:startStation:seed:)` replaces it with a new session (seeded from
+Until a service starts, `Game` is in attract mode (`isAttract`): a session in the forward direction under
+Standard rules stands at the line's first platform behind the start panel, the controls are inert and its
+messages and sounds are dropped. Choosing another line in the start panel calls `Game.load(line:)`, which
+replaces the line and the world and stands the idle session at the new line's first platform
+([lines](lines.md#choosing-a-line)). `Game.startRun(direction:difficulty:startStation:seed:)` replaces it with a new session (seeded from
 the clock unless a seed is given), resets the cab's controls and the view, and posts the first prompt;
 `endRun()` goes back to attract mode.
 
@@ -127,9 +130,10 @@ by the look angles, the sway springs and the glance into curves, plus a faint vi
 The world is kept in double precision (`DVec3`); every draw item, light and sprite is handed to the renderer
 relative to the eye, in single precision. The scene holds:
 
-- the world chunks from 130 m behind to 720 m ahead of the train;
-- every world light, glare sprites for those within 900 m (directional lenses only when seen from in front),
-  and the train's two headlights as spot lights when they are on;
+- the world chunks from 130 m behind to 720 m ahead of the train, after `World.prepare(from:to:)` has built
+  any that were missing ([the world](world.md#what-is-built-and-when));
+- every light of the built stretch, glare sprites for those within 900 m (directional lenses only when seen
+  from in front), and the train's two headlights as spot lights when they are on;
 - the trains on both tracks within 900 m (car bodies, lamps and glare), with the headlights of the nearest two
   within 260 m as spot lights;
 - the material table, which the world and the cab share, so lamps, buttons, screens and signal lenses change
@@ -145,14 +149,14 @@ not smear across the jump. The passes that follow are described in [rendering](r
 
 | Object | Kind | Holds | Read by |
 | --- | --- | --- | --- |
-| `AppModel` | `@Observable`, `@MainActor` class; `@State` of `CabineApp` | The phase; the options for the next service; the inspector, confirmation and Train Systems selection; the summary; the controller's name; the Reduce Motion and reduced-resources flags. Owns `Game` and `SoundEngine` | Every view, through `.environment(model)`, and the menus |
-| `Game` | `@MainActor` class, not observable | Renderer, line, world, cab, rolling stock, the `Session`, look state, post-processing settings, input edges, pending sounds | `GameMetalView`, `AppModel`, and views through `model.game` |
+| `AppModel` | `@Observable`, `@MainActor` class; `@State` of `CabineApp` | The phase; the options for the next service, the line among them; the inspector, confirmation and Train Systems selection; the summary; the controller's name; the Reduce Motion and reduced-resources flags. Owns `Game` and `SoundEngine` | Every view, through `.environment(model)`, and the menus |
+| `Game` | `@MainActor` class, not observable | Renderer, the material table, line, world, cab, rolling stock, the `Session`, look state, post-processing settings, input edges, pending sounds | `GameMetalView`, `AppModel`, and views through `model.game` |
 | `HUDModel` | `@Observable`, `@MainActor` class | The overlay's readouts and toasts | `HUDOverlay`, `PausePanel`, `RootView`'s subtitle, `LineInspector` |
 | `SystemsModel` | `@Observable`, `@MainActor` class | A copy of `TrainSystems`, replaced every 0.25 s; nil in attract mode | `SystemsView` |
 | `Session` | `Sendable` struct inside `Game` | The whole service: train, doors, traffic, signalling, systems, timetable, score, events | `Game`, and `LineInspector` for the timetable |
 | `Cab` | `@MainActor` class | Control positions (written by input), indications (written from the session), animation, display textures | `Game` |
-| `World` | `@MainActor` class | Chunk meshes, lights, materials, signage, signal heads | `Game.buildScene` |
-| `Line` | Immutable `Sendable` class | Alignment, stations, speed zones | Almost everything |
+| `World` | `@MainActor` class | The line's chunks, and for those round the train their meshes, lights, textures and signal heads | `Game.buildScene` |
+| `Line` | Immutable `Sendable` class; replaced when another line is chosen | Its number and colour, alignment, stations, speed zones, substations | Almost everything |
 | `SoundEngine` | `@MainActor` class, owned by `AppModel` | The audio engine, the synthesiser, speech | `AppModel.tick` |
 
 Views take `AppModel` from the environment, and Observation tracks the properties each `body` reads. `Game` is
@@ -295,8 +299,9 @@ preference changes.
 
 | Name | Default | Edited in | Effect |
 | --- | --- | --- | --- |
+| `line` | 21 | Start panel | Line of the next service, by `LineCatalog` id; saved when it is chosen |
 | `difficulty` | Standard | Start panel | Rules of the next service; saved when a service starts |
-| `direction` | West | Start panel | Direction of the next service; saved when a service starts |
+| `direction` | Forward | Start panel | Direction of the next service, shown as its terminus; saved when a service starts |
 | `showDrivingAids` | On | Settings ▸ General, View menu, toolbar | Speed, limit and signal readouts in the HUD |
 | `showControlHints` | On | Settings ▸ General | Hints under the pointer, and the coaching prompts (`Game.coaching`) |
 | `pauseInBackground` | On | Settings ▸ General | Pause when the window is hidden or the app inactive |
