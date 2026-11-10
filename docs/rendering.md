@@ -21,7 +21,8 @@ scene itself, the renderer remembers only the previous camera (for motion blur) 
 `Game.buildScene` in [`Sim/Game.swift`](../Cabine/Sim/Game.swift) fills the scene in this order:
 
 1. Time, `dt`, `cameraCut` (set at launch and when a run starts or ends), the render scale and `Game.post`,
-   minus motion blur when `Game.reduceMotion` is set.
+   whose `motionBlur` `AppModel.applySettings()` takes from the Motion blur setting, off under Reduce Motion
+   or reduced resource usage.
 2. The camera: the leading car's pose plus `CabFrame.eye`, a faint shake that grows with speed, the look
    rotation (yaw, pitch, cab sway, a glance into curves), `view.fov`, a 4 cm near plane.
 3. A `DrawItem` per world chunk from 130 m behind the train to 720 m ahead, with the chunk's lights and

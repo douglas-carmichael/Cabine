@@ -51,7 +51,7 @@ $APP --selftest              # a report, then SELFTEST PASSED or SELFTEST FAILED
 $APP --selftest --verbose    # also every message the services raise
 ```
 
-`Headless.selfTest` runs four groups of checks in order and counts failed checks. The last line is
+`Headless.selfTest` runs five groups of checks in order and counts failed checks. The last line is
 `SELFTEST PASSED` with exit status 0, or `SELFTEST FAILED (n)` with exit status 1. Services start from the
 first station under Standard rules with `Session`'s default seed and are stepped at 1/60 s (the game steps at
 1/120 s), for at most an hour of simulated time each. The self-test needs a Metal device, because
@@ -87,10 +87,13 @@ range, or it prints `SYSTEMS <direction> <mode>: <quantity> = <value>, expected 
 | Peak power at the shoes | 1.0–3.2 MW |
 | Pressure of each load tyre | 8.3–11.2 bar |
 | Losses in the traction chains | 5–30 % of the energy handled at the rail |
+| Power at the shoes, summed over the service | The energy drawn less the energy returned, to within 0.1 % of the energy drawn |
 
 The losses are the energy that went through the inverters (drawn from the line, less what was returned, burnt
 in the rheostats or used by the auxiliaries) less the net work at the rail (traction less electric braking),
-as a share of traction plus electric braking. The energy account, the time spent powering, coasting, braking
+as a share of traction plus electric braking. The power at the shoes is `supply.power`, summed at every step,
+which is what the displays show: agreeing with the energy account shows that it never counts what the
+rheostats burnt. The energy account, the time spent powering, coasting, braking
 and standing, the counters and the temperatures are printed for the westbound PA service, and for all four
 with `--verbose`. What these quantities mean is in [train systems](train-systems.md).
 
@@ -112,7 +115,27 @@ One westbound session checks who has the train, in this order:
 A broken rule prints `HAND-OVER FAILED: <rule>`; otherwise the group prints `hand-over rules ok`. The rules
 themselves are in [operations](operations.md).
 
-### 3. Manual drive
+### 3. Berthing
+
+Six short westbound sessions check that an arrival is recognised exactly where the doors may safely be opened.
+Each moves the train 6 m back down the start platform with its doors closed, rolls it forward at 0.15 m/s and
+brakes it to a stand:
+
+| Comes to rest | Then | A berth |
+| --- | --- | --- |
+| 3.3 m short of the marker | | Yes |
+| On the marker | | Yes |
+| 2.8 m past it | | Yes |
+| 3.25 m past it | | No |
+| 4.2 m short of it | | No |
+| 2.8 m past it | Creeps on to 3.25 m past | No |
+
+At a berth the arrival must be recognised with one chime, and opening the right-hand doors must begin the
+station stop at no cost. Anywhere else there must be no arrival and no chime, and the opening is charged. A
+broken rule prints `BERTHING FAILED: <where the train stands>: <rule>`; otherwise the group prints
+`berthing ok`.
+
+### 4. Manual drive
 
 A scripted careful driver takes a westbound service by hand: whole notches only, a decision every 0.35 s,
 braking for the stop marker, for red signals and for lower limits ahead. The group fails if the service does
@@ -120,7 +143,7 @@ not finish or misses a station, if a stop is more than 2 m from its marker, if a
 late, or if there is a penalty. It checks that the controller, the brakes and the timetable are fair for
 manual play.
 
-### 4. Sound
+### 5. Sound
 
 `Synth` is rendered offline at 48 kHz in eight situations; each settles for 0.6 s and is then measured for
 1.5 s. A situation passes when its peak is finite and below 0.98 and its RMS level is in range, and prints `ok`

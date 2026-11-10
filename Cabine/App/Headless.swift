@@ -153,6 +153,7 @@ enum Headless {
             }
         }
         failures += handOver(line: line)
+        failures += berthing(line: line)
         failures += manualDrive(line: line, verbose: verbose)
         failures += soundCheck()
         print(failures == 0 ? "SELFTEST PASSED" : "SELFTEST FAILED (\(failures))")
@@ -169,6 +170,7 @@ enum Headless {
         var maxSpeed = 0.0
         var reds = 0, yellows = 0
         var lastAspect = SignalAspect.green
+        var throughShoes = 0.0
         while !session.finished && session.elapsed < 3600 {
             input.depart = false
             input.openRight = false
@@ -181,6 +183,7 @@ enum Headless {
                 }
             }
             session.step(dt: dt, input: input, line: line)
+            throughShoes += session.systems.supply.power * dt
             maxSpeed = max(maxSpeed, session.train.speed)
             if let next = session.signalling.next(after: session.train.position), next.aspect != lastAspect {
                 if next.aspect == .red { reds += 1 }
@@ -214,13 +217,15 @@ enum Headless {
             failures += 1
         }
         if !session.finished || session.score.stops.count != line.stations.count - 1 { failures += 1 }
-        failures += systemsCheck(session.systems, label: "\(direction) \(mode.code)", report: verbose || (direction == .west && mode == .semiAutomatic))
+        failures += systemsCheck(session.systems, throughShoes: throughShoes, label: "\(direction) \(mode.code)",
+                                 report: verbose || (direction == .west && mode == .semiAutomatic))
         return failures
     }
 
     /// Checks that the technical model stayed within what an MP 89 could plausibly show over a service, and
     /// that its energy account adds up.
-    private static func systemsCheck(_ systems: TrainSystems, label: String, report: Bool) -> Int {
+    /// `throughShoes` is the power at the shoes summed over the service, J.
+    private static func systemsCheck(_ systems: TrainSystems, throughShoes: Double, label: String, report: Bool) -> Int {
         let e = systems.energy, s = systems.statistics
         let km = s.distance / 1000
         let kWh = { (joules: Double) in joules / 3.6e6 }
@@ -247,6 +252,9 @@ enum Headless {
         let throughChains = e.drawn - e.returned - e.rheostat - e.auxiliaries
         let losses = throughChains - (e.traction - e.electricBraking)
         expect(0.05...0.30, losses / max(e.traction + e.electricBraking, 1), "losses in the traction chains (share of the energy handled)")
+        // The power at the shoes that the displays show is what the line supplied, less what it took back: never
+        // what the rheostats burnt.
+        expect(-0.1...0.1, (throughShoes - (e.drawn - e.returned)) / max(e.drawn, 1) * 100, "power at the shoes against the energy account (% of the energy drawn)")
         if report {
             print(String(format: "  systems %@: %.2f km  drawn %.1f kWh  returned %.1f  rheostats %.1f  auxiliaries %.1f  discs %.1f  →  %.2f kWh/km net, %.0f %% returned",
                          label, km, kWh(e.drawn), kWh(e.returned), kWh(e.rheostat), kWh(e.auxiliaries), kWh(e.friction), systems.consumption, systems.regenerationRate * 100))
@@ -335,6 +343,71 @@ enum Headless {
         expect(session.stationIndex == 2 && session.autopilot, "CA must close the doors and leave on its own")
         expect(session.score.penalties.isEmpty, "none of this may cost a penalty")
         print(failures == 0 ? "  hand-over rules ok" : "  hand-over rules: \(failures) failed")
+        return failures
+    }
+
+    /// Checks that only a stop at which the doors may safely be opened counts as an arrival, with its chime and
+    /// the flashing OUVERTURE DROITE: from 3.5 m short of the marker to 3.0 m past it, where the whole train is
+    /// still alongside the platform. Opening the right-hand doors must then cost nothing, and anywhere else it is
+    /// charged.
+    private static func berthing(line: Line) -> Int {
+        var failures = 0
+        let dt = 1.0 / 60.0
+        // Metres past the marker where the train comes to rest; where it then creeps on to, if anywhere; and
+        // whether the train ends up at a berth.
+        let cases: [(rest: Double, creep: Double?, berth: Bool)] = [
+            (-3.3, nil, true), (0, nil, true), (2.8, nil, true), (3.25, nil, false), (-4.2, nil, false), (2.8, 3.25, false)
+        ]
+        for c in cases {
+            var session = Session(line: line, direction: .west, difficulty: .standard)
+            let marker = session.stops[0]
+            var input = DriverInput()
+            var chimes = 0
+            func step() {
+                session.step(dt: dt, input: input, line: line)
+                input.openRight = false
+                for event in session.events { if case .sound(.chime) = event { chimes += 1 } }
+                session.events.removeAll()
+            }
+            /// Rolls the train at walking pace until its nose reaches `target`, then brakes it to a stand.
+            func stand(at target: Double) {
+                input.notch = 0
+                var steps = 0
+                while session.train.position < target - 0.04 && steps < 20_000 {
+                    session.debugSetSpeed(0.15)
+                    step()
+                    steps += 1
+                }
+                input.notch = -5
+                while !session.train.isStopped && steps < 20_000 {
+                    step()
+                    steps += 1
+                }
+            }
+            // Back down the start platform with the doors closed, then up to the spot.
+            session.debugMove(to: marker - 6)
+            stand(at: marker + c.rest)
+            if let creep = c.creep {
+                chimes = 0
+                stand(at: marker + creep)
+            }
+            let place = String(format: "standing %+.2f m from the marker%@", session.train.position - marker,
+                               c.creep == nil ? "" : String(format: " after creeping on from %+.1f m", c.rest))
+            func expect(_ condition: Bool, _ what: String) {
+                if !condition {
+                    failures += 1
+                    print("  BERTHING FAILED: \(place): \(what)")
+                }
+            }
+            expect(session.train.isStopped && session.stationIndex == 0, "the train must stand at the first station")
+            expect(session.arrived == c.berth, c.berth ? "the arrival must be recognised" : "no arrival may be recognised")
+            expect(chimes == (c.berth ? 1 : 0), "the arrival chime must sound once at a berth and not at all elsewhere")
+            input.openRight = true
+            step()
+            expect(session.score.penalties.isEmpty == c.berth, c.berth ? "opening the doors must cost nothing" : "opening the doors must be charged")
+            expect(session.servingStation == c.berth, c.berth ? "opening the doors must begin the station stop" : "no station stop may begin")
+        }
+        print(failures == 0 ? "  berthing ok" : "  berthing: \(failures) failed")
         return failures
     }
 

@@ -160,7 +160,7 @@ Carrefour Saint-Aubin and Les Trois Moulins. `updateSupply` feeds the train from
 it and the nearest ahead in parallel, each through its own 0.014 Ω and 0.021 Ω a kilometre of bars and rails;
 `substationDistance` is the nearer of the two.
 
-The power at the shoes is `net = drawn + auxiliaryPower − produced`, where `drawn` and `produced` are the
+The train's net demand is `net = drawn + auxiliaryPower − produced`, where `drawn` and `produced` are the
 DC-link powers of the chains that are driving and braking, so the train's own auxiliaries are fed from its
 braking first. When `net` is negative, the line takes back no more than the trains around can use,
 `returned = min(−net, lineDemand)`, and the rest is burnt in the rheostats. `Session` builds `lineDemand` from
@@ -171,7 +171,9 @@ power (135 t × 1.07 × its traction demand × its speed / 0.87), weighted by ex
 The voltage at the shoes moves towards 780 V less the drop, net / U × the source resistance, while the train
 draws; towards 900 V, where the braking chopper holds the line, while more than 1 kW goes to the rheostats;
 and towards 780 V + returned / U × 0.035, at most 900 V, while the line takes everything back. It never falls
-below 500 V. `supply.current` is net / U while drawing and −returned / U while returning.
+below 500 V. `supply.power`, the power at the shoes, is net while drawing and −returned while returning: what
+the rheostats burn never reaches the shoes. `supply.current` is `supply.power` / U. The displays, the Train
+Systems window and the history all read the power at the shoes from `supply.power`.
 
 ## Traction
 

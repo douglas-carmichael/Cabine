@@ -63,7 +63,7 @@ extension Difficulty {
 
     var summary: LocalizedStringResource {
         switch self {
-        case .relaxed: "Warnings only. Unsafe door openings are blocked and nothing brakes the train for you."
+        case .relaxed: "Nothing brakes the train for you and unsafe door openings are blocked, though mistakes still cost points."
         case .standard: "Speed supervision and signal protection apply the emergency brake when you break the rules."
         case .expert: "Adds the driver vigilance device and a tighter timetable."
         }

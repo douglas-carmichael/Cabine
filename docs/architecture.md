@@ -229,7 +229,8 @@ again), headlights, cab light, instrument lighting (off, dim, bright) and the re
 click for the sound engine, and every press marks driver activity for the vigilance device.
 
 The simulation never sees an input device: every step reads the controls' positions from the `Cab`. While the
-service is paused, or in attract mode, only the view responds (looking, zooming, Face Forward).
+service is paused, or in attract mode, only the view responds (looking, zooming, Face Forward), but a push
+button can still be released, so one held as the service pauses or ends does not stay down.
 
 ## Windows
 
@@ -275,13 +276,15 @@ the main actor:
 - `AppModel.pause()` sets `game.paused`, mutes the synthesiser and pauses speech; `resume()` undoes all three.
   While paused, `Game.update` still eases the view, animates the cab and refreshes the HUD; only the
   simulation stops.
-- When the window is completely hidden the view stops drawing (`MTKView.isPaused`), so nothing runs at all.
-  With "Pause when Cabine is in the background" on (the default), hiding the window or deactivating the app
-  also releases held keys and pauses the service.
+- When the window is completely hidden the view stops drawing (`MTKView.isPaused`), so nothing runs at all,
+  and `SoundEngine.isHidden` silences the synthesiser and pauses speech until it is visible again. With "Pause
+  when Cabine is in the background" on (the default), hiding the window or deactivating the app also releases
+  held keys and pauses the service.
 - `accessibilityReduceMotion` and `systemPrefersReducedResourceUsage` reach `RootView` from the environment;
   it copies them into `AppModel` and applies the settings again. Reduce Motion, or Cab Movement turned off,
-  sets `Game.reduceMotion`: no sway, no glance into curves, no vibration and no motion blur. Reduced resource
-  usage turns motion blur and ambient occlusion off and lowers the automatic resolution budget.
+  sets `Game.reduceMotion`: no sway, no glance into curves and no vibration. Motion blur has its own setting,
+  which Reduce Motion also turns off. Reduced resource usage turns motion blur and ambient occlusion off and
+  lowers the automatic resolution budget.
 
 ## Settings
 

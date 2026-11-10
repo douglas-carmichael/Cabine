@@ -269,12 +269,15 @@ final class Game {
         default:
             break
         }
-        guard let cab, !isAttract, !paused else { return }
+        guard let cab else { return }
         if let id = control(for: action) {
+            // Presses count only while driving, but a release always gets through, so that a button held as the
+            // service pauses or ends does not stay down.
+            if pressed && (isAttract || paused) { return }
             setButton(id, down: pressed)
             return
         }
-        guard pressed else { return }
+        guard pressed, !isAttract, !paused else { return }
         activity = true
         switch action {
         case .notchUp:
@@ -729,8 +732,9 @@ final class Game {
         scene.cameraCut = cameraCutPending
         cameraCutPending = false
         scene.renderScale = renderScale
+        // Motion blur has a setting of its own, already off under Reduce Motion (`AppModel.applySettings`), so
+        // turning Cab movement off leaves it alone.
         scene.post = post
-        if reduceMotion { scene.post.motionBlur = false }
 
         let direction = session.direction
         let pose = carPose()

@@ -100,11 +100,13 @@ final class GameMetalView: MTKView {
         preferredFramesPerSecond = window.screen?.maximumFramesPerSecond ?? 60
         window.makeFirstResponder(self)
 
-        // Stop drawing while the window is hidden; pause the service when the app goes to the background.
+        // Stop drawing while the window is hidden, which stops the game, so silence it too; pause the service when
+        // the app goes to the background.
         observers.append(NotificationCenter.default.addObserver(of: window, for: .didChangeOcclusionState) { [weak self] message in
             guard let self else { return }
             let visible = message.window.occlusionState.contains(.visible)
             self.isPaused = !visible
+            self.model.audio?.isHidden = !visible
             if !visible, self.model.pauseInBackground {
                 self.releaseAllKeys()
                 self.model.pause()

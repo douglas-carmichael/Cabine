@@ -141,7 +141,9 @@ muting pauses the utterance at once (`pauseSpeaking(at: .immediate)`) and unmuti
   synthesiser to silence within about 60 ms and speech pauses. Resuming, starting and ending a service unmute.
 - **Background**: with "Pause when Cabine is in the background" on (the default), `GameMetalView` pauses the
   service when its window is hidden or the app resigns active. A hidden window also stops the view drawing, which
-  stops `SoundEngine.update(from:)` until it is visible again.
+  stops `SoundEngine.update(from:)` until it is visible again; whatever the setting, `GameMetalView` sets
+  `SoundEngine.isHidden` meanwhile, which silences the synthesiser and pauses speech as `isMuted` does, so the
+  sound never holds its last frame.
 
 ## Checking the levels
 

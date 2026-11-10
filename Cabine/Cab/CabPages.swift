@@ -555,10 +555,10 @@ enum CabPages {
         label(c, "CAPTAGE 750 V", 22, 66, size: 12)
         value(c, number(u), 22, 98, size: 36, color: u < 650 || u > 880 ? amber : text, align: .left)
         label(c, "V", 112, 104, size: 15)
-        let power = (s.tractionPower + s.auxiliaryPower - s.rheostatPower) / 1000
+        let power = s.supply.power / 1000
         let figures: [(String, String, UInt32)] = [
             ("I LIGNE", number(s.supply.current, signed: true) + " A", s.supply.current < -5 ? cyan : text),
-            ("PUISSANCE", number(max(power, s.supply.current < 0 ? -9_999 : 0), signed: true) + " kW", power < 0 ? cyan : text),
+            ("PUISSANCE", number(max(power, -9_999), signed: true) + " kW", power <= -0.5 ? cyan : text),
             ("RÉCEPTIVITÉ", number(s.supply.receptivity * 100) + " %", s.supply.receptivity < 0.5 ? amber : green),
             ("SOUS-STATION", number(s.supply.substationDistance) + " m", text)
         ]

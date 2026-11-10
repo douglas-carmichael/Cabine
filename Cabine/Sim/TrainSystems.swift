@@ -51,6 +51,9 @@ struct TrainSystems: Sendable {
         var voltage = Rame.lineVoltage
         /// Net current through the shoes, A: positive drawn from the line, negative returned to it.
         var current = 0.0
+        /// Net power through the shoes, W: positive drawn from the line, negative returned to it. What the
+        /// rheostats burn never reaches the shoes.
+        var power = 0.0
         /// Share of the braking power that is being put to use rather than burnt in the rheostats, 0…1.
         var receptivity = 1.0
         /// Distance to the nearest substation, m.
@@ -665,7 +668,7 @@ struct TrainSystems: Sendable {
             sampleTime -= TrainSystems.sampleInterval
             sampleCount += 1
             history.append(Sample(id: sampleCount, time: elapsed, speed: v * 3.6, voltage: supply.voltage,
-                                  power: (net >= 0 ? net : -returned) / 1000, rheostat: rheostat / 1000,
+                                  power: supply.power / 1000, rheostat: rheostat / 1000,
                                   cylinder: cabCylinder, reservoir: air.mainReservoir))
             if history.count > TrainSystems.historyLength { history.removeFirst(history.count - TrainSystems.historyLength) }
         }
@@ -794,7 +797,8 @@ struct TrainSystems: Sendable {
         }
         target = max(target, 500)
         supply.voltage += (target - supply.voltage) * damp(9, dt)
-        supply.current = (net >= 0 ? net : -returned) / max(supply.voltage, 300)
+        supply.power = net >= 0 ? net : -returned
+        supply.current = supply.power / max(supply.voltage, 300)
     }
 
     // MARK: Auxiliaries

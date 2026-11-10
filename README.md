@@ -178,8 +178,8 @@ The app binary doubles as a command-line tool (none of these open the normal UI)
 APP=build/DerivedData/Build/Products/Release/Cabine.app/Contents/MacOS/Cabine
 
 # Simulation and sound self-test: runs both directions end to end under PA and under CA, checks the technical
-# model's figures and energy account, checks who has the train when control changes hands, then drives a
-# service by hand
+# model's figures and energy account, who has the train when control changes hands and where a stop counts as
+# an arrival, then drives a service by hand
 $APP --selftest
 
 # Render a frame offscreen to a PNG

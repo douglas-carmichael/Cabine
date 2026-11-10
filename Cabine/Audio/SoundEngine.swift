@@ -15,12 +15,14 @@ final class SoundEngine {
     var announcementsEnabled = true
     /// Silences the synthesiser immediately (the game may stop sending updates while it is paused or hidden).
     var isMuted = false {
-        didSet {
-            synth?.set(.mute, isMuted ? 1 : 0)
-            if isMuted, speech.isSpeaking { speech.pauseSpeaking(at: .immediate) }
-            if !isMuted, speech.isPaused { speech.continueSpeaking() }
-        }
+        didSet { updateSilence() }
     }
+    /// True while the game's window is hidden. Nothing is drawn then, so the game stands still and sends no
+    /// updates: its sound stops with it rather than holding the last frame's, whether or not the service pauses.
+    var isHidden = false {
+        didSet { updateSilence() }
+    }
+    private var isSilent: Bool { isMuted || isHidden }
     private var configurationObserver: (any NSObjectProtocol)?
 
     private let engine = AVAudioEngine()
@@ -66,7 +68,7 @@ final class SoundEngine {
             synth.set(.station, s.inStation)
             synth.set(.curvature, s.curvature)
             synth.set(.volume, volume)
-            synth.set(.mute, s.paused || isMuted ? 1 : 0)
+            synth.set(.mute, s.paused || isSilent ? 1 : 0)
             if game.pendingClicks > 0 { synth.fire(.click) }
         }
         game.pendingClicks = 0
@@ -84,6 +86,12 @@ final class SoundEngine {
             }
         }
         game.pendingSounds.removeAll(keepingCapacity: true)
+    }
+
+    private func updateSilence() {
+        synth?.set(.mute, isSilent ? 1 : 0)
+        if isSilent, speech.isSpeaking { speech.pauseSpeaking(at: .immediate) }
+        if !isSilent, speech.isPaused { speech.continueSpeaking() }
     }
 
     private func announce(_ text: String) {

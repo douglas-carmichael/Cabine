@@ -9,7 +9,7 @@
 import Foundation
 
 enum Difficulty: Int, CaseIterable, Identifiable, Sendable {
-    /// No automatic penalties brakes: warnings only, and unsafe door openings are blocked.
+    /// No automatic brake applications, and unsafe door openings are blocked; mistakes still cost points.
     case relaxed
     /// Speed supervision and signal protection apply the emergency brake.
     case standard
@@ -292,7 +292,8 @@ struct Session: Sendable {
         return train.position <= p.upperBound + 0.5 && train.tail >= p.lowerBound - 0.5
     }
 
-    /// True when the train is within tolerance of the stop marker of the station it is due to serve.
+    /// True when the train is within tolerance of the stop marker of the station it is due to serve, with the whole
+    /// train alongside the platform: where the doors may safely be opened.
     private var atPlatform: Bool {
         stationIndex < stops.count && abs(distanceToStop) <= Session.platformTolerance && berthed
     }
@@ -761,17 +762,20 @@ struct Session: Sendable {
     private mutating func updateStationLogic(dt: Double, wasMoving: Bool, input: DriverInput) {
         guard stationIndex < stops.count else { return }
 
-        // Arrival at the platform
+        // Arrival at the platform. Only a stop at which the doors may safely be opened counts, so that the chime
+        // and the flashing OUVERTURE DROITE never invite a door opening that would be charged.
         if !arrived && train.isStopped && wasMoving && abs(distanceToStop) <= Session.platformTolerance {
-            arrived = true
             stoppedAtStation = true
-            systems.record(.arrival(station: stations[stationIndex].name))
-            // PA hands the station stop to the driver; CA carries on and works it.
-            if autopilot && input.mode != .automatic { autopilot = false }
-            events.append(.sound(.chime))
+            if atPlatform {
+                arrived = true
+                systems.record(.arrival(station: stations[stationIndex].name))
+                // PA hands the station stop to the driver; CA carries on and works it.
+                if autopilot && input.mode != .automatic { autopilot = false }
+                events.append(.sound(.chime))
+            }
         }
-        if arrived && !servingStation && !train.isStopped && train.speed > 0.3 && abs(distanceToStop) > Session.platformTolerance + 1 {
-            arrived = false         // rolled away again without opening the doors
+        if arrived && !servingStation && !atPlatform {
+            arrived = false         // moved off the berth again without opening the doors
         }
 
         // Boarding

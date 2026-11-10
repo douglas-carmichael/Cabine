@@ -2911,6 +2911,16 @@
         }
       }
     },
+    "Nothing brakes the train for you and unsafe door openings are blocked, though mistakes still cost points.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien ne freine le train à votre place et les ouvertures de portes dangereuses sont bloquées, mais les erreurs restent pénalisées."
+          }
+        }
+      }
+    },
     "Odometer": {
       "localizations": {
         "fr": {
@@ -4767,16 +4777,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volume"
-          }
-        }
-      }
-    },
-    "Warnings only. Unsafe door openings are blocked and nothing brakes the train for you.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avertissements seulement. Les ouvertures de portes dangereuses sont bloquées et rien ne freine le train à votre place."
           }
         }
       }

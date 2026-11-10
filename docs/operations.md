@@ -191,10 +191,11 @@ again. FERMETURE only acts on open doors.
 - **Interlocks**: the doors stay locked while the train moves, on every level. An opening away from a correct
   berth or on the left (track) side is blocked with an explanation on Relaxed. On Standard and Expert the doors
   open and the mistake is charged: wrong side 150, partly off the platform 100, away from any platform 120.
-- **Berthing**: arrival is recognised when the train comes to rest within 3.5 m of the marker (`platformTolerance`):
-  the chime sounds, PA lets go, and the journal records it. The doors open safely only when the whole train is also
-  alongside the platform (±0.5 m), which narrows the window to 3.5 m short to 3.0 m long. Rolling more than 4.5 m
-  away without opening cancels the arrival.
+- **Berthing**: arrival is recognised when the train comes to rest where the doors may safely be opened
+  (`atPlatform`): within 3.5 m of the marker (`platformTolerance`), with the whole train alongside the
+  platform (±0.5 m), which makes the window 3.5 m short to 3.0 m long. The chime sounds, OUVERTURE DROITE
+  flashes, PA lets go, and the journal records it. Moving off the berth without opening the doors cancels the
+  arrival.
 - **Station stop**: the first correct opening scores the stop and exchanges passengers: 28 % alight (everyone at
   the terminus), waiting passengers board up to the 560 capacity, and boarding takes 7 s plus 1 s per
   9 passengers exchanged. Boarding only progresses while the doors are open. Every station but the terminus

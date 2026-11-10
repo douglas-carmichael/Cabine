@@ -551,7 +551,7 @@ private struct SupplyPane: View {
     let s: TrainSystems
 
     var body: some View {
-        let power = (s.tractionPower + s.auxiliaryPower - s.rheostatPower) / 1000
+        let power = s.supply.power / 1000
         Panel(title: "Collection from the Guide Bars") {
             Tiles {
                 Readout(title: "Line voltage", value: figure(s.supply.voltage), unit: "V", tint: s.supply.voltage < 650 ? .orange : .primary)
