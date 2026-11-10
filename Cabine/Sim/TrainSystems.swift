@@ -55,6 +55,9 @@ struct TrainSystems: Sendable {
         var cabLight = false
         /// How far the train has been put into service.
         var power = Power.live
+        /// The train is not in service and stands on its parking brake, which is applied by springs and
+        /// shows no pressure: its brake cylinders hold only what the driver asks for.
+        var parked = false
     }
 
     /// How far a train has been put into service.
@@ -597,7 +600,10 @@ struct TrainSystems: Sendable {
         let motorDemand = serviceForce * motorShare, trailerDemand = serviceForce * trailerShare
         let motorRelief = motorDemand > 1 ? min(1, electricForce / motorDemand) : 0
         let trailerRelief = trailerDemand > 1 ? clamp((electricForce - motorDemand) / trailerDemand, 0, 1) : 0
-        let holding = v < 0.05 && x.tractionDemand <= 0
+        // At a stand a train in service is held by its service brake, until it takes power. One that has
+        // not been put into service is held by its parking brake, and its cylinders are empty: so that a
+        // brake test shows the brake coming on and going off again.
+        let holding = v < 0.05 && x.tractionDemand <= 0 && !x.parked
         var airUsed = 0.0
         var friction = 0.0
         let fill = 1 - exp(-dt / 0.35)

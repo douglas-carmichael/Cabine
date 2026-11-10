@@ -890,6 +890,7 @@ final class Game {
         dash.current = (Float(s.current) / 5).rounded() * 5
         dash.voltage = (Float(s.systems.supply.voltage) / 2).rounded() * 2
         dash.breakersOpen = !live
+        dash.parked = s.preparation != nil
         dash.mode = (DrivingMode(rawValue: cab.mode) ?? .manual).code
         dash.automatic = s.autopilot
         dash.notch = Game.notchLabel(cab.leverNotch)
@@ -910,6 +911,10 @@ final class Game {
             d.preparation = step.rawValue
             if step == .charging {
                 d.preparationNote = String(format: "%.1f / %.1f bar", (s.mainReservoir * 10).rounded(.down) / 10, Session.workingPressure).replacingOccurrences(of: ".", with: ",")
+            } else if step == .brakeTest {
+                // What there is to do next, and the pressure to watch while doing it.
+                let pressure = String(format: "%.1f bar", (s.brakeCylinder * 10).rounded() / 10).replacingOccurrences(of: ".", with: ",")
+                d.preparationNote = (s.brakeProved ? "DESSERRER" : "SERRER") + " · CF " + pressure
             } else if step == .radioCheck {
                 d.preparationNote = s.link.voice == .standby ? "" : (s.link.voice == .calling ? "APPEL EN COURS" : "EN COMMUNICATION")
             }

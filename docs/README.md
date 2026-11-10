@@ -66,7 +66,8 @@ A train that is not in service is not under CBTC, so the signal ahead of it is l
 
 Ten seconds after the service switch is turned: the displays have started, the technical display keeps the
 check-list, which is at its third step, the closing of the line breakers; the HT lamp is still out, and
-the instrument display says DISJ. OUVERTS beside the line voltage.
+the instrument display says DISJ. OUVERTS beside the line voltage and STATIONNEMENT beside the brake
+cylinders, which are empty: the train stands on its parking brake.
 
 ![The desk with the check-list on the technical display](images/cab-checklist.jpg)
 

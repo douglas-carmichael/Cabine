@@ -29,9 +29,11 @@ enum CabDash {
         var speed: Float = 0
         var limit = 70
         var lineSpeed = 70
-        /// bar: the main reservoir pipe (CP) and the brake cylinders of the leading car (CF).
+        /// bar: the main reservoir pipe (CP) and the brake cylinders of the leading car (CF); and whether the
+        /// train stands on its parking brake, which shows in neither.
         var mainReservoir: Float = 0
         var brakeCylinder: Float = 0
+        var parked = false
         /// A in the leading motor car's traction chain: positive in traction, negative while its motors brake.
         var current: Float = 0
         /// V at the collector shoes, and whether the line breakers are still open: the line is live before
@@ -139,6 +141,11 @@ enum CabDash {
         let on = cf > 0.25
         bar = reading(c, x: x, y: 134, symbol: "CF", name: "CYLINDRES DE FREIN", figure: number(cf, 1), unit: "bar",
                       color: cf > 3.0 ? red : (on ? amber : text))
+        // A train that is not in service is held by its parking brake: that is why it stands with nothing
+        // in its cylinders.
+        if d.parked {
+            c.text("STATIONNEMENT", at: CGPoint(x: x + 60, y: 134 + 18), font: legend(10), color: Canvas.color(amber), align: .left, tracking: 1.2)
+        }
         c.fillRect(bar, Canvas.color(track), radius: 4)
         if cf > 0.03 {
             c.fillRect(CGRect(x: bar.minX, y: bar.minY, width: max(4, scale(cf, 4) - bar.minX), height: bar.height),

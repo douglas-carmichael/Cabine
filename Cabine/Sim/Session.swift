@@ -266,11 +266,13 @@ struct Session: Sendable {
     private(set) var preparation: Preparation?
     /// Seconds the step in hand has taken so far.
     private(set) var preparationClock = 0.0
-    private var brakeProved = false
+    private(set) var brakeProved = false
     /// The main pipe must hold this much before the brakes are tested, bar.
     static let workingPressure = 7.0
     /// Seconds the train's computers take to start.
     static let startingTime = 8.0
+    /// Bar in the brake cylinders under which the brake counts as off, for the brake test.
+    static let releasedPressure = 0.3
 
     /// True while the train runs under CBTC: it holds a movement authority, and that, not the lineside
     /// signals, is what it runs on (CBTC.swift).
@@ -437,8 +439,10 @@ struct Session: Sendable {
         case .charging:
             done = systems.air.mainReservoir >= Session.workingPressure
         case .brakeTest:
+            // The brake must be seen to come on, and then to go off: the cylinders of a train that is not
+            // yet in service are empty but for what the driver asks, so they fall to nothing.
             if input.notch <= -5 && systems.cabCylinder >= Rame.serviceCylinder.empty - 0.15 { brakeProved = true }
-            done = brakeProved && input.notch == 0 && systems.cabCylinder < Rame.holdingCylinder + 0.12
+            done = brakeProved && input.notch == 0 && systems.cabCylinder < Session.releasedPressure
         case .vigilanceTest:
             done = input.vigilance
         case .radioCheck:
@@ -1211,6 +1215,7 @@ struct Session: Sendable {
         x.headlights = input.headlights && power != .asleep
         x.cabLight = input.cabLight && power != .asleep
         x.power = power
+        x.parked = preparation != nil
         // Whatever the trains nearby are drawing is what the line can take back from this one in braking.
         var demand = 0.0
         for other in traffic.trains {
@@ -1448,7 +1453,7 @@ extension Session.Preparation {
         case .starting: "The train's computers are starting. Wait for the displays."
         case .breakers: "Close the line breakers: press DISJONCTEURS (J)."
         case .charging: "The compressors are filling the main pipe. Wait for CP to reach 7 bar."
-        case .brakeTest: "Brake test: pull the controller back to F5 (S), watch CF rise, then return to 0 (N)."
+        case .brakeTest: "Brake test: pull the controller back to F5 (S) and watch CF rise, then return to 0 (N) and watch it fall to nothing."
         case .vigilanceTest: "Vigilance test: press VIGILANCE (Space)."
         case .radioCheck: "Radio check: call the control centre (G) and wait for its answer."
         case .departure: "Set the reverser to AV (]) and open the right-hand doors (E): the service begins."

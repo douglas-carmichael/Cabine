@@ -921,12 +921,12 @@
         }
       }
     },
-    "Brake test: pull the controller back to F5 (S), watch CF rise, then return to 0 (N).": {
+    "Brake test: pull the controller back to F5 (S) and watch CF rise, then return to 0 (N) and watch it fall to nothing.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Essai de frein : tirez le manipulateur sur F5 (S), regardez CF monter, puis revenez à 0 (N)."
+            "value": "Essai de frein : tirez le manipulateur sur F5 (S) et regardez CF monter, puis revenez à 0 (N) et regardez CF retomber à zéro."
           }
         }
       }
@@ -1281,12 +1281,12 @@
         }
       }
     },
-    "Choose “Put the train into service myself” on the start panel to begin with the train stabled at the platform. Turn the service switch to 1 (M) and wait for the displays; close the line breakers with DISJONCTEURS (J); wait for the compressors to fill the main pipe to 7 bar; test the brakes by pulling the controller back to F5 and returning it to 0; press VIGILANCE; call the control centre (G); then set the reverser to AV and open the right-hand doors. Each step is told as you come to it, and the left display keeps the list. Until the last one the doors stay shut and the train will not move.": {
+    "Choose “Put the train into service myself” on the start panel to begin with the train stabled at the platform. Turn the service switch to 1 (M) and wait for the displays; close the line breakers with DISJONCTEURS (J); wait for the compressors to fill the main pipe to 7 bar; test the brakes by pulling the controller back to F5 and returning it to 0; press VIGILANCE; call the control centre (G); then set the reverser to AV and open the right-hand doors. Each step is told as you come to it, and the left display keeps the list. Until the last one the doors stay shut and the train will not move. It stands on its parking brake meanwhile (STATIONNEMENT on the middle display), so the brake cylinders (CF) read nothing except while you test the brake.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez « Mettre la rame en service moi-même » sur le panneau de départ pour commencer avec la rame garée à quai. Tournez le commutateur de mise en service sur 1 (M) et attendez les écrans ; fermez les disjoncteurs avec DISJONCTEURS (J) ; attendez que les compresseurs remplissent la conduite principale jusqu’à 7 bar ; essayez les freins en tirant le manipulateur sur F5 puis en le ramenant à 0 ; appuyez sur VIGILANCE ; appelez le PCC (G) ; puis placez l’inverseur sur AV et ouvrez les portes de droite. Chaque étape vous est indiquée à mesure, et l’écran de gauche en garde la liste. Jusqu’à la dernière, les portes restent fermées et la rame ne peut pas partir."
+            "value": "Choisissez « Mettre la rame en service moi-même » sur le panneau de départ pour commencer avec la rame garée à quai. Tournez le commutateur de mise en service sur 1 (M) et attendez les écrans ; fermez les disjoncteurs avec DISJONCTEURS (J) ; attendez que les compresseurs remplissent la conduite principale jusqu’à 7 bar ; essayez les freins en tirant le manipulateur sur F5 puis en le ramenant à 0 ; appuyez sur VIGILANCE ; appelez le PCC (G) ; puis placez l’inverseur sur AV et ouvrez les portes de droite. Chaque étape vous est indiquée à mesure, et l’écran de gauche en garde la liste. Jusqu’à la dernière, les portes restent fermées et la rame ne peut pas partir. Elle est tenue entre-temps par son frein de stationnement (STATIONNEMENT sur l’écran du milieu) : les cylindres de frein (CF) n’indiquent donc aucune pression, sauf pendant l’essai de frein."
           }
         }
       }

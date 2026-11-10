@@ -38,6 +38,7 @@ full brake and the model keeps running.
 | `lineDemand` | the power the other trains are drawing, weighted by distance (see [Supply](#supply)) |
 | `horn`, `headlights`, `cabLight` | the driver's controls; the two lights are off in a train that is asleep |
 | `power` | how far the train has been put into service (`Power`): `live` for a train in service; `asleep`, then `battery`, then `live` as the driver puts a stabled one into service ([below](#a-train-off-the-line)) |
+| `parked` | true until the train is in service: it stands on its parking brake ([below](#a-train-off-the-line)) |
 
 `TrainBody` reports its demands as accelerations. The model turns them into forces with the mass of the train
 as it is loaded: `mass(ofCar:)` is the tare plus `Rame.passengerMass` (70 kg) for each passenger the session
@@ -204,6 +205,13 @@ depend on it, the auxiliaries and the compressors:
 | `battery` | Awake, with the line breakers open | The converters carry nothing and draw nothing; each battery gives 38 A, 4.4 A more with the headlights on and 0.8 A more with the cab light | Stopped |
 | `live` | The breakers closed; any train in service | As in [Auxiliaries](#auxiliaries) | As in [Air](#air) |
 
+`Input.parked` is true until the train is in service. A stabled train stands on its parking brake, which
+springs apply and which shows no pressure, so the holding pressure is not put in its brake cylinders: they
+hold only what the driver asks for. That is what lets the brake test show the brake coming on and going off
+([operations.md](operations.md#putting-a-train-into-service)). The parking brake is the game's own: nothing
+read for this says how an MP 89 is held when it is stabled. When the train enters service the holding
+pressure comes on as at any other stand.
+
 Off the line a battery's charge falls by what it gives, against its 140 Ah, its voltage is 74.5 V +
 3 V × charge − 0.03 V an ampere, and the converters and the batteries cool towards the air around them.
 `stable()` leaves a train as one that has stood out of service: 5.1 bar in the main pipe, no compressor
@@ -281,7 +289,8 @@ service demand / 1.25 × (1 − relief) × (2.6 + 0.8 × load)
 
 that is, the part of a full service or emergency application left to the discs, times the full-application
 pressure for the car's load (passengers over capacity, at most 1.2). Standing, below 0.05 m/s with no traction
-demand, it is at least the 2.2 bar holding pressure. The load term uses the car's actual load, the count of
+demand, a train in service is held by its service brake: the pressure is at least the 2.2 bar holding
+pressure. One that is not in service is not ([A train off the line](#a-train-off-the-line)). The load term uses the car's actual load, the count of
 its passengers over its places (`load(ofCar:)`); `weighedLoad(ofCar:)` is the same figure as the
 load-weighing reads it back from the air springs, a little behind. The RAME and AIR pages and the Compressed
 Air pane of the Train Systems window show the weighed load; the CONFORT page, the Synopsis and the passengers
@@ -437,7 +446,7 @@ dials with needles. Both are built into the cab, and `Cab` draws the one in use.
 | --- | --- | --- | --- |
 | Speed | `TrainBody`'s speed | The figure in km/h, in the middle of an arc from 0 to 90 km/h that fills with it: green, amber once over the limit, and red, like the figure, more than 5 km/h over. The limit the train is under is a red mark across the arc and a figure on a round board beside it; above the line's own speed the scale is red | Speedometer: 0–100 km/h over 270°, red from 70 km/h |
 | CP | `air.mainReservoir`, the main reservoir pipe | CP, CONDUITE PRINCIPALE: the figure in bar over a bar from 0 to 10, with the band the compressors keep it in, 7.0 to 9.0 bar, marked beneath; amber under 7.0 bar | Duplex gauge, red needle: 0–10 bar, green band from 7 to 9 bar |
-| CF | `cabCylinder`, the brake cylinders of S1 | CF, CYLINDRES DE FREIN: the figure in bar over a bar from 0 to 4; amber once the brake is on, above 0.25 bar, and red above 3.0 bar | Duplex gauge, white needle |
+| CF | `cabCylinder`, the brake cylinders of S1 | CF, CYLINDRES DE FREIN: the figure in bar over a bar from 0 to 4; amber once the brake is on, above 0.25 bar, and red above 3.0 bar. Until the train is in service, STATIONNEMENT in amber beside the CF (`CabDash.Data.parked`): the train stands on its parking brake, which is why it reads nothing | Duplex gauge, white needle |
 | Traction current | `cabCurrent`, the DC-link current of N1 smoothed over 0.25 s | I, INTENSITÉ: the figure in A with its sign, over a bar of ±1 000 A about its middle, orange to the right in TRACTION, blue to the left in FREIN (braking) | Ammeter: ±1 000 A, centre zero, FREIN left, TRACTION right |
 | Line voltage | `supply.voltage`, at the collector shoes | U, TENSION LIGNE: the figure in V over a bar from 500 to 900 V with the nominal 750 V marked; amber outside 650 to 880 V. While the line breakers of a train being put into service are open, DISJ. OUVERTS in amber beside the U (`CabDash.Data.breakersOpen`): the voltage is the line's, read at the shoes, and is there before the train takes anything from it | Not shown |
 | Mode and notch | The CONDUITE selector, `Session.autopilot`, and the notch the lever is in | Two boxes in the opening of the arc: CM, PA or CA, on blue (PA) or green (CA) while the automatic driver has the train, or FU on red in an emergency application; and the notch, T1–T4 green, F1–F5 yellow, FU red | Not shown |
@@ -468,8 +477,10 @@ A train that the driver is putting into service shows it on the desk
 display is dark. When the service switch is turned every lamp is lit for 2.5 s, and the instrument display
 shows INSTRUMENTS · INITIALISATION over a bar that fills while the computers start (`CabDash.Data.boot`:
 0 dark, 1 to 100 how far it has got). HT then stays out until the line breakers are closed, and until then
-the instrument display says DISJ. OUVERTS beside the line voltage. A train that is not yet in service is not
-under CBTC, so the instrument display is marked SIGNAUX.
+the instrument display says DISJ. OUVERTS beside the line voltage. Until the train is in service it says
+STATIONNEMENT beside CF, which reads nothing, and the FREIN lamp is out, except while the driver applies
+the brake for the brake test. A train that is not yet in service is not under CBTC, so the instrument
+display is marked SIGNAUX.
 
 ![The desk: the lamp strip over the instrument display, between the technical display and the service display](images/desk.jpg)
 

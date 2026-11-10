@@ -1199,13 +1199,23 @@ enum Headless {
         expect(session.preparation == .brakeTest && session.systems.air.mainReservoir >= Session.workingPressure,
                "the main pipe must reach \(Session.workingPressure) bar: \(String(format: "%.1f", session.systems.air.mainReservoir)) bar")
 
-        // The brake test, the vigilance test, the radio check.
+        // The brake test, the vigilance test, the radio check. A train that is not in service stands on its
+        // parking brake, so its cylinders are empty until the driver applies the brake, fill when they do,
+        // and empty again when the brake is let off: the driver sees the brake come on and go off.
+        expect(session.systems.cabCylinder < 0.1,
+               "the brake cylinders of a train that is not in service must be empty until the driver applies the brake: \(String(format: "%.2f", session.systems.cabCylinder)) bar")
         input.notch = -5
         run(3)
         expect(session.preparation == .brakeTest, "the brake test is not over until the brake is let off")
+        expect(session.systems.cabCylinder >= Rame.serviceCylinder.empty - 0.15,
+               "the full service brake must fill the brake cylinders: \(String(format: "%.2f", session.systems.cabCylinder)) bar")
         input.notch = 0
         run(4) { $0.preparation == .vigilanceTest }
         expect(session.preparation == .vigilanceTest, "applying the full service brake and letting it off must pass the brake test")
+        expect(session.systems.cabCylinder < Session.releasedPressure,
+               "letting the brake off must be seen to empty the brake cylinders: \(String(format: "%.2f", session.systems.cabCylinder)) bar")
+        run(2)
+        expect(session.systems.cabCylinder < 0.1, "the cylinders must stay empty until the train is in service: \(String(format: "%.2f", session.systems.cabCylinder)) bar")
         press(\.vigilance)
         expect(session.preparation == .radioCheck, "pressing VIGILANCE must pass the vigilance test")
         press(\.radioCall)
@@ -1216,6 +1226,10 @@ enum Headless {
         let begun = session.elapsed
         press(\.openRight)
         expect(session.preparation == nil && session.servingStation, "opening the doors to the platform must put the train in service")
+        // In service, the train is held at the platform by its service brake, as in any other service.
+        run(2)
+        expect(abs(session.systems.cabCylinder - Rame.holdingCylinder) < 0.1,
+               "a train in service must be held at its platform by its service brake: \(String(format: "%.2f", session.systems.cabCylinder)) bar in the cylinders")
         let steps = session.systems.journal.compactMap { event -> Session.Preparation? in
             if case let .prepared(step) = event.kind { return step } else { return nil }
         }
@@ -1247,7 +1261,7 @@ enum Headless {
         let usual = firstStop(&ordinary, &hands)
         expect(stop != nil && usual != nil && abs(stop!.arrivalDelay - usual!.arrivalDelay) < 12 && session.score.penalties.isEmpty,
                "the run to the next station must be an ordinary one, on a timetable that starts when the train enters service: delay \(stop.map { String(format: "%+.0f", $0.arrivalDelay) } ?? "none") s, where a service begun at the platform has \(usual.map { String(format: "%+.0f", $0.arrivalDelay) } ?? "none") s; penalties \(session.score.penalties.map(\.reason))")
-        print(failures == 0 ? String(format: "  preparation ok: in service %.0f s after the service switch, by its eight steps in order; the run that follows is on time", begun - 3 - 3 - 3 * dt)
+        print(failures == 0 ? String(format: "  preparation ok: in service %.0f s after the service switch, by its eight steps in order; the run that follows is on time", begun - 3 - 3 - 2 - 3 * dt)
               : "  preparation: \(failures) failed")
         return failures
     }

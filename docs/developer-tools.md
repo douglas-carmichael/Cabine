@@ -278,7 +278,10 @@ prints `PREPARATION FAILED: <rule>` if:
 - before the breakers are closed a compressor runs, or the batteries are not giving current; DISJONCTEURS
   does not close the breakers; or the converters and the compressors do not then start;
 - the brake test can be passed before the main pipe has its 7 bar, the pipe does not reach it within 120 s,
-  the test is passed before the brake is let off, or is not passed by F5 and back to 0;
+  the test is passed before the brake is let off, or is not passed by F5 and back to 0; or the brake
+  cylinders are not empty before the test, do not fill at F5, do not empty when the brake is let off, or do
+  not stay empty until the train is in service, when they must hold the 2.2 bar that keeps it at its
+  platform;
 - VIGILANCE does not pass the vigilance test, or the control centre's answer to a call the radio check;
 - opening the doors does not put the train in service, or the eight steps are not in the journal in order;
 - the run to the next station under PA, on a timetable that starts when the train enters service, is not an
@@ -288,7 +291,7 @@ prints `PREPARATION FAILED: <rule>` if:
 Otherwise it prints how long the preparation took:
 
 ```
-  preparation ok: in service 56 s after the service switch, by its eight steps in order; the run that follows is on time
+  preparation ok: in service 57 s after the service switch, by its eight steps in order; the run that follows is on time
 ```
 
 ### 7. The radio
