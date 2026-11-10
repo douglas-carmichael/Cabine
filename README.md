@@ -220,7 +220,7 @@ Cabine/
             (rules, timetable, scoring), game glue
   Audio/    synthesiser and audio engine
   Lines/    one data file for each real line
-Tools/      import_lines.py, which builds those files from open data
+Tools/      import_lines.py, which builds those files from open data; window_shot.sh, for screenshots
 ```
 
 ## Developer tools
@@ -264,7 +264,8 @@ $APP --make-icon Cabine/Assets.xcassets/AppIcon.appiconset
 `--ui-snapshot out.png --ui-phase title|driving|paused|summary|inspector|help|settings|systems` launches the real app,
 optionally plays a script of key presses and clicks (`--ui-script "26;key:c;5;key:w;click:doorClose"`), saves
 an image of the window and quits. That image is of the view hierarchy, without the Metal view or glass; add
-`--ui-screen` to have `screencapture` take the whole window instead.
+`--ui-screen` to have `screencapture` take the whole window instead. From a shell the app cannot open a
+window from, `Tools/window_shot.sh` takes the same picture from outside.
 
 `Debug` builds are compiled with optimisation as well: the world is generated at launch and unoptimised
 Swift makes that slow.

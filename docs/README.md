@@ -70,9 +70,8 @@ Ligne 1, 190 m before Bastille, where the line turns hard right on one of the ti
 
 ### The windows
 
-The main window: choosing a direction, a starting station and a rule set, then a station stop with the HUD
-(station and departure countdown, speed, limit, next signal) and a hint. The picture of the start panel was
-taken before it gained its Line picker, which now comes first.
+The main window: choosing a line, a direction, a starting station and a rule set, then a station stop with
+the HUD (station and departure countdown, speed, limit, next signal) and a hint.
 
 Start | Driving
 :---:|:---:
@@ -165,3 +164,15 @@ The offscreen pictures are the same every time: the tools draw the stations' pos
 permission (System Settings ▸ Privacy & Security). Without the flag, or if that capture fails, the app draws
 the window's view hierarchy itself, which leaves out the Metal view and the glass: fine for checking layout,
 not for screenshots. See [Developer tools](developer-tools.md) for every option.
+
+Started straight from some shells the app opens no window, and those three commands wait for ever: it happens
+to an agent working in the background. [`Tools/window_shot.sh`](../Tools/window_shot.sh) is for that case. It
+opens the app through LaunchServices and photographs the window from outside, and is how the three pictures
+here were last taken:
+
+```sh
+Tools/window_shot.sh $OUT/window-start.png 4 largest --ui-phase title --ui-delay 9 -line 21
+Tools/window_shot.sh $OUT/window-driving.png 4 largest --ui-phase driving --ui-delay 9 -line 21
+Tools/window_shot.sh $OUT/systems-window.png 3 smallest --ui-phase systems --ui-section traction --ui-delay 8 \
+     -line 21
+```

@@ -364,7 +364,8 @@ $APP --ui-snapshot out.png --ui-phase driving --ui-script "26;key:c;5;key:w;clic
 in the requested state, plays a script if one is given, waits, saves an image of one window and quits. It is
 an ordinary launch, so it uses the defaults of whoever runs it: the line, rules and direction last chosen and
 the Settings. `-line 4` after the options sets the line for that launch alone. The Mac must be unlocked: with
-the screen locked the window never opens, and the tool waits for ever.
+the screen locked the window never opens, and the tool waits for ever. The same happens from some shells even
+with the Mac unlocked; [`Tools/window_shot.sh`](#from-a-background-shell) is for those.
 
 | Option | Value | Default | Effect |
 | --- | --- | --- | --- |
@@ -391,6 +392,33 @@ missing from that image, so it is only good for checking layout. With `--ui-scre
 `/usr/sbin/screencapture -x -o -l <window number>` takes the window as it appears on screen; the app it is run
 from needs the Screen Recording permission (System Settings ▸ Privacy & Security). If `screencapture` fails or
 writes nothing, the view-hierarchy image is written instead.
+
+### From a background shell
+
+```sh
+Tools/window_shot.sh out.png 4 largest --ui-phase driving --ui-delay 9 -line 21
+Tools/window_shot.sh out.png 3 smallest --ui-phase systems --ui-section traction --ui-delay 8
+```
+
+Started straight from some shells the app opens no window at all, so the snapshot never comes and the app
+never quits. It has been seen with an agent working in the background while the Mac was unlocked; from a
+terminal on the Mac itself the command above works.
+[`Tools/window_shot.sh`](../Tools/window_shot.sh) `<output.png> <seconds> <largest|smallest> <options>` gets
+the same picture another way:
+
+1. It opens the Release build with `open -n -a`, passing the `--ui-snapshot` options given, so that the app
+   comes to the front as it would from the Finder.
+2. It waits for the app's window, then `<seconds>` more, and has `screencapture -x -o -l` photograph the
+   largest of the app's windows (the main one) or the smallest (Train Systems). Opened this way the app would
+   need the Screen Recording permission itself to do it with `--ui-screen`; the script does it from outside,
+   under the permission of the shell it runs in.
+3. It waits for the app to quit, which it does when its own `--ui-delay` is up: give a delay a few seconds
+   longer than `<seconds>`, so that the state is still showing when the picture is taken.
+
+The app pauses a service when it stops being the active application, so the picture is kept only if the app
+was still in front when it was taken; otherwise the script starts again, up to three times, and exits with 1
+if none succeeds. It finds the window with CoreGraphics from a few lines of Python rather than with
+`osascript`, which could take the focus itself.
 
 ### Scripts
 
@@ -501,3 +529,4 @@ The screenshots in `docs/images/` are made with the commands in
 | [`App/UISnapshot.swift`](../Cabine/App/UISnapshot.swift) | `--ui-snapshot`, scripts, `AppModel.debugShowSummary()` |
 | [`UI/RootView.swift`](../Cabine/UI/RootView.swift) | Starts `UISnapshot` from the main window's `.task` |
 | [`App/IconMaker.swift`](../Cabine/App/IconMaker.swift) | `--make-icon` |
+| [`Tools/window_shot.sh`](../Tools/window_shot.sh) | Photographs a real window from outside the app, for shells it cannot open a window from |
