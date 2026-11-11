@@ -2371,12 +2371,12 @@
         }
       }
     },
-    "Driving aids add a speed readout, the current limit and the next signal above the cab view. Everything they show is also on the desk.": {
+    "Driving aids add a speed readout, the current limit and how far your movement authority reaches, or the next signal when the train is running on the signals, above the cab view. Everything they show is also on the desk.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les aides à la conduite affichent la vitesse, la limite en vigueur et le prochain signal au-dessus de la vue. Toutes ces informations figurent aussi sur le pupitre."
+            "value": "Les aides à la conduite affichent la vitesse, la limite en vigueur et la portée de votre autorisation de mouvement, ou le prochain signal quand la rame circule sur les signaux, au-dessus de la vue. Toutes ces informations figurent aussi sur le pupitre."
           }
         }
       }
@@ -2711,12 +2711,12 @@
         }
       }
     },
-    "Exceed a limit by more than 5 km/h and the SURVITESSE lamp flashes; by more than 10 km/h and the brakes are applied for you.": {
+    "Exceed a limit by more than 5 km/h and the SURVITESSE lamp flashes; by more than 10 km/h and, with Standard or Expert rules, the brakes are applied for you.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Au-delà de 5 km/h au-dessus d’une limite, le voyant SURVITESSE clignote ; au-delà de 10 km/h, le freinage est déclenché automatiquement."
+            "value": "Au-delà de 5 km/h au-dessus d’une limite, le voyant SURVITESSE clignote ; au-delà de 10 km/h, avec les règles Standard ou Expert, le freinage est déclenché automatiquement."
           }
         }
       }
@@ -4341,22 +4341,22 @@
         }
       }
     },
-    "Now and then something goes wrong with the radio link to the control centre: an access point out of service, interference, a zone controller changing over. Most faults only raise an alert. If the train loses its movement authority it brakes to a stand, and you carry on by hand on the lineside signals, which light again, until the link is back. This applies from the next service.": {
+    "Now and then something goes wrong with the radio link to the control centre: an access point out of service, interference, a zone controller changing over. Most faults only raise an alert. If the train loses its movement authority it brakes to a stand (with Relaxed rules, only while it is driving itself: a driver is just told), and you carry on by hand on the lineside signals, which light again, until the link is back. This applies from the next service.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "De temps à autre, la liaison radio avec le PCC connaît un défaut : une borne hors service, du brouillage, un contrôleur de zone qui bascule. La plupart ne font qu’afficher une alerte. Si la rame perd son autorisation de mouvement, elle freine jusqu’à l’arrêt, et vous poursuivez à la main sur les signaux, qui se rallument, jusqu’au retour de la liaison. Ce réglage s’applique à partir du prochain service."
+            "value": "De temps à autre, la liaison radio avec le PCC connaît un défaut : une borne hors service, du brouillage, un contrôleur de zone qui bascule. La plupart ne font qu’afficher une alerte. Si la rame perd son autorisation de mouvement, elle freine jusqu’à l’arrêt (avec les règles Détendu, seulement lorsqu’elle roule seule : un conducteur est simplement averti), et vous poursuivez à la main sur les signaux, qui se rallument, jusqu’au retour de la liaison. Ce réglage s’applique à partir du prochain service."
           }
         }
       }
     },
-    "Now and then something goes wrong with the signalling's own radio link; how often is set in Settings ▸ General. Most faults only raise an alert across the foot of the right display. If the train loses its movement authority it brakes to a stand, whoever is driving: carry on by hand (CM) on the lineside signals, which light again, and hand the train back to the automatic driver with DÉPART when the link has returned.": {
+    "Now and then something goes wrong with the signalling's own radio link; how often is set in Settings ▸ General. Most faults only raise an alert across the foot of the right display. If the train loses its movement authority it brakes to a stand, whoever is driving. With Relaxed rules nothing brakes it for you: you are only told, and the automatic driver, if it has the train, stops it itself. Either way, carry on by hand (CM) on the lineside signals, which light again, and hand the train back to the automatic driver with DÉPART when the link has returned.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "De temps à autre, la liaison radio de la signalisation connaît un défaut ; leur fréquence se règle dans Réglages ▸ Général. La plupart ne font qu’afficher une alerte au pied de l’écran de droite. Si la rame perd son autorisation de mouvement, elle freine jusqu’à l’arrêt, quel que soit le mode de conduite : poursuivez en conduite manuelle (CM) sur les signaux, qui se rallument, puis rendez la main au pilote automatique avec DÉPART lorsque la liaison est revenue."
+            "value": "De temps à autre, la liaison radio de la signalisation connaît un défaut ; leur fréquence se règle dans Réglages ▸ Général. La plupart ne font qu’afficher une alerte au pied de l’écran de droite. Si la rame perd son autorisation de mouvement, elle freine jusqu’à l’arrêt, quel que soit le mode de conduite. Avec les règles Détendu, rien ne la freine à votre place : vous êtes seulement averti, et le pilote automatique, s’il a la rame, l’arrête lui-même. Dans tous les cas, poursuivez en conduite manuelle (CM) sur les signaux, qui se rallument, puis rendez la main au pilote automatique avec DÉPART lorsque la liaison est revenue."
           }
         }
       }
@@ -4401,12 +4401,12 @@
         }
       }
     },
-    "On CA the train runs the whole service by itself, the way driverless lines do: it opens the doors at the marker, closes them when departure is due and sets off again, waiting at the platform while the starting signal is red.": {
+    "On CA the train runs the whole service by itself, the way driverless lines do: it opens the doors at the marker, closes them when departure is due and sets off again, waiting at the platform while the train ahead is still too close.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sur CA, le train assure seul tout le service, à la manière des lignes sans conducteur : il ouvre les portes au repère, les referme à l’heure du départ et repart, en attendant à quai tant que le signal de sortie est rouge."
+            "value": "Sur CA, le train assure seul tout le service, à la manière des lignes sans conducteur : il ouvre les portes au repère, les referme à l’heure du départ et repart, en attendant à quai tant que la rame qui précède est encore trop proche."
           }
         }
       }
@@ -5551,12 +5551,12 @@
         }
       }
     },
-    "Show or hide the speed, limit and signal readouts": {
+    "Show or hide the speed, limit and movement authority readouts": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Afficher ou masquer la vitesse, la limite et le signal"
+            "value": "Afficher ou masquer la vitesse, la limite et l’autorisation de mouvement"
           }
         }
       }
@@ -5771,22 +5771,22 @@
         }
       }
     },
-    "Speed supervision and signal protection apply the emergency brake when you break the rules.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le contrôle de vitesse et la protection des signaux déclenchent le freinage d’urgence en cas d’infraction."
-          }
-        }
-      }
-    },
     "Speed supervision brake application": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Freinage par le contrôle de vitesse"
+          }
+        }
+      }
+    },
+    "Speed supervision, movement authority supervision and signal protection apply the emergency brake when you break the rules.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le contrôle de la vitesse, de l’autorisation de mouvement et des signaux déclenche le freinage d’urgence en cas d’infraction."
           }
         }
       }
@@ -6591,12 +6591,12 @@
         }
       }
     },
-    "The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand.": {
+    "The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand (with Relaxed rules, only while it is driving itself: a driver is just told).": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La rame joint le PCC par la radio de son système de signalisation, dans la bande des 5,9 GHz, et par une radio TETRA pour la phonie. Avant tout échange, elle prouve son identité, est admise sur le réseau de signalisation et ouvre un tunnel chiffré ; chaque message qu’elle reçoit est ensuite contrôlé (rang dans la séquence, horodatage, code de sécurité), et celui qui échoue est rejeté. Le sol est simulé. Une seule chose, parmi ce qui passe par cette liaison, décide de la marche du train : son autorisation de mouvement. Si elle cesse d’être renouvelée, la rame est freinée jusqu’à l’arrêt."
+            "value": "La rame joint le PCC par la radio de son système de signalisation, dans la bande des 5,9 GHz, et par une radio TETRA pour la phonie. Avant tout échange, elle prouve son identité, est admise sur le réseau de signalisation et ouvre un tunnel chiffré ; chaque message qu’elle reçoit est ensuite contrôlé (rang dans la séquence, horodatage, code de sécurité), et celui qui échoue est rejeté. Le sol est simulé. Une seule chose, parmi ce qui passe par cette liaison, décide de la marche du train : son autorisation de mouvement. Si elle cesse d’être renouvelée, la rame est freinée jusqu’à l’arrêt (avec les règles Détendu, seulement lorsqu’elle roule seule : un conducteur est simplement averti)."
           }
         }
       }
@@ -7101,12 +7101,12 @@
         }
       }
     },
-    "What you may do is shown in the cab, not at the trackside. The right display and the driving aids give how far your authority reaches and what ends it; the instrument display marks CBTC and that distance, and a blue pointer outside the speed scale comes down as the end nears: the speed above which the train's own equipment will brake it. Brake before that. The SURVITESSE lamp flashes and a warning sounds when you are above the curve you should be braking on; above the last one the emergency brake is applied, and that is charged.": {
+    "What you may do is shown in the cab, not at the trackside. The right display and the driving aids give how far your authority reaches and what ends it; the instrument display marks CBTC and that distance, and a blue pointer outside the speed scale comes down as the end nears: the speed above which the train's own equipment will brake it. Brake before that. The SURVITESSE lamp flashes and a warning sounds when you are above the curve you should be braking on; above the last one, with Standard or Expert rules, the emergency brake is applied, and that is charged.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce que vous pouvez faire s’affiche en cabine, non en voie. L’écran de droite et les aides à la conduite donnent la portée de votre autorisation et ce qui la termine ; l’écran des instruments affiche CBTC et cette distance, et un index bleu, à l’extérieur de l’échelle de vitesse, descend à l’approche de la fin : c’est la vitesse au-delà de laquelle l’équipement de la rame la freinera lui-même. Freinez avant. Le voyant SURVITESSE clignote et une alarme retentit lorsque vous dépassez la courbe sur laquelle vous devriez freiner ; au-delà de la dernière, le freinage d’urgence est déclenché, et il vous est compté."
+            "value": "Ce que vous pouvez faire s’affiche en cabine, non en voie. L’écran de droite et les aides à la conduite donnent la portée de votre autorisation et ce qui la termine ; l’écran des instruments affiche CBTC et cette distance, et un index bleu, à l’extérieur de l’échelle de vitesse, descend à l’approche de la fin : c’est la vitesse au-delà de laquelle l’équipement de la rame la freinera lui-même. Freinez avant. Le voyant SURVITESSE clignote et une alarme retentit lorsque vous dépassez la courbe sur laquelle vous devriez freiner ; au-delà de la dernière, avec les règles Standard ou Expert, le freinage d’urgence est déclenché, et il vous est compté."
           }
         }
       }

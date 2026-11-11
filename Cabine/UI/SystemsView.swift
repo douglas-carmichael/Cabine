@@ -1213,7 +1213,7 @@ private struct NetworkPane: View {
                        .init(flow.kind.period.map { figure($0 * 1000) } ?? "—"), .init(figure(Double(flow.frames)))]
                   })
         }
-        Text("The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand.")
+        Text("The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand (with Relaxed rules, only while it is driving itself: a driver is just told).")
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

@@ -112,7 +112,7 @@ struct RootView: View {
 
         ToolbarItemGroup(placement: .primaryAction) {
             Toggle("Driving Aids", systemImage: "gauge.with.dots.needle.67percent", isOn: $showAids)
-                .help("Show or hide the speed, limit and signal readouts")
+                .help("Show or hide the speed, limit and movement authority readouts")
             Button("Face Forward", systemImage: "scope") {
                 model.resetView()
             }

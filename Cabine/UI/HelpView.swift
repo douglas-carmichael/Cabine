@@ -82,7 +82,7 @@ struct HelpView: View {
         }
         section("Automatic driving", symbol: "cpu") {
             Text("The CONDUITE selector has two automatic positions. On PA, press DÉPART with the doors closed, the controller at 0 and the reverser on AV: the train runs to the next station on its own and stops at the marker. You still open and close the doors and give each departure, as drivers do on lines that keep one in the cab.")
-            Text("On CA the train runs the whole service by itself, the way driverless lines do: it opens the doors at the marker, closes them when departure is due and sets off again, waiting at the platform while the starting signal is red.")
+            Text("On CA the train runs the whole service by itself, the way driverless lines do: it opens the doors at the marker, closes them when departure is due and sets off again, waiting at the platform while the train ahead is still too close.")
             Text("While the train drives itself, the controller moves on its own to the notch the automatic driver is asking for. In either mode, taking the controller or braking in an emergency hands control back to you, from the notch the lever was in. Under CA the DÉPART button flashes until you return the controller to 0 and press it to hand the train back.")
         }
         section("Looking around", symbol: "eye") {
@@ -110,7 +110,7 @@ struct HelpView: View {
     @ViewBuilder private var signals: some View {
         section("Movement authority", symbol: "antenna.radiowaves.left.and.right") {
             Text("The trains are kept apart by CBTC. Each reports where it is by radio, and the zone controller gives each a movement authority: leave to run as far as a point a margin short of the train ahead, which moves forward as that train does. So you may come up close behind another train, where signals would hold you a whole section back.")
-            Text("What you may do is shown in the cab, not at the trackside. The right display and the driving aids give how far your authority reaches and what ends it; the instrument display marks CBTC and that distance, and a blue pointer outside the speed scale comes down as the end nears: the speed above which the train's own equipment will brake it. Brake before that. The SURVITESSE lamp flashes and a warning sounds when you are above the curve you should be braking on; above the last one the emergency brake is applied, and that is charged.")
+            Text("What you may do is shown in the cab, not at the trackside. The right display and the driving aids give how far your authority reaches and what ends it; the instrument display marks CBTC and that distance, and a blue pointer outside the speed scale comes down as the end nears: the speed above which the train's own equipment will brake it. Brake before that. The SURVITESSE lamp flashes and a warning sounds when you are above the curve you should be braking on; above the last one, with Standard or Expert rules, the emergency brake is applied, and that is charged.")
             Text("A train held at a platform under CBTC has too little authority ahead of it to leave: the train ahead is still close. The right display says RETENUE À QUAI, and the automatic driver waits.")
         }
         section("Aspects", symbol: "light.beacon.max") {
@@ -134,7 +134,7 @@ struct HelpView: View {
         }
         section("Speed limits", symbol: "speedometer") {
             Text("The line speed is 70 km/h. Square boards on the right show lower limits through curves; a board with a diagonal bar ends the restriction once the whole train is clear. The red band on the speedometer starts at the line speed.")
-            Text("Exceed a limit by more than 5 km/h and the SURVITESSE lamp flashes; by more than 10 km/h and the brakes are applied for you.")
+            Text("Exceed a limit by more than 5 km/h and the SURVITESSE lamp flashes; by more than 10 km/h and, with Standard or Expert rules, the brakes are applied for you.")
         }
         section("Vigilance", symbol: "hand.raised.fill") {
             Text("With Expert rules, the vigilance device expects some sign of life. If you have not touched a control for a while the VIGILANCE lamp flashes: press the VIGILANCE button (Space) or move the controller, or the train will stop.")
@@ -160,7 +160,7 @@ struct HelpView: View {
         section("Radio and the control centre", symbol: "antenna.radiowaves.left.and.right") {
             Text("The control centre (PCC) and the driver talk by radio. Press APPEL on the desk (G) to call it, or to take its call when the button flashes: it calls when the train has been braked in emergency or has lost its signalling link. What is said appears on the MSG page of the right display and, in your language, at the top of the view.")
             Text("The Radio menu sends coded reports with one command: a link test, ready to depart, stopped at a signal, a passenger taken ill, a technical fault, the end of an incident, or a request to be called. The centre answers in writing. An instruction it wants acknowledged makes the ACQUIT button flash: press it (A). URGENCE (U) is the emergency call, answered at once.")
-            Text("Now and then something goes wrong with the signalling's own radio link; how often is set in Settings ▸ General. Most faults only raise an alert across the foot of the right display. If the train loses its movement authority it brakes to a stand, whoever is driving: carry on by hand (CM) on the lineside signals, which light again, and hand the train back to the automatic driver with DÉPART when the link has returned.")
+            Text("Now and then something goes wrong with the signalling's own radio link; how often is set in Settings ▸ General. Most faults only raise an alert across the foot of the right display. If the train loses its movement authority it brakes to a stand, whoever is driving. With Relaxed rules nothing brakes it for you: you are only told, and the automatic driver, if it has the train, stops it itself. Either way, carry on by hand (CM) on the lineside signals, which light again, and hand the train back to the automatic driver with DÉPART when the link has returned.")
         }
         section("Putting the train into service", symbol: "power") {
             Text("Choose “Put the train into service myself” on the start panel to begin with the train stabled at the platform. Turn the service switch to 1 (M) and wait for the displays; close the line breakers with DISJONCTEURS (J); wait for the compressors to fill the main pipe to 7 bar; test the brakes by pulling the controller back to F5 and returning it to 0; press VIGILANCE; call the control centre (G); then set the reverser to AV and open the right-hand doors. Each step is told as you come to it, and the left display keeps the list. Until the last one the doors stay shut and the train will not move. It stands on its parking brake meanwhile (STATIONNEMENT on the middle display), so the brake cylinders (CF) read nothing except while you test the brake.")

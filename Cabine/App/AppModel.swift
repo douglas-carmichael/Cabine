@@ -72,7 +72,7 @@ extension Difficulty {
     var summary: LocalizedStringResource {
         switch self {
         case .relaxed: "Nothing brakes the train for you and unsafe door openings are blocked, though mistakes still cost points."
-        case .standard: "Speed supervision and signal protection apply the emergency brake when you break the rules."
+        case .standard: "Speed supervision, movement authority supervision and signal protection apply the emergency brake when you break the rules."
         case .expert: "Adds the driver vigilance device and a tighter timetable."
         }
     }

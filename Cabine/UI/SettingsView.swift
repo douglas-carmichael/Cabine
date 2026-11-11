@@ -42,7 +42,7 @@ private struct GeneralSettings: View {
                 Toggle("Show driving aids", isOn: $showAids)
                 Toggle("Show control hints under the pointer", isOn: $showHints)
             } footer: {
-                Text("Driving aids add a speed readout, the current limit and the next signal above the cab view. Everything they show is also on the desk.")
+                Text("Driving aids add a speed readout, the current limit and how far your movement authority reaches, or the next signal when the train is running on the signals, above the cab view. Everything they show is also on the desk.")
             }
             Section {
                 Toggle("Digital instruments", isOn: $digitalInstruments)
@@ -56,7 +56,7 @@ private struct GeneralSettings: View {
                     Text("Frequent").tag(PCCLink.Incidents.frequent.rawValue)
                 }
             } footer: {
-                Text("Now and then something goes wrong with the radio link to the control centre: an access point out of service, interference, a zone controller changing over. Most faults only raise an alert. If the train loses its movement authority it brakes to a stand, and you carry on by hand on the lineside signals, which light again, until the link is back. This applies from the next service.")
+                Text("Now and then something goes wrong with the radio link to the control centre: an access point out of service, interference, a zone controller changing over. Most faults only raise an alert. If the train loses its movement authority it brakes to a stand (with Relaxed rules, only while it is driving itself: a driver is just told), and you carry on by hand on the lineside signals, which light again, until the link is back. This applies from the next service.")
             }
             Section {
                 Toggle("Pause when Cabine is in the background", isOn: $pauseInBackground)
