@@ -322,6 +322,7 @@ enum Headless {
         d.delay = Game.signedTime(session.scheduleDeviation)
         d.limit = "\(Int((session.speedLimit(line: line) * 3.6).rounded()))"
         d.mode = DrivingMode.automatic.code
+        d.automatic = true
         d.message = "CONDUITE AUTO"
         d.doorsRightOpen = Float(session.doors.progress)
         d.doorStatus = session.doors.isClosed ? "PORTES FERMÉES" : "OUVERTES À DROITE"
@@ -380,6 +381,7 @@ enum Headless {
         failures += manualDrive(line: line, verbose: verbose)
         if value("--line", in: arguments) == nil { failures += realLines(verbose: verbose) }
         failures += controllerCheck(game: game)
+        failures += coachingCheck(game: game)
         failures += deskCheck(game: game)
         failures += crowdCheck(game: game)
         failures += ridersCheck()
@@ -464,6 +466,8 @@ enum Headless {
         var linkSteps = 0, linkUp = 0, slowest = 0.0, signedIn: Double?
         var accessPoints = Set<Int>(), cells = Set<Int>(), zones = Set<Int>()
         var steps: [PCCLink.Event] = []
+        // The most the train has been over its limit while the automatic driver had it, m/s (under it: negative).
+        var overLimit = -Double.infinity
         while !session.finished && session.elapsed < 3600 {
             input.depart = false
             input.openRight = false
@@ -478,6 +482,7 @@ enum Headless {
             session.step(dt: dt, input: input, line: line)
             throughShoes += session.systems.supply.power * dt
             maxSpeed = max(maxSpeed, session.train.speed)
+            if session.autopilot { overLimit = max(overLimit, session.train.speed - session.speedLimit(line: line)) }
             // Every car holds a whole number of people, never fewer than none nor more than it has room
             // for, and between stations the technical model counts the same ones.
             for (car, count) in session.carPassengers.enumerated() {
@@ -544,6 +549,12 @@ enum Headless {
             failures += 1
         }
         if !session.finished || session.score.stops.count != line.stations.count - 1 { failures += 1 }
+        // The automatic driver keeps the train under every limit: a train it is driving is never over one.
+        // (Speed supervision only sounds at 5 km/h over, and only brakes at 10: neither would show here.)
+        if overLimit > 0 {
+            failures += 1
+            print(String(format: "  OVER THE LIMIT %@: the automatic driver had the train %.1f km/h over a limit", title, overLimit * 3.6))
+        }
         // The passengers: counted right all the way, everyone who was to get in at a stop aboard when the
         // train left it, and everyone out at the terminus.
         if miscounted > 0 || session.passengers != 0 || unboarded != 0 || mostAboard == 0 {
@@ -918,6 +929,82 @@ enum Headless {
         return failures
     }
 
+    /// The prompts that walk a driver through the first run of a service must follow the CONDUITE selector.
+    /// On PA, with the doors locked, the driver is told to press DÉPART, and never to push the controller
+    /// forward: that would be driving by hand with the selector on PA, and nothing would keep the train to
+    /// its limits. When PA lets go at the next platform the driver is told to open the doors, having had no
+    /// prompt on the way. On CM the driver is told to push the controller forward, and to press DÉPART if
+    /// the selector is then turned to PA with the train still at the platform.
+    private static func coachingCheck(game: Game) -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  PROMPTS FAILED: \(what)")
+            }
+        }
+        guard let cab = game.cab else {
+            print("  PROMPTS FAILED: no cab")
+            return 1
+        }
+        let dt = 1.0 / 60.0
+        var seen: [String] = []
+        func run(_ seconds: Double, until done: () -> Bool = { false }) {
+            var t = 0.0
+            while t < seconds && !done() {
+                autoreleasepool { game.update(dt: dt) }
+                for toast in game.hud.toasts where !seen.contains(toast.text) { seen.append(toast.text) }
+                t += dt
+            }
+        }
+        func press(_ action: GameAction) {
+            game.perform(action, pressed: true)
+            run(0.1)
+            game.perform(action, pressed: false)
+        }
+        let coaching = game.coaching
+        game.coaching = true
+        defer {
+            game.endRun()
+            cab.mode = DrivingMode.manual.rawValue
+            game.coaching = coaching
+        }
+        let push = String(localized: "Doors locked. Push the controller forward (W) to move off.")
+        let depart = String(localized: "Doors locked. Press DÉPART (D): the train drives itself to the next station.")
+        let open = String(localized: "Stopped at the platform. Open the right-hand doors (E).")
+
+        // PA from the start: DÉPART, then the doors at the next platform.
+        game.startRun(direction: .forward, difficulty: .standard, seed: 1)
+        cab.mode = DrivingMode.semiAutomatic.rawValue
+        run(120) { game.session.departureReady }
+        press(.closeDoors)
+        run(20) { game.session.doors.isClosed }
+        run(1)
+        expect(seen.contains(depart) && !seen.contains(push),
+               "with the selector on PA and the doors locked the driver must be told to press DÉPART, not to push the controller forward")
+        press(.depart)
+        run(30) { game.session.autopilot }
+        run(240) { !game.session.autopilot }
+        run(1)
+        expect(game.session.arrived && seen.contains(open), "when PA lets go at the next platform the driver must be told to open the doors")
+        expect(!seen.contains(push), "a driver who leaves the train to PA must never be told to push the controller forward")
+
+        // CM: the controller; and DÉPART if the selector is turned to PA before the train has left.
+        game.endRun()
+        seen = []
+        game.startRun(direction: .forward, difficulty: .standard, seed: 1)
+        run(120) { game.session.departureReady }
+        press(.closeDoors)
+        run(20) { game.session.doors.isClosed }
+        run(1)
+        expect(seen.contains(push) && !seen.contains(depart), "with the selector on CM and the doors locked the driver must be told to push the controller forward")
+        cab.mode = DrivingMode.semiAutomatic.rawValue
+        run(1)
+        expect(seen.contains(depart), "a driver who turns the selector to PA with the doors locked must then be told to press DÉPART")
+        print(failures == 0 ? "  prompts ok: they follow the CONDUITE selector" : "  prompts: \(failures) failed")
+        return failures
+    }
+
     /// The signalling, which is CBTC in moving block. Behind a train that stands at the next platform, the
     /// automatic driver must bring its train to a stand short of the end of its movement authority, which is
     /// a margin short of that train's rear, without an emergency brake application, with the signals it
@@ -1028,8 +1115,8 @@ enum Headless {
         }
         let dt = 1.0 / 60.0
         /// A service under `mode`, run until the train is well on its way between two stations.
-        func underway(_ mode: DrivingMode) -> (Session, DriverInput) {
-            var session = Session(line: line, direction: .forward, difficulty: .standard)
+        func underway(_ mode: DrivingMode, rules: Difficulty = .standard) -> (Session, DriverInput) {
+            var session = Session(line: line, direction: .forward, difficulty: rules)
             var input = DriverInput()
             input.mode = .automatic
             // (Wherever the line first lets it: at a fair speed, with room ahead before the next stop.)
@@ -1073,6 +1160,45 @@ enum Headless {
         input.depart = false
         run(&session, input, 30) { $0.autopilot && $0.train.speed > 3 }
         expect(session.autopilot && session.train.speed > 3, "after DÉPART the automatic driver must take the train again")
+
+        // Under Relaxed rules the train's equipment brakes nothing, so it is the automatic driver that must
+        // stop a train it has when the movement authority goes: with the service brake, to a stand, never
+        // letting go of it on the move (nobody would be driving it), never gathering speed nor running over
+        // a limit on the way, and with nothing charged. It lets go at the stand, even when the authority has
+        // come back by then (a zone controller a little too long changing over), and takes DÉPART again.
+        // Under CA, and under PA, which a driver may come down to on the move.
+        for (mode, fault, seconds) in [(DrivingMode.automatic, PCCLink.Fault.cell, 10.0), (.semiAutomatic, .zoneController, 4.5)] {
+            (session, input) = underway(.automatic, rules: .relaxed)
+            input.mode = mode
+            run(&session, input, 1)
+            expect(session.autopilot, "coming down to \(mode.code) on the move must leave the train with the automatic driver")
+            session.debugFault(fault, for: seconds)
+            var lostAt: Double?, gathered = 0.0, dropped = false, braked = false, over = false, time = 0.0
+            while time < 45 && !(lostAt != nil && session.train.isStopped && !session.autopilot) {
+                session.step(dt: dt, input: input, line: line)
+                time += dt
+                if lostAt == nil, !session.link.hasAuthority { lostAt = session.train.speed }
+                guard let lostAt else { continue }
+                gathered = max(gathered, session.train.speed - lostAt)
+                dropped = dropped || (!session.autopilot && !session.train.isStopped)
+                braked = braked || session.emergencyActive
+                over = over || session.overspeed
+            }
+            let rules = "under Relaxed rules and \(mode.code)"
+            expect(lostAt != nil, "\(rules), the fault must cost the train its movement authority")
+            expect(session.train.isStopped && !session.autopilot,
+                   "\(rules), the automatic driver must bring a train that has lost its movement authority to a stand and let go there: \(String(format: "%.1f", session.train.speed)) m/s after \(Int(time)) s, automatic driving \(session.autopilot)")
+            expect(!dropped, "\(rules), the automatic driver must not let go of a train that is moving when the movement authority is lost")
+            expect(!braked && session.score.penalties.isEmpty, "\(rules), a lost movement authority must apply no emergency brake and charge nothing: \(session.score.penalties.map(\.reason))")
+            expect(gathered < 0.5 && !over, "\(rules), the train must not gather speed (\(String(format: "%+.1f", gathered)) m/s) nor run over a limit once its movement authority is lost")
+            expect(mode != .automatic || session.takenOver, "\(rules), the train must then wait for DÉPART")
+            run(&session, input, 30) { $0.link.hasAuthority }
+            input.depart = true
+            session.step(dt: dt, input: input, line: line)
+            input.depart = false
+            run(&session, input, 30) { $0.autopilot && $0.train.speed > 3 }
+            expect(session.autopilot && session.train.speed > 3, "\(rules), the automatic driver must take the train again on DÉPART once the authority is back")
+        }
 
         // The same fault, driving by hand under CBTC: the train is braked just the same, the signals ahead
         // are lit for it, and it may run on them.
@@ -1122,7 +1248,7 @@ enum Headless {
         run(&session, input, 6)
         expect(session.emergencyCauses.contains(.communication) || session.train.isStopped, "a zone controller that is too long changing over must stop the train")
 
-        print(failures == 0 ? "  incidents ok: a lost movement authority stops the train, whoever drives, and leaves it to run on the signals; lesser faults only raise a caution"
+        print(failures == 0 ? "  incidents ok: a lost movement authority stops the train, whoever drives, and leaves it to run on the signals (under Relaxed rules the automatic driver stops its own); lesser faults only raise a caution"
               : "  incidents: \(failures) failed")
         return failures
     }

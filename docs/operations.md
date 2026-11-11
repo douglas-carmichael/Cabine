@@ -251,7 +251,10 @@ A train that was under CBTC and has lost its authority, above 0.5 m/s, is braked
 equipment, whoever is driving (`EmergencyCause.communication`): it does not know how far it may go, and
 the signals it has been passing were dark. Nobody is charged for it. The signals ahead are then lit for it,
 and the driver carries on by hand on them, in fixed blocks, until the train has an authority again. Under
-Relaxed rules the train is not braked: the driver is only told. What makes a train lose its authority is in
+Relaxed rules the equipment brakes nothing, and a driver is only told. A train that the automatic driver has
+is stopped all the same, by the automatic driver itself: it does not let go of a moving train, which nobody
+would then be driving, but brings it to a stand with the full service brake and lets go there
+(`haltingForAuthority`; [Driving modes](#driving-modes)). What makes a train lose its authority is in
 [pcc-link.md](pcc-link.md#faults).
 
 ### The lineside signals
@@ -463,14 +466,21 @@ itself.
 
 Hand-over rules (`updateAutomaticDriving`):
 
-- Moving the controller, wherever that leaves it (`DriverInput.controllerMoved`), taking the reverser off AV,
-  any emergency application or the loss of the movement authority releases the train. Under CA it then stays
-  with the driver (`takenOver`) until DÉPART is pressed with the obstacle cleared; under PA the driver simply
-  has control. Returning the controller to 0 and pressing DÉPART in the same instant hands the train over:
-  it does not take it back.
-- A train that loses its movement authority on the move is also braked to a stand, whoever is driving
-  ([Losing the authority](#losing-the-authority)). The driver carries on by hand on the lineside signals,
-  which light again, and hands the train back with DÉPART when the authority has returned.
+- Moving the controller, wherever that leaves it (`DriverInput.controllerMoved`), taking the reverser off AV
+  or any emergency application releases the train at once. Under CA it then stays with the driver
+  (`takenOver`) until DÉPART is pressed with the obstacle cleared; under PA the driver simply has control.
+  Returning the controller to 0 and pressing DÉPART in the same instant hands the train over: it does not
+  take it back.
+- A train that loses its movement authority on the move is braked to a stand, whoever is driving
+  ([Losing the authority](#losing-the-authority)), and the automatic driver lets go of it. Under Standard
+  and Expert rules that is the emergency brake of the train's own equipment, and the automatic driver lets
+  go at once, as at any emergency application. Where nothing else is braking the train (Relaxed rules, or
+  a train below 0.5 m/s) the automatic driver stops it itself: it says "No movement authority: the
+  automatic driver is stopping the train", asks for a stop where the train is, which is the full service
+  brake, and the desk display reads ARRÊT · AUTORISATION PERDUE (`haltingForAuthority`). It lets go once
+  the train is at a stand, even if the authority has come back by then, so that it never leaves a moving
+  train with nobody driving it. Either way the driver carries on by hand on the lineside signals, which
+  light again, and hands the train back with DÉPART when the authority has returned.
 - Selector to CM: released at once. PA up to CA on the move: the train keeps itself and carries on under CA. CA
   down to PA on the move: PA carries on to the next stop. CA down to PA while standing at a platform: released,
   because PA only has the train between a departure and the next platform.
@@ -646,7 +656,8 @@ finishes, `AppModel` shows the summary.
 | 10 km/h over the limit | nothing more | emergency brake, 80 | emergency brake, 80 |
 | Over the warning curve to the end of the authority | warning | warning | warning |
 | Over the intervention curve | nothing more | emergency brake, 100 | emergency brake, 100 |
-| Movement authority lost on the move | told, no brake | emergency brake, no charge | emergency brake, no charge |
+| Movement authority lost on the move, driving by hand | told, no brake | emergency brake, no charge | emergency brake, no charge |
+| Movement authority lost on the move, under PA or CA | the automatic driver stops the train with the service brake, then lets go | emergency brake, no charge | emergency brake, no charge |
 | Signal passed at danger, running on the signals | 60, no brake | emergency brake, 150 | emergency brake, 150 |
 | Vigilance device | off | off | alarm at 26 s, brake at 31 s |
 | Timetable margin | × 1.14 | × 1.14 | × 1.06 |
@@ -668,13 +679,24 @@ pressed and lit from then on.
 
 The desk display's message line shows the first that applies of FREINAGE D'URGENCE, SURVITESSE, FREINEZ ·
 FIN D'AUTORISATION (over the warning curve), RETENUE À QUAI (a train under CA kept at a platform,
-`heldAtPlatform`), CONDUITE AUTO or PILOTAGE AUTO, INVERSEUR SUR AR or INVERSEUR AU NEUTRE
-(standing only), and DÉPART AUTORISÉ. The same function fills the instrument display in the middle of the
-desk: the speed and the limit the train is under, the two brake pressures, the traction current, the line
-voltage, the driving mode and the notch ([train-systems.md](train-systems.md#desk-instruments-and-lamps)).
+`heldAtPlatform`), ARRÊT · AUTORISATION PERDUE (the automatic driver stopping a train that has lost its
+movement authority, `haltingForAuthority`), CONDUITE AUTO or PILOTAGE AUTO, INVERSEUR SUR AR or INVERSEUR
+AU NEUTRE (standing only), and DÉPART AUTORISÉ. Beside it the driving mode is the selector's position, and
+it is lit (blue for PA, green for CA) only while the automatic driver has the train
+(`CabDisplayData.automatic`): a selector left on PA after the driver has taken the controller, or before
+DÉPART, does not read as a train that is driving itself. The same function fills the instrument display in
+the middle of the desk: the speed and the limit the train is under, the two brake pressures, the traction
+current, the line voltage, the driving mode, lit in the same way, and the notch
+([train-systems.md](train-systems.md#desk-instruments-and-lamps)).
+
 While control hints are on in Settings, `Game.coach` walks the driver through the first run of each service
-in five prompts (none while automatic driving has the train); the steps of putting a train into service it
-tells whatever that setting.
+in up to five prompts (none while automatic driving has the train); the steps of putting a train into
+service it tells whatever that setting. The prompts follow the CONDUITE selector. With the doors locked, a
+driver on CM is told to push the controller forward, and one on PA to press DÉPART, since a driver who
+pushed the controller there would be driving by hand with nothing keeping the train to its limits; a
+driver who turns the selector to PA after the first of those is given the second. On the way, a driver
+driving by hand is told to coast above 40 km/h and to brake 230 m before the stop. At the platform, however
+the train came there (by hand, or under PA, which lets go there), the driver is told to open the doors.
 
 **Cab signalling.** Under CBTC the driver is shown the movement authority in four places, and no signal:
 

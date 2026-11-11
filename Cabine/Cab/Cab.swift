@@ -27,6 +27,9 @@ struct CabDisplayData: Equatable {
     var notch = "0"
     var limit = ""
     var mode = "CM"
+    /// True while the automatic driver has the train: the mode is lit only then, so that a selector left on
+    /// PA or CA does not read as a train that is driving itself.
+    var automatic = false
     var message = ""
     var terminus = false
     /// The signal ahead: its aspect (nil when there is none in sight), its name and how far off it is.
@@ -113,6 +116,7 @@ struct CabDisplayData: Equatable {
             face.notch = notch
             face.limit = limit
             face.mode = mode
+            face.automatic = automatic
             face.message = message
             face.terminus = terminus
             face.signalAspect = signalAspect

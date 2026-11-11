@@ -294,6 +294,11 @@ struct Session: Sendable {
     /// What the automatic driver asks of the train while it has it, +1 full power … -1 full service brake:
     /// the controller on the desk follows it.
     private(set) var automaticCommand: Double?
+    /// True while the automatic driver is bringing the train to a stand because the movement authority it
+    /// was running on has gone. It does not drop a train that is moving: nobody would be driving it, and
+    /// under Relaxed rules nothing else brakes it. It lets go once the train is at a stand, as it does
+    /// after an emergency brake application, even if the authority has come back by then.
+    private(set) var haltingForAuthority = false
     /// Under CA: the driver has taken control back, and DÉPART hands it to the train again.
     private(set) var takenOver = false
     private var selectedMode = DrivingMode.manual
@@ -772,8 +777,9 @@ struct Session: Sendable {
             // Once a station has been served the target is the next one down the line.
             let targetIndex = servingStation ? stationIndex + 1 : stationIndex
             var stopAt = stops[min(targetIndex, stops.count - 1)]
-            // It runs on the movement authority, and stops a little short of the end of it.
-            if let authority = link.authority {
+            // It runs on the movement authority, and stops a little short of the end of it. Once it has lost
+            // the authority it does not know how far it may go: it stops where it is (`haltingForAuthority`).
+            if let authority = link.authority, !haltingForAuthority {
                 let end = authority.end
                 followedEnd = end < followedEnd || followedEnd < u ? end : followedEnd + (end - followedEnd) * damp(1.6, dt)
                 stopAt = min(stopAt, followedEnd - CBTC.stoppingShort)
@@ -971,12 +977,14 @@ struct Session: Sendable {
     /// What stands in the way of the automatic driver taking the train, if anything: it only takes it with
     /// the controller at 0, a forward direction and no emergency brake application. Once it has the train it
     /// works the controller itself, and `input.notch`, the driver's own position, stays at 0 until the
-    /// driver moves it.
-    private func automaticDrivingObstacle(_ input: DriverInput) -> LocalizedStringResource? {
+    /// driver moves it. With `countingAuthority` false, only what the driver and the train's brakes put in
+    /// its way: not the want of a movement authority.
+    private func automaticDrivingObstacle(_ input: DriverInput, countingAuthority: Bool = true) -> LocalizedStringResource? {
         if preparation != nil { return "Automatic driving is unavailable until the train has been put into service" }
         if input.notch != 0 { return "Return the controller to 0 to engage automatic driving" }
         if input.reverser <= 0 { return "Set the reverser to AV to engage automatic driving" }
         if emergencyActive || input.emergency { return "Automatic driving is unavailable during an emergency brake application" }
+        guard countingAuthority else { return nil }
         // The automatic driver runs on the movement authority the zone controller sends by radio.
         if link.state == .searching || link.state == .signingIn { return "Automatic driving will be available once the train has signed in to the network" }
         if !link.hasAuthority { return "Automatic driving is unavailable: the train has no movement authority from the zone controller" }
@@ -1045,9 +1053,22 @@ struct Session: Sendable {
         }
         if mode != .automatic || autopilot || takenOver { obstacleAnnounced = false }
 
+        // The automatic driver runs on the movement authority. If that goes while the train is moving, and
+        // nothing else is braking it, the automatic driver does not let go there and then, which would
+        // leave the train running on with nobody driving it: it brings it to a stand with the service
+        // brake (`step`), and lets go there. (Under Standard and Expert rules the train's own equipment
+        // has braked it in emergency by now, and the automatic driver lets go at once, as at any emergency
+        // brake application.)
+        let free = automaticDrivingObstacle(input, countingAuthority: false) == nil
+        if autopilot && had && !haltingForAuthority && !ready && free && !train.isStopped {
+            haltingForAuthority = true
+            say("No movement authority: the automatic driver is stopping the train", .warning)
+        }
+        let halting = haltingForAuthority && free && !train.isStopped
+
         // The driver takes the train back by moving the controller, wherever that leaves it. Putting it to 0
         // and pressing DÉPART in one movement is handing the train over, not taking it back.
-        if autopilot && (mode == .manual || !ready || (had && input.controllerMoved)) {
+        if autopilot && (mode == .manual || (haltingForAuthority ? !halting : !ready) || (had && input.controllerMoved)) {
             autopilot = false
             systems.record(.automaticDriving(engaged: false))
             if mode == .automatic {
@@ -1057,6 +1078,7 @@ struct Session: Sendable {
                 say("Automatic driving released: you have control", .info)
             }
         }
+        if !autopilot { haltingForAuthority = false }
     }
 
     // MARK: Supervision
@@ -1066,7 +1088,8 @@ struct Session: Sendable {
         // not renewed in time while the train is moving, the train no longer knows how far it may go, and
         // the signals it has been passing were dark: its own equipment brakes it to a stand, whoever is
         // driving. The signals are then lit for it, and it carries on by hand on them. It is no fault of the
-        // driver's, and costs no points. (With relaxed rules nothing brakes the train: it is only told.)
+        // driver's, and costs no points. (With relaxed rules the equipment brakes nothing: a driver is only
+        // told, and the automatic driver, if it has the train, stops it itself: `updateAutomaticDriving`.)
         if wasUnderControl && !link.hasAuthority && train.speed > 0.5 && difficulty != .relaxed && !emergencyCauses.contains(.communication) {
             emergencyCauses.insert(.communication)
             say("No movement authority from the zone controller: emergency brake", .failure)

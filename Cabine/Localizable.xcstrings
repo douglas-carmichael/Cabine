@@ -2141,6 +2141,16 @@
         }
       }
     },
+    "Doors locked. Press DÉPART (D): the train drives itself to the next station.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portes verrouillées. Appuyez sur DÉPART (D) : le train roule seul jusqu’à la station suivante."
+          }
+        }
+      }
+    },
     "Doors locked. Push the controller forward (W) to move off.": {
       "localizations": {
         "fr": {
@@ -4267,6 +4277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plus d’autorisation de mouvement du contrôleur de zone : freinage d’urgence"
+          }
+        }
+      }
+    },
+    "No movement authority: the automatic driver is stopping the train": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus d’autorisation de mouvement : le pilote automatique arrête la rame"
           }
         }
       }

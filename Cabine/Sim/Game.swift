@@ -158,6 +158,8 @@ final class Game {
     /// Short prompts that walk a new driver through the first station-to-station run.
     var coaching = true
     private var coachStep = 0
+    /// True once the driver has been told that, on PA, DÉPART hands the train to the automatic driver.
+    private var coachedHandOver = false
 
     /// One-shot sounds raised since the audio engine last collected them.
     var pendingSounds: [SoundCue] = []
@@ -258,6 +260,7 @@ final class Game {
         cameraCutPending = true
         accumulator = 0
         coachStep = 0
+        coachedHandOver = false
         coachedStep = nil
         syncCabFromSession(snap: true)
         if !prepare {
@@ -302,6 +305,11 @@ final class Game {
         guard coaching, !isAttract, coachStep < 5 else { return }
         let s = session
         guard !s.autopilot else { return }
+        // With the selector on PA the driver gives the departure and the train drives itself to the next
+        // platform: a driver told to push the controller forward there would be driving by hand, with
+        // nothing keeping the train to its limits. (Under CA the train has itself by now.)
+        let handsOver = cab.map { DrivingMode(rawValue: $0.mode) == .semiAutomatic } ?? false
+        let departure: LocalizedStringResource = "Doors locked. Press DÉPART (D): the train drives itself to the next station."
         switch coachStep {
         case 0:
             if s.departureReady && s.doors.phase == .open {
@@ -310,26 +318,27 @@ final class Game {
             }
         case 1:
             if s.doors.isClosed && s.train.isStopped {
-                post(text: "Doors locked. Push the controller forward (W) to move off.", style: .info, duration: 8)
+                post(text: handsOver ? departure : "Doors locked. Push the controller forward (W) to move off.", style: .info, duration: 8)
+                coachedHandOver = handsOver
                 coachStep = 2
             }
-        case 2:
-            if s.train.speed > 11 {
-                post(text: "Return to 0 (N) to coast. Speed limits are on boards on the right-hand wall.", style: .info, duration: 8)
-                coachStep = 3
-            }
-        case 3:
-            if !s.servingStation && s.distanceToStop < 230 && s.train.speed > 5 {
-                post(text: "Station ahead: brake (S) and stop with the yellow marker beside your window.", style: .info, duration: 9)
-                coachStep = 4
-            }
-        case 4:
+        default:
+            // The stop comes however the train got there: by hand, slowly enough to have had none of the
+            // prompts on the way, or under PA, which lets go at the platform and leaves the doors to the driver.
             if s.arrived && s.train.isStopped && s.doors.isClosed && !s.servingStation {
                 post(text: "Stopped at the platform. Open the right-hand doors (E).", style: .info, duration: 8)
                 coachStep = 5
+            } else if handsOver && !coachedHandOver && s.servingStation && s.doors.isClosed && s.train.isStopped {
+                // The selector was turned to PA after the doors were locked.
+                post(text: departure, style: .info, duration: 8)
+                coachedHandOver = true
+            } else if coachStep == 2 && s.train.speed > 11 {
+                post(text: "Return to 0 (N) to coast. Speed limits are on boards on the right-hand wall.", style: .info, duration: 8)
+                coachStep = 3
+            } else if coachStep <= 3 && !s.servingStation && s.distanceToStop < 230 && s.train.speed > 5 {
+                post(text: "Station ahead: brake (S) and stop with the yellow marker beside your window.", style: .info, duration: 9)
+                coachStep = 4
             }
-        default:
-            break
         }
     }
 
@@ -940,6 +949,7 @@ final class Game {
         d.notch = Game.notchLabel(cab.leverNotch)
         d.limit = "\(Int((s.speedLimit(line: line) * 3.6).rounded()))"
         d.mode = mode.code
+        d.automatic = s.autopilot
         if s.emergencyActive || driverEmergency {
             d.message = "FREINAGE D'URGENCE"
         } else if s.overspeed {
@@ -948,6 +958,8 @@ final class Game {
             d.message = "FREINEZ · FIN D'AUTORISATION"
         } else if s.heldAtPlatform {
             d.message = "RETENUE À QUAI"
+        } else if s.haltingForAuthority {
+            d.message = "ARRÊT · AUTORISATION PERDUE"
         } else if s.autopilot {
             d.message = mode == .automatic ? "CONDUITE AUTO" : "PILOTAGE AUTO"
         } else if cab.reverser != 2 && s.train.isStopped {

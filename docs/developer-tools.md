@@ -89,6 +89,9 @@ is a failure:
 - a stop more than 0.6 m from its marker;
 - each penalty, printed as `PENALTY <reason> -<points>`;
 - a service that does not finish, or does not call at every station;
+- a train over its limit, by however little, at any step on which the automatic driver has it, printed as
+  `OVER THE LIMIT <service>: …` (speed supervision only sounds at 5 km/h over and only brakes at 10, so
+  neither would show a train a little over);
 - passengers miscounted, printed as `PASSENGERS <service>: …`: at any step a car holding fewer than nobody
   or more than 1.2 times its places, or, between stations, the technical model counting other people in a
   car than the session does; anyone who was to board at a stop not aboard when the train left it; anyone
@@ -249,6 +252,14 @@ the next stop), and checks what follows ([the link](pcc-link.md#faults)). It pri
 - once the cell is heard again the train has not come to a stand with its authority back and the alarm
   cleared; the brake application has been charged to the driver; or DÉPART does not hand the train back to
   the automatic driver;
+- under Relaxed rules, where the train's equipment brakes nothing, the automatic driver does not stop the
+  train itself: under CA with a cell silent for 10 s, and under PA (come down to on the move) with a zone
+  controller 4.5 s changing over, so that the authority is back before the train has stopped. It fails if
+  the fault does not cost the train its authority; if the automatic driver lets go of the train while it
+  is moving; if the train gathers 0.5 m/s or more, or runs over a limit, once the authority is lost; if it
+  is not at a stand, with the automatic driver let go, within 45 s; if the emergency brake applies or
+  anything is charged; if under CA the train does not then wait for DÉPART; or if DÉPART does not hand it
+  back once the authority has returned;
 - under a train driven by hand, the signals ahead are not cancelled to begin with; or the same fault does
   not brake it too, raises no alarm, does not light the signals ahead of it once it has stopped, or does not
   leave it free to run on them without a penalty;
@@ -262,7 +273,7 @@ the next stop), and checks what follows ([the link](pcc-link.md#faults)). It pri
 Otherwise it prints:
 
 ```
-  incidents ok: a lost movement authority stops the train, whoever drives, and leaves it to run on the signals; lesser faults only raise a caution
+  incidents ok: a lost movement authority stops the train, whoever drives, and leaves it to run on the signals (under Relaxed rules the automatic driver stops its own); lesser faults only raise a caution
 ```
 
 ### 6. Putting into service
@@ -376,6 +387,15 @@ Under PA: the lever stays at 0 until DÉPART, is in the traction notch nearest w
 pulls away, and comes back to the driver's 0 when PA lets go at the platform. A broken rule prints
 `CONTROLLER FAILED: <rule>`; otherwise the group prints
 `controller ok: it follows the automatic driver under CA and PA`.
+
+The group then checks the prompts that walk a driver through the first run (`coachingCheck`, with
+`Game.coaching` on), driving the game in the same way. With the selector on PA and the doors locked, the
+driver must be told to press DÉPART and never to push the controller forward, which would be driving by
+hand with the selector on PA; and when PA lets go at the next platform the driver must be told to open the
+doors. With the selector on CM the driver must be told to push the controller forward, and to press DÉPART
+if the selector is then turned to PA with the train still at the platform. A broken rule prints
+`PROMPTS FAILED: <rule>`; otherwise it prints `prompts ok: they follow the CONDUITE selector`
+([operations](operations.md#what-the-desk-shows)).
 
 ### 12. The desk
 

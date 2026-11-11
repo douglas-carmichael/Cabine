@@ -1046,7 +1046,9 @@ enum CabPages {
         c.fillRect(CGRect(x: 20, y: 294, width: 112, height: 66), Canvas.color(band), radius: 10)
         let notchColor: UInt32 = d.notch.hasPrefix("T") ? green : (d.notch == "0" ? text : (d.notch == "FU" ? red : 0xF2C200))
         c.text(d.notch, at: CGPoint(x: 76, y: 328), font: digits(42), color: Canvas.color(notchColor))
-        let modeColor: UInt32 = d.mode == "PA" ? 0x123A7A : (d.mode == "CA" ? 0x0E5A4C : band)
+        // The mode is lit while the automatic driver has the train, as on the instrument display: on PA the
+        // selector says nothing of that until DÉPART, nor once the driver has taken the train back.
+        let modeColor: UInt32 = !d.automatic ? band : (d.mode == "CA" ? 0x0E5A4C : 0x123A7A)
         c.fillRect(CGRect(x: 146, y: 294, width: 86, height: 66), Canvas.color(modeColor), radius: 10)
         c.text(d.mode, at: CGPoint(x: 189, y: 328), font: strong(34), color: Canvas.color(text))
         c.text(d.message, at: CGPoint(x: 250, y: 328), font: heading(24), color: Canvas.color(accent), align: .left, maxWidth: w - 270)

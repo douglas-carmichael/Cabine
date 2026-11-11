@@ -285,7 +285,9 @@ from the zone controller. `watchAuthority` enters each loss (`Event.authorityExp
   application. It is charged to nobody: there is no penalty, and the next stop keeps its comfort points as
   long as nothing else, the driver included, has applied the emergency brake as well (`byLinkAlone` in
   `Session.step`). The brake releases itself 2.5 s after the train has come to rest. Under Relaxed rules
-  the train is not braked, only told.
+  the equipment brakes nothing, and a driver is only told; a train that the automatic driver has is
+  stopped by the automatic driver itself, with the full service brake, and let go of once it is at a stand
+  (`haltingForAuthority`, in `updateAutomaticDriving`): it is never left moving with nobody driving it.
 
 The signals ahead are then lit for the train. The driver carries on in CM on them, and hands the train back
 with DÉPART once the authority has returned ([operations.md](operations.md#losing-the-authority)).

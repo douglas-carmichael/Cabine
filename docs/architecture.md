@@ -387,7 +387,7 @@ the drawable's width and height kept between 0.5 and 1.
 
 ## Localisation
 
-- The development language is English, and every one of the 729 strings in
+- The development language is English, and every one of the 731 strings in
   [`Localizable.xcstrings`](../Cabine/Localizable.xcstrings) has a French translation. Xcode adds new strings
   to the catalog when it builds (`SWIFT_EMIT_LOC_STRINGS`); their French is written in the catalog editor.
 - Text is written in English in the code: SwiftUI literals, `LocalizedStringResource` for titles, prompts and

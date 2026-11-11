@@ -90,8 +90,9 @@ movement authority: leave to run as far as a margin short of the train ahead, wh
 does, so you may come up close behind it. What you may do is shown in the cab, not at the trackside: how
 far the authority reaches, and a pointer at the speed above which the train's own equipment will brake it.
 The lineside signals stay dark, each with a lit cross. If the train loses its authority it is braked to a
-stand (except under Relaxed rules), the signals light, and you carry on by hand on them until the link is
-back. How often the link goes wrong is a setting (Settings ▸ General ▸ Network incidents).
+stand (under Relaxed rules only while it is driving itself: a driver is just told), the signals light, and
+you carry on by hand on them until the link is back. How often the link goes wrong is a setting
+(Settings ▸ General ▸ Network incidents).
 
 You and the control centre talk by radio. APPEL calls it, or takes its call when the button flashes; the
 Radio menu sends coded reports, which the centre answers in writing; ACQUIT acknowledges an instruction.
