@@ -472,8 +472,9 @@ The self-test holds the link to its rules in five places ([developer-tools.md](d
   wayside equipment;
 - `cbtcCheck` checks what the train does with the movement authority the link brings it;
 - `incidentsCheck` checks what the faults do to a train under the automatic driver and to one driven by
-  hand, and that the reopening of the tunnel never costs the movement authority, whenever in the
-  authority's period it falls;
+  hand, that under Relaxed rules the automatic driver itself stops a train that has lost its authority, and
+  that the reopening of the tunnel never costs the movement authority, whenever in the authority's period
+  it falls;
 - `radioCheck` checks the calls both ways, the reports and their answers, the acknowledgements, and that
   the radio works when the signalling link is lost;
 - `deskCheck` checks the APPEL and ACQUIT buttons and their lamps.

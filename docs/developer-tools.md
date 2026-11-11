@@ -73,8 +73,8 @@ rules with `Session`'s default seed, 21, and with a link to the control centre t
 the check makes it; they are stepped at 1/60 s (the game steps at 1/120 s), for at most an hour of simulated
 time each. The self-test needs a Metal device for the controller, desk, crowd and world checks, which drive
 the game itself (from seed 1); the start-panel check builds the panel without showing it; the others use
-only the line, or nothing but the code under test. It takes about 25 s, and passes on each of the six
-lines.
+only the line, or nothing but the code under test. It takes about 25 s on Ligne 21 and 30 to 40 s on a real
+line, which is longer, and passes on each of the six lines.
 
 ### 1. Automatic services
 
@@ -669,9 +669,10 @@ $APP --ui-snapshot out.png --ui-phase driving --ui-script "26;key:c;5;key:w;clic
 `--ui-snapshot <file.png>` starts the real app, sound included, waits until the game has loaded, puts the app
 in the requested state, plays a script if one is given, waits, saves an image of one window and quits. It is
 an ordinary launch, so it uses the defaults of whoever runs it: the line, rules and direction last chosen and
-the Settings. `-line 4` after the options sets the line for that launch alone. The Mac must be unlocked: with
-the screen locked the window never opens, and the tool waits for ever. The same happens from some shells even
-with the Mac unlocked; [`Tools/window_shot.sh`](#from-a-background-shell) is for those.
+the Settings. `-line 4` after the options sets the line for that launch alone, and `-masterVolume 0` keeps
+the launch silent. The Mac must be unlocked: with the screen locked the window never opens, and the tool
+waits for ever. The same happens from some shells even with the Mac unlocked;
+[`Tools/window_shot.sh`](#from-a-background-shell) is for those.
 
 | Option | Value | Default | Effect |
 | --- | --- | --- | --- |

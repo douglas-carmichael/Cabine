@@ -96,8 +96,11 @@ Ligne 1, 190 m before Bastille, where the line turns hard right on one of the ti
 
 ### The windows
 
-The main window: choosing a line, a direction, a starting station and a rule set, then a station stop with
-the HUD (station and departure countdown, speed, limit, next signal) and a hint.
+The main window: choosing a line, a direction, a starting station and a rule set, and whether to put the
+train into service yourself; then a station stop with the HUD (station and departure countdown, speed,
+limit, next signal) and a hint. The service is a few seconds old there and the train is still signing in to
+the network, so it is on the lineside signals: the starting signal ahead is lit, and the HUD gives the next
+signal where it gives the reach of the movement authority once the train has one.
 
 Start | Driving
 :---:|:---:
@@ -181,10 +184,10 @@ $APP --pages $OUT/pages11 --line 11 --dir reverse --at 444
 $APP --adverts $OUT/adverts
 
 # The real windows on Ligne 21 (each opens the app for a few seconds, then quits; the Mac must be unlocked)
-$APP --ui-snapshot $OUT/window-start.png --ui-phase title --ui-delay 3 --ui-screen -line 21
-$APP --ui-snapshot $OUT/window-driving.png --ui-phase driving --ui-delay 4 --ui-screen -line 21
+$APP --ui-snapshot $OUT/window-start.png --ui-phase title --ui-delay 3 --ui-screen -line 21 -masterVolume 0
+$APP --ui-snapshot $OUT/window-driving.png --ui-phase driving --ui-delay 4 --ui-screen -line 21 -masterVolume 0
 $APP --ui-snapshot $OUT/systems-window.png --ui-phase systems --ui-section traction --ui-delay 3 --ui-screen \
-     -line 21
+     -line 21 -masterVolume 0
 
 # Into docs/images: 3D views as 1600-pixel JPEGs, flat UI as PNG
 for name in cab-station tunnel desk station-approach ligne-4-chatelet ligne-11-arts-et-metiers ligne-1-bastille \
@@ -213,6 +216,12 @@ rame 21. A capture gives the train eight seconds at its platform before it place
 in to the network: every picture but those of a train being put into service shows a train under CBTC, the
 signals ahead of it cancelled ([developer-tools.md](developer-tools.md#offscreen-capture)).
 
+The three pictures of the real windows are not: they are of an ordinary launch. `-line 21` and
+`-masterVolume 0` after the options give that launch Ligne 21 and keep it silent, and change nothing that
+is saved; the rules and the direction are the ones last chosen in the app, and the service is seeded from
+the clock, so the set is whichever the clock gives. Here that is Relaxed rules towards Porte du Levant, and
+rame 28 in the Train Systems window, where the offscreen pictures have rame 21.
+
 `--ui-screen` has `screencapture` take the picture, so the app you run it from needs the Screen Recording
 permission (System Settings ▸ Privacy & Security). Without the flag, or if that capture fails, the app draws
 the window's view hierarchy itself, which leaves out the Metal view and the glass: fine for checking layout,
@@ -224,8 +233,8 @@ opens the app through LaunchServices and photographs the window from outside, an
 here were last taken:
 
 ```sh
-Tools/window_shot.sh $OUT/window-start.png 4 largest --ui-phase title --ui-delay 9 -line 21
-Tools/window_shot.sh $OUT/window-driving.png 4 largest --ui-phase driving --ui-delay 9 -line 21
+Tools/window_shot.sh $OUT/window-start.png 4 largest --ui-phase title --ui-delay 9 -line 21 -masterVolume 0
+Tools/window_shot.sh $OUT/window-driving.png 4 largest --ui-phase driving --ui-delay 9 -line 21 -masterVolume 0
 Tools/window_shot.sh $OUT/systems-window.png 3 smallest --ui-phase systems --ui-section traction --ui-delay 8 \
-     -line 21
+     -line 21 -masterVolume 0
 ```

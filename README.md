@@ -291,12 +291,13 @@ The app binary doubles as a command-line tool (none of these open the normal UI)
 APP=build/DerivedData/Build/Products/Release/Cabine.app/Contents/MacOS/Cabine
 
 # Simulation and sound self-test: runs both directions end to end under PA and under CA, checks the technical
-# model's figures and energy account, the passengers counted in and out and the link to the control centre,
-# who has the train when control changes hands, that the automatic driver's command is steady, a train
-# following another in moving block, what the faults of the link do, a train put into service step by step,
-# the radio, and where a stop counts as an arrival, drives a service by hand, runs a service each way and
-# the automatic driver alone on every real line, watches the controller follow the automatic driver without
-# a click, the desk of a stabled train, the people of a platform through a station stop and those inside
+# model's figures and energy account, the passengers counted in and out, the link to the control centre and
+# that the automatic driver never has the train over a limit, who has the train when control changes hands,
+# that the automatic driver's command is steady, a train following another in moving block, what the faults
+# of the link do, a train put into service step by step, the radio, and where a stop counts as an arrival,
+# drives a service by hand, runs a service each way and the automatic driver alone on every real line,
+# watches the controller follow the automatic driver without a click and the prompts follow the CONDUITE
+# selector, the desk of a stabled train, the people of a platform through a station stop and those inside
 # another train, builds every line's world from end to end, and puts the start panel through every line.
 # --line runs it all on one line instead of Ligne 21
 $APP --selftest [--line 4]

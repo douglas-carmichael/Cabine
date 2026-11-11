@@ -505,9 +505,11 @@ CONDUITE, CALCULATEURS DE VOITURE, ÉCRANS ET PUPITRE) and a bar that fills a te
 (`CabPages.starting`). From then until the train is in service the technical display shows the check-list in
 place of its pages (`CabPages.preparation`): PRÉPARATION DE LA RAME and the number of the step in the title
 band; the eight steps, each with a lamp, green with FAIT once done, amber while in hand with EN COURS or
-what there is to read of it (the pressure the main pipe has reached against the 7,0 bar it needs; APPEL EN
-COURS or EN COMMUNICATION during the radio check); and along the foot LA RAME N'EST PAS EN SERVICE ·
-TRACTION ET PORTES VERROUILLÉES. The service display shows its pages as soon as it has started.
+what there is to read of it (the pressure the main pipe has reached against the 7,0 bar it needs; during
+the brake test SERRER or DESSERRER, whichever the driver is to do next, with the pressure in the brake
+cylinders, as in DESSERRER · CF 2,6 bar; APPEL EN COURS or EN COMMUNICATION during the radio check); and
+along the foot LA RAME N'EST PAS EN SERVICE · TRACTION ET PORTES VERROUILLÉES. The service display shows
+its pages as soon as it has started.
 
 Technical display, left of the instruments:
 
@@ -572,9 +574,10 @@ PROFIL | LIGNE
 `PCCLink` into `SystemsModel.link`; both are nil on the idle scene behind the start screen, and the window
 shows "No Train in Service" unless a service is being driven or is paused. The sidebar lists the
 `SystemsSection`s in order, and `AppModel.systemsSection` remembers the choice. The window's subtitle names
-the set and its type, "Rame 21 · MP 89 CC". Unlike the cab's pages, the window is localised in English and
-French. Panes are built from a handful of private views: `Panel`, `Tiles` of `Readout`s, `Sheet` tables,
-`Meter` bars, `HistoryChart` (Swift Charts over the two-minute history) and `PressureRing`.
+the set and its type: "Rame 28 · MP 89 CC" in the first picture below, which is of a service seeded from
+the clock, where the tools' seed makes it rame 21. Unlike the cab's pages, the window is localised in
+English and French. Panes are built from a handful of private views: `Panel`, `Tiles` of `Readout`s,
+`Sheet` tables, `Meter` bars, `HistoryChart` (Swift Charts over the two-minute history) and `PressureRing`.
 
 | Section | Shows |
 | --- | --- |

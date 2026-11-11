@@ -550,13 +550,14 @@ The rise of the aim and the lead are what keep the command steady where a limit 
 before a station, as it does on the way into George V on ligne 1, Châtelet on ligne 4 and Passy on ligne 6:
 the train does not take power as its tail runs clear, only to brake again for the stop.
 
-The self-test fails a PA or CA service whose stops are more than 0.6 m off the marker. It also runs the
-automatic driver alone from each station to the next, both ways, on every line, and holds what it asks to
-four rules, where +1 is full power and −1 full braking: the command moves through no more than 5, and 2.5
-more for each limit on the way; it never changes by more than 0.2 in one step while the train is under way;
-the lever that shows it changes its way three times at most over the last 200 m; and the train stops within
-0.6 m of the mark ([developer-tools.md](developer-tools.md#3-the-automatic-driver)). On Ligne 21 the command
-moves through 5.0 at most.
+The self-test fails a PA or CA service whose stops are more than 0.6 m off the marker, or in which the
+automatic driver ever has the train over a limit, by however little. It also runs the automatic driver
+alone from each station to the next, both ways, on every line, and holds what it asks to four rules,
+where +1 is full power and −1 full braking: the command moves through no more than 5, and 2.5 more for each
+limit on the way; it never changes by more than 0.2 in one step while the train is under way; the lever
+that shows it changes its way three times at most over the last 200 m; and the train stops within 0.6 m of
+the mark ([developer-tools.md](developer-tools.md#3-the-automatic-driver)). On Ligne 21 the command moves
+through 5.0 at most.
 
 ## Putting a train into service
 
@@ -786,12 +787,13 @@ sources). So are the steps of putting a train into service ([above](#putting-a-t
 - **Route and stations**: change `Line.ligne21()`, or a real line's data file ([lines.md](lines.md)). Stops,
   platforms, signals, speed zones and the timetable are all derived from the line.
 - **Test**: run `--selftest` ([developer-tools.md](developer-tools.md)). It runs a PA and a CA service each way
-  (failing on any penalty, a stop more than 0.6 m off, an unfinished service, a wrong count of passengers or
-  a link that does not stay up), the hand-over rules, the automatic driver's steadiness, a train following
-  another in moving block, what the faults of the link do, a train put into service step by step, the
-  radio, and a careful manual drive (failing on any penalty, a stop more than 2 m off, or an arrival more
-  than 25 s late). `Session.debugMove(to:)`, `debugSetSpeed(_:)`, `debugSetPassengers(_:)`,
-  `debugFault(_:for:)` and `debugHoldAhead(for:)` set a scene for captures and tests.
+  (failing on any penalty, a stop more than 0.6 m off, a train over a limit while the automatic driver has
+  it, an unfinished service, a wrong count of passengers or a link that does not stay up), the hand-over
+  rules, the automatic driver's steadiness, a train following another in moving block, what the faults of
+  the link do, a train put into service step by step, the radio, and a careful manual drive (failing on any
+  penalty, a stop more than 2 m off, or an arrival more than 25 s late). `Session.debugMove(to:)`,
+  `debugSetSpeed(_:)`, `debugSetPassengers(_:)`, `debugFault(_:for:)` and `debugHoldAhead(for:)` set a scene
+  for captures and tests.
 
 ## File map
 
@@ -806,5 +808,5 @@ sources). So are the steps of putting a train into service ([above](#putting-a-t
 | [`World/Line.swift`](../Cabine/World/Line.swift) | A line's stations, platforms, speed zones, substations and directions of travel; Ligne 21's route |
 | [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | Input to `DriverInput`, the fixed-rate stepping, events to toasts and sounds, the lever under the automatic driver (`workLever`), lamps, the instrument display and desk display text, coaching, the service switch (`turnServiceSwitch`) |
 | [`World/Crowd.swift`](../Cabine/World/Crowd.swift) | The people seen on the platforms, drawn from the session's counts ([world.md](world.md#people)) |
-| [`App/Headless.swift`](../Cabine/App/Headless.swift) | The self-test's PA, CA, hand-over, steadiness, moving-block, incidents, preparation, radio, berthing, manual-drive, controller, desk and crowd checks |
+| [`App/Headless.swift`](../Cabine/App/Headless.swift) | The self-test's PA, CA, hand-over, steadiness, moving-block, incidents, preparation, radio, berthing, manual-drive, controller, prompts, desk and crowd checks |
 | [`UI/Panels.swift`](../Cabine/UI/Panels.swift) | Line Inspector (timetable, score) and the end-of-service summary |
