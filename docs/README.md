@@ -109,7 +109,8 @@ Start | Driving
 The Train Systems window (`⌘T`), at rest on its Traction pane, and its Synopsis pane while the train brakes
 into a station: each car with its number, load, passengers, effort, brake cylinders and saloon temperature,
 then one card per system. Its Network pane has the link to the control centre: the radios, what the network
-has granted the train, the wayside equipment and the count of messages.
+has granted the train, every step of its signing in with the time it was done and what it settled, the
+wayside equipment and the count of messages.
 
 ![Train Systems window, Traction](images/systems-window.png)
 
@@ -154,6 +155,22 @@ RÉSEAU | DIAG
 
 ![Service display, MSG page](images/display-msg.png)
 
+While the train signs in to the network, and for four seconds after, RÉSEAU is the list of the thirteen
+steps that take it there, each with what it settled and how long after the radios began to listen it was
+done; the first movement authority, which puts the train under CBTC, is the fourteenth line. Here four
+seconds into a service, at the ninth step.
+
+![Service display, RÉSEAU page while the train signs in](images/display-mise-en-reseau.png)
+
+In PCC mode the lower half of RÉSEAU is the connection to the real control centre, cabinePCC: which one it
+is and where, how far the train has got with it, the line it is running and what it has on it, how long an
+answer takes; and beside it, what is wrong at that moment. Here two minutes into a service under a control
+centre that all is well with, and under one that stopped answering eight seconds before.
+
+Connected | Gone
+:---:|:---:
+![Service display, RÉSEAU page in PCC mode](images/display-reseau-pcc.png) | ![Service display, RÉSEAU page in PCC mode, the control centre gone](images/display-reseau-pcc-alarmes.png)
+
 ## Regenerating the screenshots
 
 Build the Release configuration first (see [Run it](../README.md#run-it)), then from the repository root:
@@ -161,7 +178,7 @@ Build the Release configuration first (see [Run it](../README.md#run-it)), then 
 ```sh
 APP=build/DerivedData/Build/Products/Release/Cabine.app/Contents/MacOS/Cabine
 OUT=$(mktemp -d)
-mkdir -p $OUT/pages $OUT/pages4 $OUT/pages11 $OUT/adverts    # the tools do not create their directories
+mkdir -p $OUT/pages $OUT/pages4 $OUT/pages11 $OUT/start $OUT/pcc $OUT/pcc-silent $OUT/adverts    # the tools do not create their directories
 
 # Offscreen renders (no window opens)
 $APP --capture $OUT/cab-station.png --station 3 --offset -60 --size 1920x1080
@@ -181,6 +198,9 @@ $APP --capture $OUT/cab-checklist.png --prepare --wake --frames 620 --pitch -22 
 $APP --pages $OUT/pages --at 300
 $APP --pages $OUT/pages4 --line 4 --at 275
 $APP --pages $OUT/pages11 --line 11 --dir reverse --at 444
+$APP --pages $OUT/start --at 4
+$APP --pages $OUT/pcc --at 120 --centre nominal
+$APP --pages $OUT/pcc-silent --at 120 --centre silent
 $APP --adverts $OUT/adverts
 
 # The real windows on Ligne 21 (each opens the app for a few seconds, then quits; the Mac must be unlocked)
@@ -204,6 +224,9 @@ cp $OUT/pages/service-0-service.png docs/images/display-service.png
 cp $OUT/pages/service-6-réseau.png docs/images/display-reseau.png
 cp $OUT/pages/service-7-diag.png docs/images/display-diag.png
 cp $OUT/pages/service-8-msg.png docs/images/display-msg.png
+cp $OUT/start/service-6-réseau.png docs/images/display-mise-en-reseau.png
+cp $OUT/pcc/service-6-réseau.png docs/images/display-reseau-pcc.png
+cp $OUT/pcc-silent/service-6-réseau.png docs/images/display-reseau-pcc-alarmes.png
 cp $OUT/pages11/technical-2-marche.png docs/images/display-marche.png
 cp $OUT/pages4/service-1-profil.png docs/images/display-profil.png
 cp $OUT/pages11/service-2-ligne.png docs/images/display-ligne.png

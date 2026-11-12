@@ -2,7 +2,8 @@
 
 The app binary is also a command-line tool: a self-test that drives whole services, an offscreen renderer, a
 dump of every display page and Train Systems pane, a description of every line, a sheet of every poster, the
-start panel drawn for each line, scripted snapshots of the real windows, and the app-icon generator. This
+start panel drawn for each line, a service run against a real control centre, scripted snapshots of the real
+windows, and the app-icon generator. This
 page lists every option as the code reads it. How the app itself is put together is in
 [architecture](architecture.md).
 
@@ -19,15 +20,17 @@ The examples below use `$APP`.
 
 `Launcher.main()` in [`App/CabineApp.swift`](../Cabine/App/CabineApp.swift) looks at the arguments before
 SwiftUI starts, and line-buffers standard output so that a report reads well through a pipe. If any of
-`--capture`, `--selftest`, `--pages`, `--panels`, `--lines`, `--adverts` or `--make-icon` is present it
-calls `Headless.run` and exits with the status that returns: no window on the screen, no menu bar and no
-sound engine. A flag that is not in that list starts the app itself. `Headless.run` then picks one:
+`--capture`, `--selftest`, `--pages`, `--panels`, `--lines`, `--adverts`, `--pcc-test` or `--make-icon` is
+present it calls `Headless.run` and exits with the status that returns: no window on the screen, no menu bar
+and no sound engine. A flag that is not in that list starts the app itself. `Headless.run` then picks one:
 
 1. `--make-icon <directory>` draws the app icon.
 2. `--pages <directory>` dumps the display pages and Train Systems panes.
-3. `--lines` describes the lines.
-4. `--adverts <directory>` draws the posters. None of these four needs the GPU.
-5. Otherwise it creates a Metal device, the `Renderer` and the `Game`, then runs `--capture` if it is
+3. `--lines` describes the lines, or with `--export <directory>` writes each out as a control centre is
+   told of it.
+4. `--pcc-test` runs a service against a control centre.
+5. `--adverts <directory>` draws the posters. None of these five needs the GPU.
+6. Otherwise it creates a Metal device, the `Renderer` and the `Game`, then runs `--capture` if it is
    present, `--panels` if that is, and the self-test if neither.
 
 `--line <id>` says which line a tool works on: `21`, `1`, `4`, `6`, `11` or `14` ([lines.md](lines.md)).
@@ -40,8 +43,8 @@ otherwise, so that the same command always gives the same picture; the app itsel
 each time a line is loaded, and the people with each service.
 
 An option may appear anywhere, and its value is the argument after it. `--make-icon`, `--pages`, `--panels`,
-`--adverts` or `--capture` with nothing after it, or followed by another option, says what it needs on
-standard error and exits with status 64 before anything is built.
+`--adverts`, `--export` or `--capture` with nothing after it, or followed by another option, says what it
+needs on standard error and exits with status 64 before anything is built.
 
 `--ui-snapshot` is not one of these: the app starts as usual, and `RootView` hands over to `UISnapshot` once
 the game has loaded.
@@ -49,12 +52,12 @@ the game has loaded.
 | Exit status | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | The self-test failed, the page dump, the posters or the panels were incomplete, or the icon could not be written |
+| 1 | The self-test failed, the page dump, the posters or the panels were incomplete, a line or the icon could not be written, or the service against a control centre failed |
 | 2 | No Metal device |
 | 3 | The renderer could not be set up (the error is printed on standard error) |
 | 4 | `--capture`: the offscreen render target could not be created |
 | 5 | `--capture`: the PNG could not be written |
-| 64 | `--capture` without a file name; `--pages`, `--panels`, `--adverts` or `--make-icon` without a directory; `--lines --line` with a line that does not exist |
+| 64 | `--capture` without a file name; `--pages`, `--panels`, `--adverts`, `--export` or `--make-icon` without a directory; `--lines --line` with a line that does not exist |
 
 `--ui-snapshot` always quits normally; look at the image it wrote.
 
@@ -66,15 +69,16 @@ $APP --selftest --verbose    # also every message the services raise, and every 
 $APP --selftest --line 4     # the whole of it on ligne 4 instead of Ligne 21
 ```
 
-`Headless.selfTest` runs seventeen groups of checks in order and counts failed checks. The last line is
-`SELFTEST PASSED` with exit status 0, or `SELFTEST FAILED (n)` with exit status 1. Groups 1 to 9 and 11 to 13
-run on one line: Ligne 21, or the one `--line` names. Services start from the first station under Standard
-rules with `Session`'s default seed, 21, and with a link to the control centre that never goes wrong unless
-the check makes it; they are stepped at 1/60 s (the game steps at 1/120 s), for at most an hour of simulated
-time each. The self-test needs a Metal device for the controller, desk, crowd and world checks, which drive
-the game itself (from seed 1); the start-panel check builds the panel without showing it; the others use
-only the line, or nothing but the code under test. It takes about 25 s on Ligne 21 and 30 to 40 s on a real
-line, which is longer, and passes on each of the six lines.
+`Headless.selfTest` runs eighteen groups of checks in order and counts failed checks. The last line is
+`SELFTEST PASSED` with exit status 0, or `SELFTEST FAILED (n)` with exit status 1. Groups 1 to 9, 11 to 13
+and 17 run on one line: Ligne 21, or the one `--line` names. Services start from the first station under
+Standard rules with `Session`'s default seed, 21, and with a link to the control centre that never goes
+wrong unless the check makes it; they are stepped at 1/60 s (the game steps at 1/120 s), for at most an hour
+of simulated time each. The self-test needs a Metal device for the controller, desk, crowd and world checks,
+which drive the game itself (from seed 1); the start-panel check builds the panel without showing it; the
+others use only the line, or nothing but the code under test. It takes about 35 s on Ligne 21 and 40 to 50 s
+on a real line, which is longer, and passes on each of the six lines. About ten of those seconds are
+group 17, whose exchanges over a socket run in real time.
 
 ### 1. Automatic services
 
@@ -503,7 +507,93 @@ must offer that line's two termini. It is the one control whose choices stay the
 while their names change, and a segmented control keeps the titles it was made with unless it is made anew.
 A panel that offers another line's termini prints `PANEL FAILED: …`.
 
-### 17. Sound
+### 17. PCC mode
+
+`centreCheck` ([`App/HeadlessCentre.swift`](../Cabine/App/HeadlessCentre.swift)) checks the mode in which
+the line, the other trains and the movement authority come from a real control centre
+([the link](pcc-link.md#pcc-mode-a-real-control-centre)). It needs none: the test plays it.
+
+First with no socket. A `supervised` session is told, as `Session.centre`, what a control centre would
+tell it: a picture of the traffic five times a second and a movement authority every 0.6 s. It prints
+`PCC MODE FAILED: <rule>` if:
+
+- the train does not sign in and hold the authority it is sent; the other trains are not the control
+  centre's (the one ahead and the one on the other track, by its numbers, and not the one it says is in the
+  tail); or a train that is said to stand is more than half a metre from where it is said to be;
+- a train that is said to be running jumps by 0.6 m or more between two steps, or is ever 2.5 m from where
+  it is said to be;
+- behind a train that the control centre says is held at the next platform, the automatic driver does not
+  bring its own to a stand in the tunnel, 25 m or more from that train's rear and less than 45 m, without an
+  emergency brake application or a penalty;
+- a control centre that falls silent while the train is on the move does not cost it its movement authority
+  and brake it, its trains do not go from the picture, or the cab does not say PCC INJOIGNABLE; or the
+  authority and the picture do not come back with it;
+- the operator's emergency brake does not apply, does not stay on while the train stands, or cannot be let
+  off; the control centre is not told of it going on, by whose order, and coming off, once each; the
+  operator's words are not on the MSG page to be acknowledged; or a coded report and an acknowledgement
+  are not told to the control centre;
+- a train can sign in to a control centre that is running another line: it must wait at the track data,
+  and say which line that is;
+- a train not yet in service with the control centre takes the automatic rame that its picture still shows
+  at the train's own platform for a train to run into: the control centre withdraws that rame when the
+  train takes its place.
+
+Then over a socket of this Mac, with a control centre that the test plays (`CentreStub`: it says hello,
+names the line it is on and hands it over when asked, sends a picture, an authority, the line information
+and the health request, and gives orders; there is no simulation behind it) and the game's own
+`CentreClient`. It fails if:
+
+- the cab does not reach it and find itself on its line, or asks for a line it already holds;
+- it does not take the picture and the line information; its train does not enter service where it stands,
+  run on the authority sent and see the trains sent;
+- it does not report its position and its state and answer the health request;
+- an operator's message and emergency brake do not reach the train and get their answers, or the brake
+  cannot be let off over the wire;
+- a control centre that says nothing more is not taken to be gone, with the movement authority; or, when it
+  speaks again, the cab does not dial it again and put its train back in service by itself; or the driver
+  is not told of either;
+- the train is not taken out of service at the end;
+- a train that the control centre refuses is not asked into service again 0.4 s later (2 s in the game), or
+  is asked again before that;
+- a cab told that its train is no longer in service, as a control centre says after a long silence, does
+  not ask to be put back in service;
+- when the control centre changes to another line that the game holds, the cab does not load it and come
+  to be on it, or asks for it, or dials again to do so;
+- a line the game does not have (the test makes one of ligne 6, under another name and with a station
+  renamed) is not asked for once, built, and loaded station for station; or is not kept on disk, to be
+  found there another time without the control centre;
+- that same line under another revision, as another version of the game would have made it, is taken for
+  the control centre's, or is asked for more than once;
+- a line the control centre will not hand over is not told as such; or a control centre on no line does
+  not leave the cab connected and waiting;
+- the cab does not measure the round trip of its own health request.
+
+Last, the app itself (`followCheck`): an `AppModel` with the game attached, as when the start panel is up,
+connected to a control centre the test plays. It prints `PCC MODE FAILED: <rule>` if:
+
+- the game does not load the control centre's line and come to be on it, or the line can still be chosen
+  by the player (`AppModel.selectLine` must do nothing);
+- a line the control centre hands over is not the one the game then runs and the start panel offers, or
+  is asked for more than once; or a service started on it is not put in service with the control centre;
+- out of PCC mode the game is not back on the line the player last chose, with the line that was handed
+  over given up.
+
+What these tests keep on disk they keep in folders of their own in the temporary directory, which they
+remove: the app's own folder of lines is not touched. Nor is the player's control centre: a command-line
+tool never dials the one named in Settings (`AppModel.applySettings`), only the one it is given.
+
+This is the one group that takes the time it takes on the clock, about ten seconds: the sockets are real,
+and the control centre is given 1.2 s of silence before it is taken to be gone (3 s in the game). The
+service runs four times as fast as the clock meanwhile. Otherwise it prints:
+
+```
+  pcc mode ok: the trains and the movement authority are the control centre's, its silence brakes the train, its operator is obeyed; over a socket the cab signs in, reports, takes up again after a silence, and follows the control centre's line
+  pcc mode in the app ok: with the start panel up the game loads the control centre's line, one it holds and one it is handed, and goes back to the player's own out of the mode
+```
+
+`--pcc-test --scripted` runs this group alone, without the check of the app, which needs the game.
+
+### 18. Sound
 
 `Synth` is rendered offline at 48 kHz in eight situations; each settles for 0.6 s and is then measured for
 1.5 s. A situation passes when its peak is finite and below 0.98 and its RMS level is in range, and prints `ok`
@@ -589,6 +679,7 @@ dark with their crosses, and CBTC with the movement authority on its displays
 ```sh
 OUT=$(mktemp -d)
 $APP --pages "$OUT" --at 300
+$APP --pages "$OUT" --at 120 --centre nominal     # the same service in PCC mode, under a control centre the tool plays
 ```
 
 `--pages <directory>` creates no renderer and no world. It runs a `Session` from the first station of Ligne 21
@@ -596,7 +687,18 @@ or of the `--line` given, forward unless `--dir reverse` is given, under Standar
 CA, in steps of 1/60 s until `--at` seconds of service have passed (75 by default) or the service ends. On
 the way the driver uses the radio a little, so that the MSG page has something on it: a call to the control
 centre at 12 s, a link test at 40 s, a passenger taken ill reported at 70 s and the answer acknowledged at
-80 s. It then writes into the directory, which must already exist:
+80 s.
+
+`--centre <how>` makes it a service in PCC mode, so that the pages show what they show then, the RÉSEAU
+page above all. The control centre is one the tool plays (`PlayedCentre` in
+[`App/HeadlessCentre.swift`](../Cabine/App/HeadlessCentre.swift)): it has the train in service, keeps a train
+620 m ahead of it and another on the other track, and renews the picture and the movement authority at the
+wire's periods, with no socket and no simulation behind it. `nominal` leaves it at that; `silent` has it
+stop answering eight seconds before the end, so that the page shows a control centre gone and the
+authority expired; `emergency` has its operator give the general emergency stop and brake the train six
+seconds before the end.
+
+It then writes into the directory, which must already exist:
 
 | Files | Content |
 | --- | --- |
@@ -634,6 +736,8 @@ look at a new campaign before it is seen on a wall ([world.md](world.md#posters)
 ```sh
 $APP --lines                      # every line
 $APP --lines --line 11 --verbose  # one line, with its speed limits
+$APP --lines --export "$OUT"      # each line as a package for a control centre's library
+$APP --lines --export "$OUT" --source ligne-7.json    # the package of a line that is not the game's own
 ```
 
 `--lines` prints what the game makes of each line in the catalogue, without a GPU: its termini, the number
@@ -643,6 +747,147 @@ rail levels; how many speed limits it has, over what length, and the lowest; and
 for each station: its number, the chainage of its centre, the distance from the one before, the rail level
 there and its name. `--verbose` adds every speed limit with where it begins and ends. It is the quickest way
 to see what a change to the importer or to `RealLine.swift` has done ([lines.md](lines.md)).
+
+`--lines --export <directory>` writes each line, or the one `--line` names, as a control centre keeps it
+in its library: `ligne-<id>.line.json`, the package of the wire
+([lines.md](lines.md#a-line-in-a-control-centres-library)), which is the line's description and, for a
+real line, its data file. It prints a line for each with its revision, its counts and its size. The
+directory must exist. cabinePCC's `Lines/` folder is filled with it. `--source <file>` writes instead the
+package of the line in that data file, which need not be one of the game's own: it is built as the game's
+real lines are, and refused if no line can be made of it.
+
+## A service against a control centre
+
+```sh
+$APP --pcc-test --station 8 --verbose             # the last two legs of Ligne 21 under CA, against 127.0.0.1:5289
+$APP --pcc-test --pcc pcc.local --line 4 --mode 1 --stops 3    # fails unless that control centre is on ligne 4
+$APP --pcc-test --scripted                        # the self-test's group alone: no control centre needed
+```
+
+`--pcc-test` runs one service in PCC mode ([the link](pcc-link.md#pcc-mode-a-real-control-centre)) against a
+real control centre: cabinePCC, the app or one of its windowless forms. It opens no window and needs no GPU.
+It dials the control centre, loads the line it is on, asking for it if the game does not hold it, and waits
+up to 12 s to be on that line with a picture of the traffic and the count of its trains. Then it puts its
+train in service at the station given and runs the service as the self-test's first group does: under CA it
+leaves the train to drive itself, under PA it does the driver's share of the work. It runs at the pace of
+the clock, because that is the pace the control centre runs at: a leg of Ligne 21 takes a minute or two, the
+whole line nineteen.
+
+| Option | Value | Default | Effect |
+| --- | --- | --- | --- |
+| `--pcc` | `host` or `host:port` | `127.0.0.1:5289` | Where the control centre is |
+| `--line` | line id | | The line the control centre is expected to be on: the tool fails if it is on another. The line itself is the control centre's, and the tool loads the one it is on, fetching it when the game does not hold it |
+| `--line-cache` | directory | | Keeps the lines the control centre hands over there, as the app does in its Application Support folder; without it they are kept nowhere |
+| `--dir` | `reverse` | forward | Direction of the service |
+| `--station` | index | 0 | Station to start from, counted in the order of travel |
+| `--mode` | 1 or 2 | 2 | CONDUITE selector: PA or CA |
+| `--stops` | count | | Ends the service after that many station stops, in place of running to the terminus |
+| `--limit` | seconds | 3600 | Gives up after that long |
+| `--seed` | number | from the clock | What the service is drawn from, and so the number of its set |
+| `--verbose` | | | Prints every message the session raises, and every five seconds where the train is, its speed, how the cab stands with the control centre, what its movement authority reaches and what ends it, and how many trains it is told of |
+| `--scripted` | | | Runs the self-test's [PCC mode group](#17-pcc-mode) alone, against the control centre the test plays |
+
+Under CA the driver still has one thing to do, which the tool does for it: to press DÉPART and hand the
+train back to the automatic driver after an emergency stop, the control centre's included. Several can
+run at once against one control centre, on the same line; give each a `--seed` of its own, since the
+cab's identity is made from it as well as the number of its set.
+
+The control centre to run it against is cabinePCC, from its own repository: the app, or one of its two
+windowless forms. With the engine's daemon, which keeps the lines of the repository's `Lines/` folder and
+is put on one of them:
+
+```sh
+cd Engine && swift run cabine-pccd --library ../Lines --line 21 --loopback --name "PCC LIGNE 21"    # in cabinePCC's repository
+$APP --pcc-test --station 8 --verbose                                                              # here
+```
+
+```
+PCC LIGNE 21 at 127.0.0.1:5289 is running Ligne 21: 16 rames, 0 of them cabs
+     0.8 s  Automatic driving will be available once the train has signed in to the network
+     5.0 s  u  5863.6 m   0.0 km/h  inService  authority none (—)  8 + 8 trains  station 8
+     6.3 s  Fully automatic driving engaged
+    10.0 s  u  5863.6 m   0.0 km/h  inService  authority 780 m (RAME 17)  8 + 8 trains  station 8
+…
+   106.0 s  Perfect stop, on the mark · +300 points
+…
+   220.9 s  Perfect stop, on the mark · +300 points
+…
+   241.1 s  Terminus. Service complete.
+Ligne 21 forward CA from station 8: 241 s, 2 stops, score 600/600, under CBTC 100.0 % of the time from 6.2 s on, 16 trains seen at most, nearest 593.1 m behind the train ahead
+PCC TEST PASSED
+```
+
+The daemon says what it sees of it, and takes its operator's orders on standard input: `status`, `lines`,
+`line 4` to change line, `hold 7`, `release 7`, `brake 7`, `unbrake 7`, `msg 7 <text>`, `call 7`. The cab's
+messages then show the driver being told.
+
+```
+08:42:00  line taken up: Ligne 21, id 21, rev 25030a0dde1f0c8b, 16 automatic rames
+08:42:01  cab Cabine --pcc-test connected, holding Ligne 21 (21, 25030a0dde1f0c8b)
+08:42:01  cab Cabine --pcc-test is on the line
+08:42:01  cab Cabine --pcc-test joined as rame 07 on track 1 at 5863.6 m
+08:46:02  cab Cabine --pcc-test left service (finished), rame 07
+08:46:02  rame 07 of cab Cabine --pcc-test handed back to automation as rame 07
+08:46:03  cab Cabine --pcc-test disconnected
+```
+
+The tool begins holding Ligne 21, like the game on its first launch, and loads whichever line the control
+centre is on. Put the daemon on ligne 4 (`line 4`) and the same command runs on ligne 4, which the game
+holds. Put it on a line the game does not have, a package made with `--lines --export --source`, and the
+tool fetches it, builds it and runs on it; the first line it prints then says so:
+
+```
+PCC ESSAI at 127.0.0.1:5391 is running Ligne 6B, which it handed over: 34 rames, 0 of them cabs
+```
+
+With `--line-cache <directory>` the line is kept there, and a second run finds it without asking. Against
+a control centre that is on no line, the tool fails with `it is on no line`.
+
+The same against the app, or against its windowless tool, which serves the same control centre with its
+DCL shell over telnet, so that the orders can be given as its operator gives them:
+
+```sh
+cabinepcc-headless --serve --loopback --line 21 --name "PCC LIGNE 21"    # built by cabinePCC's Xcode project
+$APP --pcc-test --station 9 --verbose                                    # here
+telnet localhost 2324                                                    # its DCL
+```
+
+```
+$ SHOW CABS
+  Cabs in service on Ligne 21: 1
+    No  Cab                 Link           RT  Mode  Autopilot   Trk    Position      Speed  Authority
+    --  ------------------  --------  -------  ----  ---------  ----  ----------  ---------  ----------------------------------
+    07  Cabine --pcc-test   LIVE         0 ms  CA    ENGAGED       1    6746.8 m    0.0 m/s  ends 565 m ahead: train 08 ahead, its rear 593 m away
+$ SET RAME 7 /HOLD
+%PCC-S-HOLD, train 07 is held at its platform, or at the next it reaches
+$ SET RAME 7 /RELEASE
+%PCC-S-RELEASE, train 07 is released
+$ SET LINE /LOAD=6B
+%PCC-W-REFUSED, A cab is in service on the present line: the PCC changes line only when none is.
+```
+
+and in the cab, at the same moments:
+
+```
+    24.6 s  Control centre: your train is held at this platform
+    24.8 s  Control centre: held at the platform by order of its operator
+    27.0 s  Control centre: the hold on your train is lifted
+```
+
+It prints the control centre's name with the trains it has on the line, then a summary of the service, and
+`PCC TEST PASSED` with exit status 0 or `PCC TEST FAILED (n)` with exit status 1. It fails at once, saying
+why, if no control centre takes the line within those 12 s: none answers, or the one that answers is
+running another line. It then fails if:
+
+- the control centre never takes the train in service, or the cab is out of service with it at any moment
+  of the run;
+- the train is under CBTC, on the control centre's authority, for less than 97 % of the time from its first
+  authority on;
+- the control centre sends no other train;
+- the train comes nearer the rear of the train ahead than the margin of the moving block, less a metre, or
+  runs into it;
+- a stop is more than 0.6 m from its marker, or anything is charged;
+- fewer stops are made than `--stops` asks for.
 
 ## Start panels
 
@@ -854,6 +1099,7 @@ The screenshots in `docs/images/` are made with the commands in
 | --- | --- |
 | [`App/CabineApp.swift`](../Cabine/App/CabineApp.swift) | `Launcher`: chooses between the headless tools and the app |
 | [`App/Headless.swift`](../Cabine/App/Headless.swift) | Dispatch, `--selftest`, `--capture`, `--pages`, `--lines`, `--adverts`, `--panels`, PNG writing |
+| [`App/HeadlessCentre.swift`](../Cabine/App/HeadlessCentre.swift) | PCC mode: the self-test's group, with the control centre it plays (`CentreStub`), and `--pcc-test` |
 | [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | `Game.configureForCapture(_:)`: the capture options; `demonstratesPreparation` |
 | [`Sim/Session.swift`](../Cabine/Sim/Session.swift) | The test hooks that captures and checks use: `debugMove(to:)`, `debugMove(by:)`, `debugSetSpeed(_:)`, `debugSetPassengers(_:)`, `debugRenewAuthority()`, `debugFault(_:for:)`, `debugHoldAhead(for:)` |
 | [`World/Crowd.swift`](../Cabine/World/Crowd.swift) | `Crowd.study`, the row of figures `--figures` asks for, and `Crowd.census(station:side:)`, used by the crowd check |

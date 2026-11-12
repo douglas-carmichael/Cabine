@@ -16,8 +16,10 @@ A service is one `Session` ([`Sim/Session.swift`](../Cabine/Sim/Session.swift)),
 the clock, while offscreen captures and the self-test use seed 21 (seed 1 where the self-test drives the game
 itself). The seed also says which set of the fleet works the service
 ([train-systems.md](train-systems.md#the-set-that-works-a-service)). `Session.init` also takes how often the
-link to the control centre goes wrong (`incidents`, [pcc-link.md](pcc-link.md#faults)) and whether the
-service begins with the train stabled (`prepare`, [below](#putting-a-train-into-service)). Behind the start
+link to the control centre goes wrong (`incidents`, [pcc-link.md](pcc-link.md#faults)), whether the
+service begins with the train stabled (`prepare`, [below](#putting-a-train-into-service)), and whether its
+other trains and its movement authority are a real control centre's (`supervised`: PCC mode,
+[pcc-link.md](pcc-link.md#pcc-mode-a-real-control-centre)). Behind the start
 screen an idle `Session`
 (forward, Standard) runs with neutral controls, and its messages and sounds are dropped. A session runs on
 whichever line the game has loaded ([lines.md](lines.md)); the figures on this page are Ligne 21's unless they
@@ -56,7 +58,8 @@ directions, each showing its aspect or cancelled, is pushed to the lineside lamp
 3. The traffic ahead steps (it sees the player's train, and whether it holds a movement authority), then the
    oncoming traffic, then `signalling.update` recomputes every aspect from the occupied track and which
    signals are cancelled ([Signalling](#signalling)), and `gather` brings people onto the platforms
-   ([below](#passengers-and-platforms)).
+   ([below](#passengers-and-platforms)). In PCC mode the two are not stepped: they take their trains from
+   the control centre's picture (`Traffic.follow`).
 4. Under CA with the train driving itself, `workDoors` presses the door buttons in a copy of the input.
 5. `updateDoors` runs the door sequence.
 6. `updateSupervision`: the loss of the movement authority, the braking curves to the end of it
@@ -210,6 +213,13 @@ true while a train in service holds one: it then runs on its authority, and the 
 cancelled. Only the driver's train has a link that is modelled; the other trains are taken to hold an
 authority always.
 
+In PCC mode the zone controller is a real control centre's. `Session.centreAuthority` then stands in for
+`zoneAuthority`: the authority that control centre last sent for the train's track, while it is still
+fresh, ending no further than the terminus of the service. What ends it may then also be an order of the
+control centre's (`MovementAuthority.Limit.order`, ORDRE DU PCC): it is holding the train, or its line is
+stopped. Everything downstream is unchanged: the authority still comes by the link, and the braking curves
+are still drawn to the end of it ([pcc-link.md](pcc-link.md#what-changes-in-the-game)).
+
 ### The braking curves
 
 The train's own equipment works out, at every step, how fast the train may be going and still stop short of
@@ -306,6 +316,11 @@ so the player may come up close behind one of them. Arrival counts within 1.5 m 
 holds are what bring the player up behind a train. `Traffic.hold(after:for:)` keeps the train ahead at its
 platform for longer, for the self-test (`Session.debugHoldAhead(for:)`).
 
+In PCC mode none of this is the game's doing. The two `Traffic`s begin empty and are told their trains five
+times a second by the control centre (`Traffic.follow`), which drives its automatic rames by these same
+figures, which it holds with the line ([lines.md](lines.md#a-line-in-a-control-centres-library)); another
+Cabine's train is among them, where it really is.
+
 ## Speed supervision and signal protection
 
 Speed supervision compares the speed with `speedLimit(head:)`:
@@ -332,15 +347,17 @@ the timer. After 26 s the VIGILANCE lamp and button flash and the alarm sounds; 
 
 The driver applies the emergency brake with the controller at FU or with the mushroom (latched until pressed
 again). Supervision applies it through `EmergencyCause`: `.signal`, `.overspeed`, `.vigilance`,
-`.endOfAuthority` when the train gets above the braking curve to the end of its movement authority, or
-`.communication` when it loses that authority on the move ([Signalling](#signalling)). (`.driver` is
+`.endOfAuthority` when the train gets above the braking curve to the end of its movement authority,
+`.communication` when it loses that authority on the move ([Signalling](#signalling)), or `.centre` when
+the operator of a real control centre applies it, in PCC mode. (`.driver` is
 declared but never set; the driver's applications act directly in `step`.) Either way traction is cut, the
 emergency brake builds up to 1.78 m/s² within a quarter of a second, automatic driving lets go, and the next
 stop loses 50 comfort points if the train was above 1 m/s. One application is charged to nobody: the train's
 own answer to a lost movement authority costs no penalty, and no comfort points either as long as nothing
 else has applied the emergency brake with it (`byLinkAlone`). Automatic applications release themselves
 2.5 s after the train comes to rest, with the release sound and "Brakes released. Proceed with caution."; the
-driver's last as long as the mushroom or FU does.
+driver's last as long as the mushroom or FU does, and a control centre's until its operator lets it off,
+which costs the driver nothing either.
 
 ## Doors and station stops
 
@@ -803,8 +820,9 @@ sources). So are the steps of putting a train into service ([above](#putting-a-t
 | [`Sim/TrainPhysics.swift`](../Cabine/Sim/TrainPhysics.swift) | `TrainSpec`, `TrainBody` (longitudinal dynamics), `AutoDriver` |
 | [`Sim/CBTC.swift`](../Cabine/Sim/CBTC.swift) | `CBTC`: the margins and braking curves of moving block; `MovementAuthority` |
 | [`Sim/PCCLink.swift`](../Cabine/Sim/PCCLink.swift) | The rame's link to the control centre, which carries its movement authority, and the driver's radio, stepped by the session ([pcc-link.md](pcc-link.md)) |
+| [`Sim/Centre.swift`](../Cabine/Sim/Centre.swift) | PCC mode: what a real control centre has told the cab, which a `supervised` session runs on, and its operator's orders ([pcc-link.md](pcc-link.md#pcc-mode-a-real-control-centre)) |
 | [`Sim/Signalling.swift`](../Cabine/Sim/Signalling.swift) | The lineside signals: placement, stop positions, gradients and limits along a direction, aspects from occupancy, and which signals are cancelled |
-| [`Sim/Traffic.swift`](../Cabine/Sim/Traffic.swift) | The other trains: spawning, dwell, phases, keeping their distance in moving block |
+| [`Sim/Traffic.swift`](../Cabine/Sim/Traffic.swift) | The other trains: spawning, dwell, phases, keeping their distance in moving block; or, in PCC mode, taking them from the control centre's picture (`follow`) |
 | [`World/Line.swift`](../Cabine/World/Line.swift) | A line's stations, platforms, speed zones, substations and directions of travel; Ligne 21's route |
 | [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | Input to `DriverInput`, the fixed-rate stepping, events to toasts and sounds, the lever under the automatic driver (`workLever`), lamps, the instrument display and desk display text, coaching, the service switch (`turnServiceSwitch`) |
 | [`World/Crowd.swift`](../Cabine/World/Crowd.swift) | The people seen on the platforms, drawn from the session's counts ([world.md](world.md#people)) |

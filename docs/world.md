@@ -510,7 +510,9 @@ Next, DIN Condensed, Futura, Didot) and registered with the renderer.
 show it, its outside and as much of its inside as is seen through its windows (the player's own train is
 only seen from inside). `RollingStock.init` builds five meshes once: `middleCar`, `cabCar` (with a driving
 end), `lamps`, and one leaf of a door for each side of a car, `rightLeaf` and `leftLeaf`. `Game.addTraffic`
-places them for every car of each train whose nose is within 900 m of the player's.
+places them for every car of each train whose nose is within 900 m of the player's. They are the trains of
+`Session.traffic` and `Session.oncoming`, whether the game drives them or, in PCC mode, a real control
+centre does ([pcc-link.md](pcc-link.md#pcc-mode-a-real-control-centre)): nothing here knows the difference.
 
 - The body is a 14.6 m shell (`bodyLength`; cars are pitched at `TrainSpec.carLength`, 15 m), 2.40 m wide
   and 3.47 m above rail level. The hull below the side walls and the roof above them are swept from one

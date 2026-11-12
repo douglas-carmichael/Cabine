@@ -18,7 +18,7 @@ editing the project.
 | `App/` | The process entry point (`Launcher`), the SwiftUI `App`, `AppModel`, the menu bar, and the command-line tools ([developer tools](developer-tools.md)) |
 | `UI/` | SwiftUI views, and `GameMetalView`, the `MTKView` that hosts the Metal scene and reads input |
 | `Sim/Game.swift` | `Game`, the hub: owns the world, the cab, the crowd and the current service, turns input into control movements, steps the simulation and assembles each frame's `RenderScene` |
-| `Sim/` (the rest) | The simulation as value types: `Session` (one service run), `TrainBody`, `TrainSystems`, `CBTC` and `MovementAuthority`, `Signalling`, `Traffic`, `PCCLink`, `Rame` |
+| `Sim/` (the rest) | The simulation as value types: `Session` (one service run), `TrainBody`, `TrainSystems`, `CBTC` and `MovementAuthority`, `Signalling`, `Traffic`, `PCCLink`, `Rame`; and for PCC mode `Centre`, what a real control centre has told the cab, with `CentreClient`, the connection to it, and `PCCWire`, its messages |
 | `World/` | `Line` (the line as data), the builders that turn it into geometry, lights and signage, the other trains (`RollingStock`), and the people on the platforms and in those trains (`Crowd`, `Riders`, `FigureKit`) |
 | `Cab/` | The cab's model, controls, animation, artwork, instrument display and display pages |
 | `Engine/` | The Metal renderer, shaders, mesh builder, texture factory and maths |
@@ -31,7 +31,8 @@ The dependencies mostly run one way:
   definition of every buffer layout.
 - The simulation types in `Sim/` import only Foundation. They use the line data in `World/Line.swift`
   (`Line`, `Station`, `Direction`) and `SeededRandom` from `Engine/Math.swift`, and nothing that draws. This is
-  what lets the self-test and the page dump drive whole services without a window.
+  what lets the self-test and the page dump drive whole services without a window. `CentreClient` is not
+  one of them: it is a main-actor class, the one file in `Sim/` that imports Network, and `Game` owns it.
 - `World/` builds on `Engine/` and the line, and borrows three definitions from `Sim/`: `SignalAspect`,
   `SignalSpec` and `TrainSpec`. `Crowd` is the exception: every frame it reads the `Session` (who waits where,
   the trains at each platform, who is getting in and out) to move the people the driver sees. Nothing in the
@@ -45,8 +46,9 @@ The dependencies mostly run one way:
 
 1. `Launcher.main()` in [`App/CabineApp.swift`](../Cabine/App/CabineApp.swift) is the `@main` entry point.
    It line-buffers standard output and, if the arguments contain `--capture`, `--selftest`, `--pages`,
-   `--panels`, `--lines`, `--adverts` or `--make-icon`, runs `Headless.run` and exits with its status without
-   starting the UI ([developer tools](developer-tools.md)). Otherwise it calls `CabineApp.main()`.
+   `--panels`, `--lines`, `--adverts`, `--pcc-test` or `--make-icon`, runs `Headless.run` and exits with its
+   status without starting the UI ([developer tools](developer-tools.md)). Otherwise it calls
+   `CabineApp.main()`.
 2. `CabineApp` creates the `AppModel` as `@State`. Its initialiser registers the default of every setting
    (`SettingsKey.registerDefaults()`), reads the line, rule set and direction last used, and observes
    `UserDefaults.didChangeNotification`, so a change made in Settings applies at once.
@@ -71,14 +73,19 @@ Until a service starts, `Game` is in attract mode (`isAttract`): a session in th
 Standard rules stands at the line's first platform behind the start panel, the controls are inert and its
 messages and sounds are dropped. Choosing another line in the start panel calls `Game.load(line:)`, which
 replaces the line and the world and stands the idle session at the new line's first platform
-([lines](lines.md#choosing-a-line)). `Game.startRun(direction:difficulty:startStation:seed:prepare:)` replaces
-it with a new session (seeded from the clock unless a seed is given, and drawn again if the clock would give
-it the set of the fleet that worked the last service), empties the platforms of their people
+([lines](lines.md#choosing-a-line)). `Game.startRun(direction:difficulty:startStation:seed:prepare:)`
+replaces it with a new session (seeded from the clock unless a seed is given, and drawn again if the clock
+would give it the set of the fleet that worked the last service), empties the platforms of their people
 (`Crowd.reset`), resets the cab's controls and the view, and posts the first prompt; `endRun()` goes back to
 attract mode. The session is given `Game.incidents`, how often its link to the control centre goes wrong
-([pcc-link.md](pcc-link.md#faults)). With `prepare` the service begins with the train stabled: the service
-switch is at 0 and the reverser at neutral, and `Game.coach` tells the driver each step of putting it into
-service ([operations.md](operations.md#putting-a-train-into-service)).
+([pcc-link.md](pcc-link.md#faults)). In PCC mode, while `Game.centre` is set, the session is `supervised`:
+it begins with no train but its own, and the train is put in service with the real control centre
+(`CentreClient.join`), which `endRun()` takes it out of again
+([pcc-link.md](pcc-link.md#pcc-mode-a-real-control-centre)). The line itself is then the control centre's:
+between services `AppModel.followCentre` loads the one it is on, fetched from it when the game does not
+hold it ([lines.md](lines.md#a-line-in-a-control-centres-library)). With `prepare` the service begins with the
+train stabled: the service switch is at 0 and the reverser at neutral, and `Game.coach` tells the driver
+each step of putting it into service ([operations.md](operations.md#putting-a-train-into-service)).
 
 `AppPhase` moves from `.loading` to `.title`, then to `.driving`, which pauses to `.paused` and back. While
 driving, 2.2 s after the session reports `finished`, `AppModel.tick(dt:)` presents the summary (`.summary`).
@@ -100,10 +107,14 @@ more than 30 frames a second behind the panels. A frame does this, in order:
    - caps `dt` at 0.1 s and advances `time` and the frame counter;
    - applies held look and zoom actions, and eases the view towards its target, the lean of the driver's
      head included ([Looking at a display](#looking-at-a-display));
+   - in PCC mode, copies what the control centre has told the cab into the session (`Session.centre`) and
+     hands it the operator's orders (`Session.receive`);
    - unless paused, runs `stepSimulation` (below), moves the lever when the automatic driver has the train
      (`workLever`) and runs the coaching prompts (`coach`); before them, when `demonstratesPreparation` is
      set, it works the desk through the steps of putting a train into service by itself, which is for
      pictures and checks;
+   - in PCC mode, has the client tell the control centre of the train: where it is, what it is doing, and
+     what its driver has done with the radio (`CentreClient.update`);
    - moves the people on the platforms and in the other trains (`Crowd.update`), with a time step of zero
      while the game is paused: they hold still, but they are there;
    - updates the sway springs and the glance into curves (`updateCameraMotion`);
@@ -119,7 +130,8 @@ more than 30 frames a second behind the panels. A frame does this, in order:
    - every 0.25 s copies `session.systems` and `session.link` into the Train Systems window's model;
    - drops expired toasts.
 6. `AppModel.tick(dt:)` hands the frame's sound state to `SoundEngine.update(from:)` and runs the
-   end-of-service timer.
+   end-of-service timer; before them, in PCC mode and between services, it has the game load the control
+   centre's line when it is on another (`followCentre`).
 7. `Game.buildScene(dt:)` assembles a `RenderScene` (below).
 8. `Renderer.render(_:to:present:)` encodes the frame and presents the drawable.
 
@@ -181,6 +193,7 @@ not smear across the jump. The passes that follow are described in [rendering](r
 | `World` | `@MainActor` class | The line's chunks, and for those round the train their meshes, lights, textures and signal heads | `Game.buildScene` |
 | `Crowd` | `@MainActor` class, owned by `Game` | The people on the platforms of the stations round the train, platform by platform, the people inside the other trains near it (`Riders`), and the meshes they are drawn from | `Game.update`, `Game.buildScene` |
 | `Line` | Immutable `Sendable` class; replaced when another line is chosen | Its number and colour, alignment, stations, speed zones, substations | Almost everything |
+| `CentreClient` | `@MainActor` class, owned by `Game` in PCC mode | The connection to a real control centre, and `state`, a `Centre`: what it has told the cab | `Game.update`, which copies it into the session; the start panel, through `HUDModel.centre` |
 | `SoundEngine` | `@MainActor` class, owned by `AppModel` | The audio engine, the synthesiser, speech | `AppModel.tick` |
 
 Views take `AppModel` from the environment, and Observation tracks the properties each `body` reads. `Game` is
@@ -371,6 +384,8 @@ preference changes.
 | `showControlHints` | On | Settings ▸ General | Hints under the pointer, and the coaching prompts (`Game.coaching`) |
 | `digitalInstruments` | On | Settings ▸ General | The instrument display in the middle of the desk; off puts the three dials with needles in its place (`Cab.instruments`) |
 | `networkIncidents` | Occasional | Settings ▸ General | How often something goes wrong with the link to the control centre: None, Occasional or Frequent (`Game.incidents`); it applies from the next service |
+| `controlCentre` | Off | Settings ▸ General | PCC mode: the line, the other trains and the movement authority come from a real control centre (`Game.connect(to:)`); it applies from the next service ([pcc-link.md](pcc-link.md#pcc-mode-a-real-control-centre)) |
+| `controlCentreAddress` | `127.0.0.1:5289` | Settings ▸ General | Where that control centre is: a host name or an address, with its port if that is not 5289 |
 | `pauseInBackground` | On | Settings ▸ General | Pause when the window is hidden or the app inactive |
 | `cabSway` | On | Settings ▸ General | Off sets `Game.reduceMotion` |
 | `renderScale` | 0 (automatic) | Settings ▸ Graphics | Internal resolution: 50, 67, 75 or 100 %, or automatic |
@@ -387,9 +402,12 @@ the drawable's width and height kept between 0.5 and 1.
 
 ## Localisation
 
-- The development language is English, and every one of the 731 strings in
+- The development language is English, and every one of the 831 strings in
   [`Localizable.xcstrings`](../Cabine/Localizable.xcstrings) has a French translation. Xcode adds new strings
   to the catalog when it builds (`SWIFT_EMIT_LOC_STRINGS`); their French is written in the catalog editor.
+- [`InfoPlist.xcstrings`](../Cabine/InfoPlist.xcstrings) has the one string of the app's `Info.plist` that
+  macOS shows: why Cabine asks to reach the local network, which it does when PCC mode names a control
+  centre on another Mac (`NSLocalNetworkUsageDescription`; a control centre on the same Mac needs no leave).
 - Text is written in English in the code: SwiftUI literals, `LocalizedStringResource` for titles, prompts and
   penalty reasons, and `String(localized:)` where a `String` is needed. `Session` resolves its messages when it
   raises them (`say`, `penalise`), so toasts and the score sheet are in the language the app runs in.
@@ -438,4 +456,5 @@ the drawable's width and height kept between 0.5 and 1.
 | [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | `GameAction`, `HUDModel`, `SystemsModel`, `ViewState`, `SoundState`, `Game`: actions, pointer, looking at a display, the lever under the automatic driver, update, cab sync, HUD, scene, capture set-up |
 | [`World/Crowd.swift`](../Cabine/World/Crowd.swift), [`World/Riders.swift`](../Cabine/World/Riders.swift), [`World/People.swift`](../Cabine/World/People.swift) | The people on the platforms and in the other trains, updated and drawn by `Game` every frame ([the world](world.md#people)) |
 | [`Sim/PCCLink.swift`](../Cabine/Sim/PCCLink.swift) | The rame's link to the control centre and the driver's radio, stepped by `Session` ([the link](pcc-link.md)) |
+| [`Sim/Centre.swift`](../Cabine/Sim/Centre.swift), [`Sim/CentreClient.swift`](../Cabine/Sim/CentreClient.swift), [`Sim/PCCWire.swift`](../Cabine/Sim/PCCWire.swift) | PCC mode: what a real control centre has told the cab, the connection to it, and the messages of its wire ([the link](pcc-link.md#pcc-mode-a-real-control-centre)) |
 | [`Cab/CabDash.swift`](../Cabine/Cab/CabDash.swift) | The instrument display, filled by `Game.syncCabFromSession` ([train systems](train-systems.md#desk-instruments-and-lamps)) |

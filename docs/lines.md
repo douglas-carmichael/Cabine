@@ -219,6 +219,70 @@ sentence or two under the line picker.
 The line speed is 70 km/h everywhere, the MP 89 CC's top speed in service, though ligne 14 itself allows
 80 km/h.
 
+## A line in a control centre's library
+
+In PCC mode the line is the control centre's ([pcc-link.md](pcc-link.md#pcc-mode-a-real-control-centre)):
+cabinePCC keeps a library of lines, runs one of them, and hands it to every Cabine that does not hold it.
+A line of that library is a **package** of two things, and the game makes both.
+
+The **source** is the line as the game holds it: the very data file of a real line
+([above](#the-data-file)), stations, headings, levels, open stretches, speed limits and sources, as it
+stands. A control centre does not read it: it keeps it and hands it on, and a game that receives it builds
+the line from it with the code that builds its own (`Line.real`). Ligne 21 has no data file, being made in
+code, and so no source: its package says only that the line is one every Cabine has built in.
+
+The **description** is the line as a control centre runs it. `Line.described()` in
+[`Sim/PCCWire.swift`](../Cabine/Sim/PCCWire.swift) makes it, a `PCCWire.LineDescription`, of any line, real
+or Ligne 21. Nothing in it is new: it is the built `Line` read out, with the figures the game's own traffic
+is driven by, so that the control centre's trains stop where the game's would and drive as they do.
+
+| Field | Holds |
+| --- | --- |
+| `id`, `name` | "21", "Ligne 21" |
+| `rev` | The revision of the description: sixteen hexadecimal figures drawn from everything else in it (`Line.revision(of:)`), so that two descriptions that differ anywhere differ here. A control centre knows a line by its `id` and `rev`; the train's own link shows the first eight figures as the revision of its track data ([pcc-link.md](pcc-link.md#signing-in)) |
+| `lengthM` | `Line.length`: each track from buffer stop to buffer stop |
+| `colour`, `textColour`, `lineSpeedMS` | The roundel's colours, and the line speed |
+| `train` | The stock (`TrainSpec`, `AutoDriver`): 75 m, 70 km/h, 1.25 m/s² of acceleration and of service braking, 1.78 m/s² in emergency, the 0.60 m/s² the automatic driver comes down to a limit or a stop with, the 1.3 m/s it settles under a limit, 560 places |
+| `cbtc` | The moving block (`CBTC`): the 25 m margin, the 6 m an automatic driver stops short by, the 1 500 m an authority reaches at most, the 40 m a train needs ahead of it to leave a platform, and what a train's position may be out by: 1.5 m, 0.02 m more for each metre run since its last beacon, 8 m at most |
+| `dwell` | A station stop of the other trains (`Traffic`): doors open 17 to 27 s, 30 s at a terminus, 2.2 s to open and 2.4 s to close, 4.2 s before moving off |
+| `endBufferM` | 28: how far short of the end of the line a train stops before it turns back |
+| `stations` | Their names, in the forward order |
+| `tracks` | Two, track 1 for the forward direction and track 2 for the way back. Each has `stopsM`, where the nose rests at each station in that track's order of travel (`Line.stopPosition`); `zones`, the speed limits lower than the line's (`Line.zones(in:)`); and `beaconsM`, where a train sets its position right, which is where the lineside signals stand (`Line.makeSignals`) |
+
+Every distance in a track is a travel distance along that track from its buffer stops, to the millimetre:
+the `u` of a `Session` running that way.
+
+`Cabine --lines --export <directory>` writes the package of each line to `ligne-<id>.line.json`
+([developer-tools.md](developer-tools.md#lines)): `{"description": …, "format": 1, "source": …}`, the
+source being the data file byte for byte. That is how a line gets into a control centre's library: the six
+packages of cabinePCC's `Lines/` folder were written so. Ligne 21's is 3 kB, and the largest, ligne 14's,
+63 kB. With `--source <file>` it writes the package of a line that is not one of the game's own: any data
+file in the form of the game's ([above](#the-data-file)), from the importer or made by hand. A control
+centre given that package runs the line and hands it to every Cabine, which then has a line it was not
+shipped with.
+
+The description and the source go together, and the `rev` holds them to it. A game that is handed a
+package builds the line from the source and works out the description for itself; only if that has the
+package's `rev` is it the control centre's line (`LineCatalog.adopt`). A package made by another version of
+the game, whose alignment, signals or figures differ, is refused for what it is: another line.
+
+`LineCatalog` ([`World/LineCatalog.swift`](../Cabine/World/LineCatalog.swift)) holds the lines handed
+over beside the game's own:
+
+| | |
+| --- | --- |
+| `holds(_:)` | True when the game has this very line, `id` and `rev`: as its own, as one handed over, or kept on disk, from where it is then taken up |
+| `adopt(_:raw:)` | Builds a package's line, checks its `rev`, takes it into the catalogue under its `id` in place of the game's own of that `id`, and keeps the message on disk. It throws a `Refusal`: `notBuiltIn`, `unusable`, `otherRevision` |
+| `offered` | The lines that can be run now: the game's own and those handed over. The start panel's choices |
+| `revision(of:)` | The `rev` of a line as the game now builds it, worked out once |
+| `release()` | Gives back the game's own lines in place of all that were handed over: on leaving PCC mode |
+| `cache` | Where they are kept from one launch to the next: `~/Library/Application Support/Cabine/Lines` in the app, nowhere in the tools unless they are told |
+
+A package holds a real line's stations, its geometry and distances that come from OpenStreetMap, Île-de-
+France Mobilités and the IGN, so what is said under [Sources and licences](#sources-and-licences) goes with
+it wherever it is kept: in the library of a control centre, which says so beside its files and shows the
+credits to its operator, and on the machines it hands the line to.
+
 ## Choosing a line
 
 `AppModel.lineID` is the line of the next service, saved in `UserDefaults` as `line`. The start panel's Line
@@ -228,6 +292,13 @@ calls `Game.load(line:)`. That lets go of the old line's world (`World.dispose()
 (`RollingStock.show(_:)`) and returns to the idle scene at the new line's first station. Because the world
 builds only the stretch round the train ([world.md](world.md#chunks)), this takes a few hundredths of a
 second whatever the length of the line.
+
+In PCC mode the choice is not the player's ([above](#a-line-in-a-control-centres-library)). The picker is
+disabled (`AppModel.lineIsTheCentres`), and between services `AppModel.followCentre` loads the line the
+control centre is on, one it may just have handed over: `Game.load(line:again:)` builds it even when it
+bears the id of the line already loaded, and tells the control centre that the game now holds it
+(`CentreClient.use(_:)`). The saved choice is left alone, and is the line the game goes back to when the
+mode is turned off.
 
 The command-line tools take `--line <id>` ([developer-tools.md](developer-tools.md)).
 
@@ -261,4 +332,5 @@ longer fit ([world.md](world.md#changing-it)).
 | [`World/Line.swift`](../Cabine/World/Line.swift) | `Line`, `Line.ligne21()`, speed zones and their merging, substations, `Direction` |
 | [`App/AppModel.swift`](../Cabine/App/AppModel.swift) | `lineID`, `lineSummary`, `selectLine(_:)` |
 | [`Sim/Game.swift`](../Cabine/Sim/Game.swift) | `Game.load(line:)` |
+| [`Sim/PCCWire.swift`](../Cabine/Sim/PCCWire.swift) | `Line.described()` and `Line.revision(of:)`: the line as a control centre runs it; `LinePackage`: a line as a control centre hands it over |
 | [`UI/Panels.swift`](../Cabine/UI/Panels.swift) | The Line picker in the start panel |

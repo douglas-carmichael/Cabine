@@ -103,6 +103,18 @@ stabled at the platform, dark. You wake it with the service switch, close its li
 air, test its brakes and its vigilance device, call the control centre and open the doors, each step told as
 you come to it.
 
+As it comes, the game is its own control centre. In **PCC mode** (Settings ▸ General) it takes its line, the
+other trains of that line and its movement authority from a real one on the network: cabinePCC, a control
+room of its own for Cabine cabs, with a windowless form for a machine without a screen. Start it, give
+Cabine its address (`127.0.0.1` when it is on the same Mac), and start a service. It keeps the lines and
+hands the game the one it is running, so the line is no longer yours to choose. It drives the automatic
+trains, so a driver alone on the line still has trains ahead and coming the other way; another Cabine's
+train is among them, where its driver has taken it. It keeps every train apart in moving block, and its
+operator can hold your train, brake it, write to you and ring you. The RÉSEAU page shows the connection to
+it and what is wrong with it, if anything is. If it stops answering, your train loses its movement
+authority, as it does when the radio fails ([The link to the control
+centre](docs/pcc-link.md#pcc-mode-a-real-control-centre)).
+
 ## The lines
 
 Choose the line in the start panel, then the direction, the station to start from and the rules.
@@ -181,16 +193,18 @@ which. How automatic driving is shared between the train and its driver follows 
 GoA2 and GoA4 lines. [Train systems](docs/train-systems.md) goes through the model in detail.
 
 The rame keeps a radio link to the line's control centre, the PCC, and its movement authority comes by it.
-Three pages of the service display show the link: RÉSEAU, with its two radios and the access points they
-are on, the addresses at each end and every flow of messages with what the last one said; DIAG, with how
-the train signed in to the network and how many messages got through; MSG, with what the driver and the
-centre have said. The radio is modelled on a published report, ETSI TR 103 580 (2019), which describes the
-5.9 GHz radio of the CBTC systems installed on RATP lines, and the moving block on published descriptions of
-CBTC; keeping the lineside signals and cancelling them, each behind a lit cross, is borrowed from how
-signals are cancelled under SACEM on RER A. Where the access points stand, the addresses, the steps of
-signing in, the faults, the margins and braking rates, and everything said on the radio are made up: none of
-it is the RATP's. The control centre is
-simulated inside the game ([The link to the control centre](docs/pcc-link.md),
+Three pages of the service display show the link: RÉSEAU, with its two radios and the access points they are
+on, the addresses at each end and every flow of messages with what the last one said; DIAG, with how the
+train signed in to the network and how many messages got through; MSG, with what the driver and the centre
+have said. While the train signs in, RÉSEAU lists the thirteen steps of it, from the radios' scan of the
+band to the zone controller placing the train on the line, each with what it settled; in PCC mode it
+shows the connection to the real control centre and its alarms. The radio is modelled
+on a published report, ETSI TR 103 580 (2019), which describes the 5.9 GHz radio of the CBTC systems
+installed on RATP lines, and the moving block on published descriptions of CBTC; keeping the lineside
+signals and cancelling them, each behind a lit cross, is borrowed from how signals are cancelled under SACEM
+on RER A. Where the access points stand, the addresses, the steps of signing in, the faults, the margins and
+braking rates, and everything said on the radio are made up: none of it is the RATP's. The control centre is
+simulated inside the game, unless PCC mode is on ([The link to the control centre](docs/pcc-link.md),
 [Operations](docs/operations.md#signalling)).
 
 ## What is in the box
@@ -219,13 +233,15 @@ simulated inside the game ([The link to the control centre](docs/pcc-link.md),
   and guide bars. Only the stretch round the train is built at any moment, so a long line costs no more than
   a short one.
 - **Operation**: CBTC in moving block, with a movement authority that comes by radio, braking curves to the
-  end of it and fixed-block three-aspect lineside signals to fall back on; a radio link to the control centre
-  that the train signs in to step by step and that can go wrong; a voice radio with calls, coded reports and
-  written instructions; other trains ahead and on the opposite track; permanent speed restrictions with
-  lineside boards, door interlocks, passengers counted car by car and platforms that fill between trains, a
-  timetable built from reference runs, speed supervision, signal protection on the signals, vigilance
-  device, a train that can be put into service step by step, and two levels of automatic driving (PA and
-  CA), under which the controller moves by itself, in silence, to the notch the train is asking for.
+  end of it and fixed-block three-aspect lineside signals to fall back on; a radio link to the control
+  centre that the train signs in to step by step and that can go wrong, with the control centre played by
+  the game or, in PCC mode, a real one on the network that runs the other trains; a voice radio with calls,
+  coded reports and written instructions; other trains ahead and on the opposite track; permanent speed
+  restrictions with lineside boards, door interlocks, passengers counted car by car and platforms that fill
+  between trains, a timetable built from reference runs, speed supervision, signal protection on the
+  signals, vigilance device, a train that can be put into service step by step, and two levels of automatic
+  driving (PA and CA), under which the controller moves by itself, in silence, to the notch the train is
+  asking for.
 - **Rendering**: forward HDR pipeline with 4× MSAA, GGX shading, analytic tube and spot lights, light entering
   the cab only through its windows, a shadow-mapped cab lamp, screen-space ambient occlusion in the cab,
   camera motion blur, bloom, eye adaptation and ACES tone mapping. MetalFX upscales when rendering below the
@@ -258,7 +274,7 @@ The [docs](docs/README.md) folder explains how Cabine works and how to change it
 - [Rendering](docs/rendering.md): the Metal pipeline, lighting, post-processing, procedural textures and meshes
 - [The world](docs/world.md): a line as data, the alignment, tunnels, stations, lineside, the people on the platforms, rolling stock, the cab model
 - [Train systems](docs/train-systems.md): the MP 89 CC model, its figures and sources, the instruments, displays and windows
-- [The link to the control centre](docs/pcc-link.md): the radio link and its faults, the driver's radio, what is published and what is made up
+- [The link to the control centre](docs/pcc-link.md): the radio link, how the train signs in and what goes wrong, the driver's radio, PCC mode with a real control centre, what is published and what is made up
 - [Operations](docs/operations.md): dynamics, moving-block signalling, traffic, supervision, doors, passengers, driving modes, scoring
 - [Sound](docs/audio.md): the synthesiser, its voices, station announcements
 - [Developer tools](docs/developer-tools.md): the command-line modes in full
@@ -277,7 +293,7 @@ Cabine/
             display pages
   Sim/      train physics, the technical model of the rame, moving-block signalling and the lineside signals,
             traffic, the service session (rules, passengers, timetable, scoring), the link to the control
-            centre and the radio, game glue
+            centre and the radio, the connection to a real control centre (PCC mode), game glue
   Audio/    synthesiser and audio engine
   Lines/    one data file for each real line
 Tools/      import_lines.py, which builds those files from open data; window_shot.sh, for screenshots
@@ -298,12 +314,18 @@ APP=build/DerivedData/Build/Products/Release/Cabine.app/Contents/MacOS/Cabine
 # drives a service by hand, runs a service each way and the automatic driver alone on every real line,
 # watches the controller follow the automatic driver without a click and the prompts follow the CONDUITE
 # selector, the desk of a stabled train, the people of a platform through a station stop and those inside
-# another train, builds every line's world from end to end, and puts the start panel through every line.
+# another train, builds every line's world from end to end, puts the start panel through every line, and
+# runs PCC mode against a control centre that the test plays itself.
 # --line runs it all on one line instead of Ligne 21
 $APP --selftest [--line 4]
 
-# Describe every line: stations, distances, levels, curves, limits
+# Describe every line: stations, distances, levels, curves, limits; or write each as a control centre keeps
+# it in its library
 $APP --lines [--line 4] [--verbose]
+$APP --lines --export <directory> [--source <line file>]
+
+# Run a service in PCC mode against a real control centre (cabinePCC), on the line it is on
+$APP --pcc-test [--pcc 127.0.0.1:5289] [--line 4] [--dir reverse] [--station 8] [--mode 1|2] [--stops 2] [--verbose]
 
 # Render a frame offscreen to a PNG
 $APP --capture shot.png --station 3 --offset -60 --size 1920x1080 [--yaw 40 --pitch -10 --fov 50]
