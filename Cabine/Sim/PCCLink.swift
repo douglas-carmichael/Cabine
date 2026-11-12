@@ -43,6 +43,15 @@
 //  The servers the train is shown reaching (authentication, time, maintenance) are plausible company for a
 //  zone controller and a supervision, no more.
 //
+//  Signing in is told in thirteen steps (`Step`), from the radios' first listening to the train's being
+//  placed on the line by its zone controller, and the first movement authority that follows. Beyond the
+//  three mechanisms above, the steps are what any network of this kind does before it can carry anything:
+//  the radios scan the band and fall in with a cell, the router is given its address and learns its routes,
+//  the clock is set (a message is judged by its time stamp, so the two ends must agree on the time), the
+//  train and its zone controller check that they hold the same revision of the track data, the supervision
+//  registers the train and sends the picture of the traffic. The names on the pages (EAP-TLS, IKEv2) are
+//  those of the standard ways of doing these things; nothing says they are the RATP's.
+//
 //  Things go wrong with such a link, and `Fault` lists those the game plays: an access point out of
 //  service, interference, a zone controller handing over to its standby, the supervision not answering, the
 //  tunnel's keys failing to renew, a whole cell falling silent. What follows from each is what the published
@@ -67,6 +76,11 @@
 //  The wayside is simulated: `step` plays both ends from what the session knows. What the train takes
 //  from the link is its movement authority (`authority`): the last the zone controller sent that got
 //  through, while it is still being renewed. The train runs on that. Everything else is shown, not obeyed.
+//
+//  In PCC mode (Centre.swift) the wayside's side of that is a real control centre's, reached over a real
+//  network: the movement authority is the one it sends, and four steps of signing in wait for its own
+//  answers (`Reach`). The radio between the train and the wayside is still this model's: what the control
+//  centre says has to get through it like anything else.
 //
 
 import Foundation
@@ -108,8 +122,11 @@ struct PCCLink: Sendable {
         var departure = 0.0
         /// Seconds late (+) or early.
         var deviation = 0.0
-        /// The train is kept at a platform by its starting signal.
+        /// The train is kept at a platform by its starting signal, or by the end of its movement authority;
+        /// and whether that is by an order of the control centre's operator, where it is otherwise for
+        /// its distance from the train ahead.
         var held = false
+        var heldByOrder = false
         /// The other trains on the line, as the supervision knows them.
         var others: [Neighbour] = []
         /// What the driver does with the radio on this step: presses the call key, the key that
@@ -125,6 +142,147 @@ struct PCCLink: Sendable {
         var braked: String?
         /// True when what braked the train was the loss of its movement authority: the centre knows of that.
         var brakedByLink = false
+        /// How things stand with a real control centre, when the game is connected to one (Centre.swift);
+        /// nil when the wayside is the game's own.
+        var centre: Reach?
+    }
+
+    /// A real control centre, as far as the link is concerned: whether it answers, whether it runs this
+    /// train's line, whether it has the train in service, and whether it has sent the picture of the traffic;
+    /// and the connection to it as it stands, for the page that shows it.
+    struct Reach: Sendable, Equatable {
+        var connected = false
+        var onLine = false
+        var inService = false
+        var pictured = false
+        var name = ""
+        /// The line it is running, when that is not this train's.
+        var otherLine: String?
+        /// Where it is, as the player gave it.
+        var address = ""
+        /// The line it is on, by name; why this game cannot have that line, when it cannot; and whether the
+        /// line is on its way.
+        var line: String?
+        var lineTrouble: Centre.LineTrouble?
+        var fetchingLine = false
+        /// The state of its line (`normal`, `stopped`, `emergency`), and how many trains it has on it and how
+        /// many of them are cabs.
+        var mode = ""
+        var rames = 0
+        var cabs = 0
+        /// Seconds: the round trip of the cab's last health request, since anything was heard, since the
+        /// last picture of the traffic and since the last movement authority.
+        var roundTrip: Double?
+        var silence = 0.0
+        var pictureAge = Double.infinity
+        var authorityAge = Double.infinity
+        /// Lines sent and received, and how many times the connection has been opened.
+        var sent = 0
+        var received = 0
+        var connections = 0
+        /// It has said it is closing; its operator's emergency brake is on this train.
+        var closing = false
+        var braked = false
+    }
+
+    /// One thing wrong between the train and a real control centre, as the RÉSEAU page lists it.
+    struct CentreAlarm: Sendable, Equatable {
+        enum Kind: Sendable, Equatable {
+            /// Not answering, for so many seconds.
+            case unreachable(Double)
+            case closing
+            case emergencyStop
+            case braked
+            case lineRefused
+            case lineUnusable
+            case lineUnknown
+            case lineOtherRevision
+            case authorityExpired
+            case lineOutOfService
+            /// It is on another line than the game holds, by name; true while that line is being fetched.
+            case otherLine(String, fetching: Bool)
+            case noLine
+            case notRegistered
+            /// The movement authority has not been renewed for so many seconds.
+            case authorityStale(Double)
+            case pictureStale
+            /// An answer takes so many seconds.
+            case slow(Double)
+            case held
+            case call
+            case message
+        }
+
+        var kind: Kind
+        /// An alarm, in red; otherwise a caution, in amber.
+        var alarm: Bool
+
+        /// As the cab's display words it.
+        var text: String {
+            switch kind {
+            case let .unreachable(seconds): "PCC INJOIGNABLE DEPUIS " + PCCLink.span(seconds)
+            case .closing: "LE PCC FERME LA LIGNE"
+            case .emergencyStop: "ARRÊT GÉNÉRAL DE LA LIGNE"
+            case .braked: "FREINAGE D'URGENCE COMMANDÉ PAR LE PCC"
+            case .lineRefused: "LIGNE DU PCC NON TRANSMISE"
+            case .lineUnusable: "LIGNE DU PCC INEXPLOITABLE"
+            case .lineUnknown: "LIGNE DU PCC INCONNUE DE CETTE RAME"
+            case .lineOtherRevision: "AUTRE RÉVISION DE LA LIGNE AU PCC"
+            case .authorityExpired: "AUTORISATION DE MOUVEMENT EXPIRÉE"
+            case .lineOutOfService: "LIGNE HORS SERVICE AU PCC"
+            case let .otherLine(name, fetching): (fetching ? "RÉCEPTION DE " : "LE PCC EXPLOITE ") + name.uppercased()
+            case .noLine: "LE PCC N'EXPLOITE AUCUNE LIGNE"
+            case .notRegistered: "RAME NON INSCRITE AU PCC"
+            case let .authorityStale(seconds): "AUTORISATION NON RENOUVELÉE DEPUIS " + PCCLink.span(seconds)
+            case .pictureStale: "IMAGE DU TRAFIC PÉRIMÉE"
+            case let .slow(seconds): "ALLER-RETOUR ÉLEVÉ : " + String(Int((seconds * 1000).rounded())) + " ms"
+            case .held: "RETENUE À QUAI SUR ORDRE DU PCC"
+            case .call: "APPEL DU PCC"
+            case .message: "MESSAGE DU PCC À ACQUITTER"
+            }
+        }
+    }
+
+    /// What is wrong between the train and its real control centre at this moment, the alarms first. Empty
+    /// when all is well, and when the wayside is the game's own.
+    var centreAlarms: [CentreAlarm] {
+        guard let centre else { return [] }
+        var alarms: [CentreAlarm] = []
+        func raise(_ kind: CentreAlarm.Kind, alarm: Bool = true) { alarms.append(CentreAlarm(kind: kind, alarm: alarm)) }
+        if !centre.connected {
+            raise(.unreachable(centre.silence))
+        } else {
+            if centre.closing { raise(.closing) }
+            if centre.mode == "emergency" { raise(.emergencyStop) }
+            if centre.braked { raise(.braked) }
+            switch centre.lineTrouble {
+            case .refused?: raise(.lineRefused)
+            case .unusable?: raise(.lineUnusable)
+            case .notBuiltIn?: raise(.lineUnknown)
+            case .otherRevision?: raise(.lineOtherRevision)
+            case nil: break
+            }
+        }
+        if state == .established || state == .degraded, !hasAuthority { raise(.authorityExpired) }
+        guard centre.connected else { return alarms }
+        if centre.mode == "stopped", centre.line != nil { raise(.lineOutOfService, alarm: false) }
+        if centre.lineTrouble == nil, !centre.onLine {
+            if let other = centre.otherLine {
+                raise(.otherLine(other, fetching: centre.fetchingLine), alarm: false)
+            } else if centre.line == nil {
+                raise(.noLine, alarm: false)
+            }
+        }
+        if centre.onLine, !centre.inService { raise(.notRegistered, alarm: false) }
+        if centre.inService {
+            if centre.authorityAge > Centre.fresh, centre.authorityAge.isFinite { raise(.authorityStale(centre.authorityAge), alarm: false) }
+            if centre.pictureAge > Centre.fresh, centre.pictureAge.isFinite { raise(.pictureStale, alarm: false) }
+        }
+        if let roundTrip = centre.roundTrip, roundTrip > 0.25 { raise(.slow(roundTrip), alarm: false) }
+        if heldByOrder { raise(.held, alarm: false) }
+        if voice == .ringing { raise(.call, alarm: false) }
+        if unacknowledged > 0 { raise(.message, alarm: false) }
+        return alarms
     }
 
     /// Another train on the line.
@@ -152,50 +310,113 @@ struct PCCLink: Sendable {
 
     /// The steps of signing in, in order: each must succeed before the next begins.
     enum Step: Int, CaseIterable, Sendable {
-        /// A cell is heard: the radio falls in with its cycle and is given a slot.
+        /// The radios listen on each channel of the band in turn, and choose the cell they hear best.
+        case scan
+        /// The radio falls in with that cell's cycle and is given a slot in it.
         case radio
         /// The train proves who it is to the authentication server (IEEE 802.1X).
         case authentication
         /// Its equipment is admitted to the network and put in the part kept for signalling.
         case admission
-        /// The train's router takes its address and its routes, by both radios.
+        /// The train's router is given its address.
+        case addressing
+        /// It learns its routes, by each radio that hears, and reaches its gateway.
         case routing
+        /// Its clock is set by the time server: every message is stamped, and judged by its stamp.
+        case time
         /// An encrypted tunnel is opened to the gateway at the wayside.
         case tunnel
         /// The zone controller and the train identify each other and open a session.
         case zone
+        /// The two compare the track data each holds, which must be of one revision.
+        case database
         /// The supervision at the PCC registers the train and sends its mission.
         case supervision
         /// The supervision sends the picture of the traffic: the other trains on the line.
         case discovery
+        /// The zone controller places the train on the line: from here on it can be given an authority.
+        case localisation
+
+        /// The steps go in eight stages: those of a stage share its clock, and the last of them ends it.
+        /// Seconds into its stage at which the step is done.
+        var mark: Double {
+            switch self {
+            case .scan: 0.25
+            case .radio: 0.5
+            case .authentication: 1.2
+            case .admission: 0.4
+            case .addressing: 0.7
+            case .routing: 0.3
+            case .time: 0.5
+            case .tunnel: 0.9
+            case .zone: 0.45
+            case .database: 0.8
+            case .supervision: 0.7
+            case .discovery: 0.55
+            case .localisation: 0.9
+            }
+        }
+
+        /// True for the last step of its stage.
+        var endsStage: Bool {
+            switch self {
+            case .scan, .admission, .routing, .zone, .discovery: false
+            default: true
+            }
+        }
 
         /// Seconds it takes.
         var duration: Double {
-            switch self {
-            case .radio: 0.5
-            case .authentication: 1.2
-            case .admission: 0.7
-            case .routing: 0.5
-            case .tunnel: 0.9
-            case .zone: 0.8
-            case .supervision: 0.7
-            case .discovery: 0.9
-            }
+            guard rawValue > 0, let before = Step(rawValue: rawValue - 1), !before.endsStage else { return mark }
+            return mark - before.mark
         }
+    }
+
+    /// Signing in as it went, for the record: when each step was done, and what it settled, as things
+    /// stood then.
+    struct Startup: Sendable, Equatable {
+        /// Seconds from the moment the radios began to listen to the end of each step done so far, in order.
+        var times: [Double] = []
+        /// When the first movement authority reached the train, on the same clock; nil until it has.
+        var authority: Double?
+        /// The access point heard best, the level it was heard at, dBm, and its cell.
+        var accessPoint = 0
+        var level = 0.0
+        var cell = 0
+        var slot = 0
+        /// How many radios carried the link, and whether the front one was sending.
+        var paths = 0
+        var byFront = true
+        /// Milliseconds the train's clock was out by before it was set.
+        var offset = 0
+        var zone = 0
+        /// The other trains in the first picture of the traffic.
+        var rames = 0
+        /// Where the zone controller placed the train, m, and what that may be out by, m.
+        var chainage = 0.0
+        var uncertainty = 0.0
     }
 
     /// Something worth a line in the train's journal: a step of signing in, or what has happened to the
     /// link since.
     enum Event: Sendable, Equatable {
+        case scanning
         case cellHeard(accessPoint: Int)
+        case synchronised(slot: Int)
         case authenticating
         case authenticated
         case admitted(network: Int)
+        case addressed
         case routed(paths: Int)
+        case clockSet(offset: Int)
         case tunnelOpened
         case zoneSession(zone: Int)
+        case databaseChecked
         case registered
         case discovered(rames: Int)
+        case localised
+        /// The first movement authority has reached the train: it is under CBTC.
+        case authorityGranted
         case zoneTransfer(from: Int, to: Int)
         case reauthenticated
         case keysRenewed
@@ -206,6 +427,9 @@ struct PCCLink: Sendable {
         /// The movement authority was not renewed in time, and has since been.
         case authorityExpired
         case authorityRenewed
+        /// A real control centre has stopped answering, and answers again.
+        case centreSilent
+        case centreBack
         /// The control centre calls the driver, and says something, by voice or in writing.
         case ringing
         case said(Word, spoken: Bool)
@@ -415,6 +639,7 @@ struct PCCLink: Sendable {
         case linkBackNormalRunning
         case trackOccupiedWait
         case heldForSpacing
+        case heldByOrder
         case departAt(String)
         case helpSent(String)
         case withdrawAtTerminus
@@ -422,6 +647,9 @@ struct PCCLink: Sendable {
         case youAskedForCall
         case emergencyReceived
         case callBack
+        /// The operator of a real control centre rings the driver, and writes to the driver.
+        case reportIn
+        case operatorSays(String)
 
         /// As the centre words it.
         var text: String {
@@ -437,6 +665,7 @@ struct PCCLink: Sendable {
             case .linkBackNormalRunning: "LIAISON CBTC RÉTABLIE · REPRISE DE LA MARCHE NORMALE"
             case .trackOccupiedWait: "VOIE OCCUPÉE EN AVAL · PATIENTEZ"
             case .heldForSpacing: "RETENUE À QUAI · ESPACEMENT AVEC LA RAME EN AVAL"
+            case .heldByOrder: "RETENUE À QUAI · ORDRE DU PCC"
             case let .departAt(time): "DÉPART À \(time)"
             case let .helpSent(station): "SECOURS DEMANDÉS À \(station.uppercased()) · POURSUIVEZ JUSQU'À LA STATION"
             case .withdrawAtTerminus: "REÇU · POURSUIVEZ · RAME RETIRÉE AU TERMINUS"
@@ -444,13 +673,15 @@ struct PCCLink: Sendable {
             case .youAskedForCall: "VOUS AVEZ DEMANDÉ UN APPEL. J'ÉCOUTE."
             case .emergencyReceived: "APPEL D'URGENCE REÇU. RESTEZ À L'ÉCOUTE."
             case .callBack: "APPEL SANS RÉPONSE · RAPPELEZ LE PCC"
+            case .reportIn: "ICI LE PCC. RENDEZ COMPTE DE VOTRE SITUATION."
+            case let .operatorSays(text): text
             }
         }
 
         /// True for a written instruction the driver must acknowledge.
         var needsAcknowledgement: Bool {
             switch self {
-            case .linkBackNormalRunning, .helpSent, .withdrawAtTerminus, .callBack: true
+            case .linkBackNormalRunning, .helpSent, .withdrawAtTerminus, .callBack, .operatorSays: true
             default: false
             }
         }
@@ -476,6 +707,14 @@ struct PCCLink: Sendable {
     /// The step of signing in that is in hand; nil before a cell is heard and once the link is established.
     private(set) var step: Step?
     private(set) var access = Access()
+    /// How the train signed in, step by step: kept once it is on the network.
+    private(set) var startup = Startup()
+    /// Seconds since the train came on to the network; nil until it has.
+    private(set) var sinceSignIn: Double?
+    /// The real control centre the game is connected to, as last told; nil when the wayside is the game's own.
+    private(set) var centre: Reach?
+    /// Seconds a step of signing in has waited on that control centre beyond its own time.
+    private(set) var waited = 0.0
     private(set) var counters = Counters()
     /// The other trains on the line, nearest first, once the supervision has sent them.
     private(set) var others: [Neighbour] = []
@@ -553,17 +792,25 @@ struct PCCLink: Sendable {
     static let keyPeriod = 900.0
     /// A movement authority not renewed within this many seconds is no authority at all (the game's figure).
     static let authorityTimeout = 3.0
+    /// Seconds the RÉSEAU page keeps the list of the steps of signing in once the train is on the network.
+    static let startupShown = 4.0
 
     /// Travel distances at which the train passes into the next cell, and into the next zone.
     private let cellEdges: [Double]
     private let zoneEdges: [Double]
     private let lineOctet: Int
     private let rame: Int
+    /// The revision of the track data the train carries, as it is shown: eight figures of the line's own.
+    let database: String
 
     private var elapsed = 0.0
     private var entries = 0
     private var radioClock = 1.0
     private var stepClock = 0.0
+    /// When the radios began to listen, on `elapsed`, and how much of the step in hand has been told.
+    private var began = 0.0
+    private var narrated = 0
+    private var granted = false
     private var pictureClock = 0.0
     private var faultLeft = 0.0
     private var nextFault = 0.0
@@ -577,6 +824,8 @@ struct PCCLink: Sendable {
     /// Written answers on their way: when each is due, and what it says.
     private var replies: [(due: Double, word: Word)] = []
     private var wasHeld = false
+    /// True while the train is kept at a platform by an order of a real control centre's operator.
+    private(set) var heldByOrder = false
     private var wasBraked = false
     private var asking = false
     private var authorityLost = 0.0
@@ -604,7 +853,8 @@ struct PCCLink: Sendable {
     ///   - stops: travel distance of each station's stopping point, in the order of travel.
     ///   - line: the figure of the line.
     ///   - rame: the number of the set.
-    init(stops: [Double], line: String, rame: Int, seed: UInt64) {
+    ///   - revision: the revision of the line's track data (`Line.revision(of:)`).
+    init(stops: [Double], line: String, rame: Int, seed: UInt64, revision: String = "") {
         // A cell covers two inter-stations and a zone five: both change half-way between two stations.
         func edges(every count: Int) -> [Double] {
             stride(from: count, to: stops.count, by: count).map { (stops[$0 - 1] + stops[$0]) / 2 }
@@ -613,6 +863,7 @@ struct PCCLink: Sendable {
         zoneEdges = edges(every: 5)
         lineOctet = Int(line) ?? 21
         self.rame = rame
+        database = String(revision.prefix(8)).uppercased()
         address = "10.\(lineOctet).\(rame).1"
         pccAddress = "10.\(lineOctet).250.10"
         pccName = "PCC LIGNE \(line)"
@@ -638,6 +889,21 @@ struct PCCLink: Sendable {
     var alert: (text: String, alarm: Bool)? {
         if state == .lost { return ("LIAISON RADIO PERDUE · CONDUITE SUR SIGNAUX", true) }
         if state == .searching && elapsed > 6 { return ("AUCUNE CELLULE ENTENDUE · RAME HORS RÉSEAU", true) }
+        // A real control centre that does not answer, or that is running another line: the train cannot be
+        // given a movement authority.
+        if let centre {
+            if !centre.connected, state != .signingIn || waited > 2 {
+                return (state == .signingIn ? "PCC INJOIGNABLE · RAME SUR SIGNAUX" : "PCC INJOIGNABLE · CONDUITE SUR SIGNAUX", true)
+            }
+            if centre.connected, !centre.onLine, let other = centre.otherLine, waited > 2 || state != .signingIn {
+                return ("LE PCC EXPLOITE \(other.uppercased()) · RAME SUR SIGNAUX", true)
+            }
+            // It is there, and has not taken up the line or the train for some other reason of its own.
+            if centre.connected, state == .signingIn, waited > 2 {
+                if !centre.onLine { return ("LE PCC N'EXPLOITE PAS CETTE LIGNE · RAME SUR SIGNAUX", true) }
+                if !centre.inService { return ("LE PCC N'A PAS INSCRIT LA RAME · RAME SUR SIGNAUX", true) }
+            }
+        }
         if hadAuthority || state == .established || state == .degraded {
             if !hasAuthority { return ("AUTORISATION DE MOUVEMENT EXPIRÉE · CONDUITE SUR SIGNAUX", true) }
         }
@@ -651,7 +917,7 @@ struct PCCLink: Sendable {
         }
     }
 
-    /// How many of the steps of signing in are done, 0…8.
+    /// How many of the steps of signing in are done, from none to all thirteen.
     var stepsDone: Int {
         if let step { return step.rawValue }
         return state == .searching ? 0 : Step.allCases.count
@@ -667,7 +933,8 @@ struct PCCLink: Sendable {
         case .gateway: reached = access.tunnelled
         case .zoneController: reached = stepsDone > Step.zone.rawValue && fault != .zoneController && fault != .tunnel
         case .supervision: reached = stepsDone > Step.supervision.rawValue && fault != .supervision && fault != .tunnel
-        case .time, .maintenance: reached = isUp && fault != .supervision && fault != .tunnel
+        case .time: reached = stepsDone > Step.time.rawValue && fault != .supervision && fault != .tunnel
+        case .maintenance: reached = isUp && fault != .supervision && fault != .tunnel
         }
         guard reached else { return nil }
         // The gateway is the nearest, at the head of the tunnel; the servers at the PCC are furthest.
@@ -732,6 +999,14 @@ struct PCCLink: Sendable {
         let dt = x.dt
         guard dt > 0, !asleep else { return }
         elapsed += dt
+        if let before = centre, let now = x.centre, before.connected != now.connected, state != .searching, state != .signingIn {
+            if now.connected {
+                report(.centreBack, "PCC DE NOUVEAU JOINT · SESSIONS REPRISES", weight: .notable, clock: x.clock)
+            } else {
+                report(.centreSilent, "PCC INJOIGNABLE · PLUS D'AUTORISATION DE MOUVEMENT", weight: .alarm, clock: x.clock)
+            }
+        }
+        centre = x.centre
 
         // The radios, a few times a second: which access point each is on and how well it hears it.
         radioClock += dt
@@ -760,13 +1035,15 @@ struct PCCLink: Sendable {
         case .searching:
             if best > PCCLink.sensitivity {
                 state = .signingIn
-                step = .radio
+                step = .scan
                 stepClock = 0
+                narrated = 0
+                began = elapsed
+                startup = Startup()
                 cell = nowCell
                 zone = nowZone
-                let heard = front.attached && front.level >= rear.level ? front : rear
-                report(.cellHeard(accessPoint: heard.accessPoint),
-                       String(format: "BORNE %03d ENTENDUE · %@ dBm · SYNCHRONISATION", heard.accessPoint, PCCLink.decimal(heard.level, 0)), clock: x.clock)
+                report(.scanning, "BALAYAGE DES \(PCCLink.channels.count) CANAUX · \(PCCLink.megahertz(PCCLink.channels[0])) À \(PCCLink.megahertz(PCCLink.channels[PCCLink.channels.count - 1])) MHz",
+                       clock: x.clock)
             }
         case .signingIn:
             if best <= PCCLink.sensitivity {
@@ -774,6 +1051,7 @@ struct PCCLink: Sendable {
                 state = .searching
                 step = nil
                 access = Access()
+                startup = Startup()
             } else {
                 signIn(x)
             }
@@ -813,6 +1091,7 @@ struct PCCLink: Sendable {
         loss += (losing - loss) * damp(1.5, dt)
         // The movement authority grows old until the next one comes.
         authorityAge += dt
+        if let since = sinceSignIn { sinceSignIn = since + dt }
         converse(x)
         if !isUp {
             latency = 0
@@ -844,6 +1123,19 @@ struct PCCLink: Sendable {
         events.append(.said(word, spoken: false))
     }
 
+    /// Words from the operator of a real control centre, in writing: an instruction for the driver to acknowledge.
+    mutating func write(operator text: String, clock: Double) {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !words.isEmpty else { return }
+        write(.operatorSays(String(words.prefix(120))), clock: clock)
+        note("MESSAGE ÉCRIT DU PCC", uplink: false, weight: .notable, clock: clock)
+    }
+
+    /// The operator of a real control centre rings the driver, to hear how things stand.
+    mutating func ringFromOperator(clock: Double) {
+        ring([.centre(.reportIn, "\(me), ")], clock: clock)
+    }
+
     /// The centre calls the driver: the radio rings until the call is taken.
     private mutating func ring(_ lines: [Line], clock: Double) {
         guard voice == .standby else { return }
@@ -872,7 +1164,7 @@ struct PCCLink: Sendable {
             return [.driver("ARRÊTÉ \(place)."), .centre(.trackOccupiedWait)]
         }
         if x.held {
-            return [.driver("RETENU À QUAI À \(x.station.uppercased())."), .centre(.heldForSpacing)]
+            return [.driver("RETENU À QUAI À \(x.station.uppercased())."), .centre(x.heldByOrder ? .heldByOrder : .heldForSpacing)]
         }
         return [.driver("ESSAI RADIO."), .centre(.radioGood)]
     }
@@ -928,7 +1220,8 @@ struct PCCLink: Sendable {
             let answer: Word?
             switch report {
             case .radioCheck: answer = .dataGood
-            case .readyToDepart: answer = x.atPlatform ? (x.held ? .heldForSpacing : .departAt(PCCLink.time(x.departure))) : .received
+            case .readyToDepart:
+                answer = x.atPlatform ? (x.held ? (x.heldByOrder ? .heldByOrder : .heldForSpacing) : .departAt(PCCLink.time(x.departure))) : .received
             case .stoppedAtSignal: answer = x.stoppedAt != nil ? .trackOccupiedWait : .received
             case .passengerIll: answer = .helpSent(x.station)
             case .technicalFault: answer = .withdrawAtTerminus
@@ -957,8 +1250,9 @@ struct PCCLink: Sendable {
         // What the centre says of its own accord. A train held at a platform is told why, in writing; one
         // that has lost its movement authority is called, since nothing written by the signalling reaches
         // it, and told in writing when it is back.
-        if x.held && !wasHeld { write(.heldForSpacing, clock: x.clock) }
+        if x.held && !wasHeld { write(x.heldByOrder ? .heldByOrder : .heldForSpacing, clock: x.clock) }
         wasHeld = x.held
+        heldByOrder = x.held && x.heldByOrder
         // A train braked in emergency is called and asked what has happened, unless the centre knows.
         if x.braked != nil && !wasBraked && !x.brakedByLink { asking = true }
         wasBraked = x.braked != nil
@@ -982,45 +1276,118 @@ struct PCCLink: Sendable {
         }
     }
 
+    /// What passes during the longer steps, for the link's own log: each line when its moment in the stage comes.
+    private mutating func narrate(_ step: Step, clock: Double) {
+        let lines: [(at: Double, text: String)]
+        switch step {
+        case .authentication:
+            lines = [(0.25, String(format: "EAPOL-START · IDENTITÉ RAME-%02d@L%d", rame, lineOctet)),
+                     (0.6, "EAP-TLS : CERTIFICAT DU SERVEUR \(address(of: .authentication)) VÉRIFIÉ"),
+                     (0.95, String(format: "EAP-TLS : CERTIFICAT RAME %02d PRÉSENTÉ", rame))]
+        case .tunnel:
+            lines = [(0.3, "IKE_SA_INIT : CLÉS ÉCHANGÉES AVEC \(address(of: .gateway))"), (0.6, "IKE_AUTH : PASSERELLE AUTHENTIFIÉE")]
+        case .zone:
+            lines = [(0.2, "DEMANDE DE SESSION SÛRE À \(zoneAddress)")]
+        case .supervision:
+            lines = [(0.35, String(format: "DEMANDE D'INSCRIPTION RAME %02d → %@", rame, pccAddress))]
+        default:
+            lines = []
+        }
+        while narrated < lines.count && stepClock >= lines[narrated].at {
+            note(lines[narrated].text, uplink: step == .zone || step == .supervision ? true : nil, clock: clock)
+            narrated += 1
+        }
+    }
+
     /// Carries the step of signing in that is in hand, and when it is done says so and begins the next.
+    /// The steps of a stage share its clock, so that the whole takes what its eight stages take.
     private mutating func signIn(_ x: Input) {
         guard let step else { return }
         stepClock += x.dt
-        guard stepClock >= step.duration else { return }
-        stepClock = 0
+        narrate(step, clock: x.clock)
+        guard stepClock >= step.mark else { return }
+        // With a real control centre, four of the steps are its own to answer: the session with the zone
+        // controller needs it to be there, the track data need it to be running this line, the registration
+        // needs it to have the train in service, and the picture of the traffic has to have come.
+        if let centre = x.centre {
+            let answered: Bool
+            switch step {
+            case .zone: answered = centre.connected
+            case .database: answered = centre.onLine
+            case .supervision: answered = centre.inService
+            case .discovery: answered = centre.pictured
+            default: answered = true
+            }
+            guard answered else {
+                stepClock = step.mark
+                waited += x.dt
+                return
+            }
+        }
+        waited = 0
+        if step.endsStage { stepClock = 0 }
+        narrated = 0
         switch step {
+        case .scan:
+            // Each radio has listened on every channel: the cell heard best is the one to join.
+            let heard = front.attached && front.level >= rear.level ? front : rear
+            startup.accessPoint = heard.accessPoint
+            startup.level = heard.level
+            startup.cell = cell
+            report(.cellHeard(accessPoint: heard.accessPoint),
+                   String(format: "CELLULE %02d · BORNE %03d ENTENDUE À %@ dBm · %@ MHz", cell + 1, heard.accessPoint, PCCLink.decimal(heard.level, 0), PCCLink.megahertz(channel)),
+                   clock: x.clock)
         case .radio:
             // A slot is asked for in one cycle and given in the next.
             slot = 1 + (cell * 3 + rame) % PCCLink.slots
-            note(String(format: "INSCRIPTION CELLULE %02d · CRÉNEAU %d", cell + 1, slot), clock: x.clock)
+            startup.slot = slot
+            report(.synchronised(slot: slot), String(format: "CYCLE DE %.0f ms ACQUIS · CRÉNEAU %d / %d ATTRIBUÉ", PCCLink.cycle * 1000, slot, PCCLink.slots), clock: x.clock)
             report(.authenticating, String(format: "AUTHENTIFICATION 802.1X · CERTIFICAT RAME %02d", rame), clock: x.clock)
         case .authentication:
             access.authenticated = true
             access.reauthentication = PCCLink.reauthenticationPeriod
-            report(.authenticated, "AUTHENTIFICATION ACCEPTÉE PAR LE SERVEUR", clock: x.clock)
+            report(.authenticated, "EAP-SUCCESS · AUTHENTIFICATION ACCEPTÉE PAR LE SERVEUR", clock: x.clock)
         case .admission:
             access.admitted = true
             report(.admitted(network: PCCLink.signallingNetwork), "ADMISSION RÉSEAU (NAC) ACCORDÉE · VLAN \(PCCLink.signallingNetwork) SIGNALISATION", clock: x.clock)
+        case .addressing:
+            report(.addressed, "ADRESSE \(address)/24 ATTRIBUÉE · PASSERELLE \(address(of: .gateway))", clock: x.clock)
         case .routing:
             access.routed = true
             access.byFront = front.attached && (!rear.attached || front.level >= rear.level)
             let paths = (front.attached ? 1 : 0) + (rear.attached ? 1 : 0)
-            report(.routed(paths: paths), "ROUTEUR EMBARQUÉ : ADRESSE \(address) · \(paths) CHEMIN\(paths > 1 ? "S" : "") RADIO", clock: x.clock)
+            startup.paths = paths
+            startup.byFront = access.byFront
+            report(.routed(paths: paths), "ROUTES APPRISES : \(paths) CHEMIN\(paths > 1 ? "S" : "") RADIO · ÉMISSION PAR LA RADIO \(access.byFront ? "AVANT" : "ARRIÈRE")", clock: x.clock)
+        case .time:
+            // What the train's clock was out by is the game's own figure, the same for a set on a line.
+            startup.offset = 2 + (rame * 7 + lineOctet * 3) % 9
+            report(.clockSet(offset: startup.offset), "HEURE REÇUE DE \(address(of: .time)) · ÉCART CORRIGÉ : \(startup.offset) ms", clock: x.clock)
         case .tunnel:
             access.tunnelled = true
             access.keys = PCCLink.keyPeriod
             report(.tunnelOpened, "TUNNEL CHIFFRÉ OUVERT AVEC LA PASSERELLE \(address(of: .gateway))", clock: x.clock)
         case .zone:
-            report(.zoneSession(zone: zone), "SESSION SÉCURISÉE OUVERTE AVEC CZ \(zone + 1)", clock: x.clock)
+            startup.zone = zone
+            report(.zoneSession(zone: zone), "SESSION SÛRE OUVERTE AVEC CZ \(zone + 1) · IDENTITÉS VÉRIFIÉES", clock: x.clock)
+        case .database:
+            report(.databaseChecked, "DONNÉES DE VOIE RÉVISION \(database.isEmpty ? "—" : database) : CONFORMES À CELLES DU CZ", clock: x.clock)
         case .supervision:
             report(.registered, String(format: "RAME %02d INSCRITE AU %@ · MISSION REÇUE", rame, pccName), weight: .notable, clock: x.clock)
         case .discovery:
             others = x.others.sorted { abs($0.distance) < abs($1.distance) }
+            startup.rames = others.count
             var text = "IMAGE DU TRAFIC REÇUE : \(others.count) RAME\(others.count > 1 ? "S" : "")"
             if let ahead { text += String(format: " · RAME %02d EN AVAL À %@", ahead.number, PCCLink.metres(ahead.distance)) }
             report(.discovered(rames: others.count), text, clock: x.clock)
+        case .localisation:
+            startup.chainage = x.chainage
+            startup.uncertainty = CBTC.uncertainty(sinceBeacon: 0)
+            report(.localised, "RAME LOCALISÉE PAR LE CZ \(zone + 1) : PK \(PCCLink.metres(x.chainage)) · ± \(PCCLink.decimal(startup.uncertainty, 1)) m", clock: x.clock)
             state = .established
+            sinceSignIn = 0
         }
+        startup.times.append(elapsed - began)
         self.step = Step(rawValue: step.rawValue + 1)
     }
 
@@ -1064,7 +1431,7 @@ struct PCCLink: Sendable {
         var up = 0.0, down = 0.0
         // Nothing passes while the tunnel is down, and what the zone controller sends does not come while
         // it is changing over; what the train sends it then goes unacknowledged.
-        let closed = fault == .tunnel, zoneAway = fault == .zoneController
+        let closed = fault == .tunnel, zoneAway = fault == .zoneController || x.centre?.connected == false
         for i in flows.indices {
             let kind = flows[i].kind
             guard let period = kind.period else { continue }
@@ -1156,7 +1523,14 @@ struct PCCLink: Sendable {
     private mutating func watchAuthority(_ x: Input) {
         let has = hasAuthority
         if has && !hadAuthority {
-            if counters.sent > 50 { report(.authorityRenewed, "AUTORISATION DE MOUVEMENT RENOUVELÉE", weight: .notable, clock: x.clock) }
+            if counters.sent > 50 {
+                report(.authorityRenewed, "AUTORISATION DE MOUVEMENT RENOUVELÉE", weight: .notable, clock: x.clock)
+            } else if !granted {
+                // The last thing signing in waits for: the train is under CBTC from here.
+                startup.authority = elapsed - began
+                report(.authorityGranted, "PREMIÈRE AUTORISATION DE MOUVEMENT REÇUE · RAME SOUS CBTC", weight: .notable, clock: x.clock)
+            }
+            granted = true
             hadAuthority = true
         } else if !has && hadAuthority {
             report(.authorityExpired, "AUTORISATION DE MOUVEMENT EXPIRÉE", weight: .alarm, clock: x.clock)
@@ -1248,7 +1622,7 @@ struct PCCLink: Sendable {
         if fault != .supervision && fault != .tunnel {
             let order: String
             if x.atPlatform {
-                order = x.held ? "RETENUE À QUAI · ESPACEMENT" : "DÉPART À \(PCCLink.time(x.departure))"
+                order = x.held ? (x.heldByOrder ? "RETENUE À QUAI · ORDRE DU PCC" : "RETENUE À QUAI · ESPACEMENT") : "DÉPART À \(PCCLink.time(x.departure))"
             } else if x.deviation > 20 {
                 order = "MARCHE TENDUE · RETARD \(PCCLink.span(x.deviation))"
             } else if x.deviation < -30 {

@@ -160,6 +160,8 @@ struct EmergencyCause: OptionSet, Sendable {
     static let communication = EmergencyCause(rawValue: 16)
     /// The train got above the braking curve to the end of its movement authority.
     static let endOfAuthority = EmergencyCause(rawValue: 32)
+    /// The operator of a real control centre applied it (Centre.swift): it stays on until the operator lets it off.
+    static let centre = EmergencyCause(rawValue: 64)
 }
 
 struct Session: Sendable {
@@ -322,6 +324,17 @@ struct Session: Sendable {
     private(set) var systems: TrainSystems
     /// The rame's link to the control centre: its radio, and what it exchanges with the wayside.
     private(set) var link: PCCLink
+    /// True for a service whose other trains and movement authority come from a real control centre
+    /// (Centre.swift), in place of the game's own traffic.
+    let supervised: Bool
+    /// That control centre as it stands: `Game` sets it before the steps of each frame. Nil when there is
+    /// none, or none any more.
+    var centre: Centre?
+    /// What has happened in the cab that the control centre's operator should see, until it is sent.
+    private(set) var reports: [PCCWire.CabEvent] = []
+    private var reportedBrake = false
+    /// What that emergency brake application was put down to, while it lasts.
+    private var reportedCause: String?
 
     // Comfort tracking for the current run between stations
     private var harshEvents = 0
@@ -336,11 +349,14 @@ struct Session: Sendable {
     /// - Parameters:
     ///   - incidents: how often something goes wrong with the link to the control centre.
     ///   - prepare: true for a service that begins with the train stabled, for the driver to put into service.
+    ///   - supervised: true for a service that takes its other trains and its movement authority from a real
+    ///     control centre: it begins with no train but its own, and is told of the others.
     init(line: Line, direction: Direction, difficulty: Difficulty, startStation: Int = 0, seed: UInt64 = 21,
-         incidents: PCCLink.Incidents = .none, prepare: Bool = false) {
+         incidents: PCCLink.Incidents = .none, prepare: Bool = false, supervised: Bool = false) {
         self.direction = direction
         self.difficulty = difficulty
         self.seed = seed
+        self.supervised = supervised
         stations = line.stations(in: direction)
         stops = stations.map { line.stopPosition($0, direction) }
         platforms = stations.map { line.platform($0, direction) }
@@ -351,16 +367,18 @@ struct Session: Sendable {
         signalling = Signalling(line: line, direction: direction)
         systems = TrainSystems(substations: line.substations, clock: Session.startClock, seed: seed,
                                rame: RameIdentity(seed: seed, direction: direction))
-        link = PCCLink(stops: stops, line: line.designation, rame: systems.rame.number, seed: seed)
+        link = PCCLink(stops: stops, line: line.designation, rame: systems.rame.number, seed: seed, revision: line.described().rev)
         link.incidents = incidents
 
         // Trains ahead on the same track, and a steady flow coming the other way.
         var ahead = Traffic(line: line, direction: direction, seed: seed)
-        if start + 1 < stations.count - 1 { ahead.addTrain(atStation: start + 1, dwell: 46) }
-        if start + 4 < stations.count { ahead.addTrain(atStation: start + 4, dwell: 22) }
+        var other = Traffic(line: line, direction: direction.opposite, seed: seed &+ 99, headway: supervised ? nil : 150)
+        if !supervised {
+            if start + 1 < stations.count - 1 { ahead.addTrain(atStation: start + 1, dwell: 46) }
+            if start + 4 < stations.count { ahead.addTrain(atStation: start + 4, dwell: 22) }
+            for k in stride(from: 1, to: stations.count - 1, by: 2) { other.addTrain(atStation: k, dwell: Double(6 + (k * 7) % 18)) }
+        }
         traffic = ahead
-        var other = Traffic(line: line, direction: direction.opposite, seed: seed &+ 99, headway: 150)
-        for k in stride(from: 1, to: stations.count - 1, by: 2) { other.addTrain(atStation: k, dwell: Double(6 + (k * 7) % 18)) }
         oncoming = other
 
         // Waiting passengers: each station has its usual number, which is who has gathered there when a train
@@ -749,8 +767,19 @@ struct Session: Sendable {
 
         // Traffic and signals
         let own = train.tail...train.position
-        traffic.step(dt: dt, line: line, others: [own], controlled: [underControl])
-        oncoming.step(dt: dt, line: line)
+        if supervised {
+            // The other trains are the control centre's: those of this track, and those of the other. Its
+            // picture counts once the train is in service with it: until then it may still show the
+            // automatic rame that stands at this very platform, whose place the train is taking.
+            let track = Line.track(for: direction)
+            let picture = centre.flatMap { $0.stage == .inService ? $0.picture : nil }
+            let serial = centre?.pictures ?? -1, age = centre?.pictureAge ?? 0
+            traffic.follow(picture?.filter { $0.track == track }, serial: serial, age: age, dt: dt, line: line, others: [own], controlled: [underControl])
+            oncoming.follow(picture?.filter { $0.track != track }, serial: serial, age: age, dt: dt, line: line)
+        } else {
+            traffic.step(dt: dt, line: line, others: [own], controlled: [underControl])
+            oncoming.step(dt: dt, line: line)
+        }
         // The signals ahead of a train that holds a movement authority are cancelled for it; the trains
         // ahead always hold one.
         signalling.update(occupied: traffic.occupied + [own], controlled: [Bool](repeating: true, count: traffic.trains.count) + [underControl])
@@ -796,7 +825,7 @@ struct Session: Sendable {
         let tractionEnabled = doors.isClosed && input.reverser != 0 && !emergency && preparation == nil
         // An emergency brake application counts against the comfort of the run, unless it was the train's
         // own answer to a lost link: that is nobody's driving.
-        let byLinkAlone = emergencyCauses == .communication && input.notch > -6 && !input.emergency
+        let byLinkAlone = !emergencyCauses.isEmpty && emergencyCauses.isSubset(of: [.communication, .centre]) && input.notch > -6 && !input.emergency
         if emergency && train.speed > 1 && !byLinkAlone { emergencyUsed = true }
 
         // Comfort: passengers notice power thrown straight into heavy braking, and full service braking at speed.
@@ -1160,16 +1189,19 @@ struct Session: Sendable {
             if train.speed <= 1.5 { vigilanceTimer = 0 }
         }
 
-        // Automatic applications release a moment after the train has stopped.
-        if !emergencyCauses.isEmpty {
+        // Automatic applications release a moment after the train has stopped. One that a control centre's
+        // operator applied stays on until the operator lets it off.
+        if !emergencyCauses.subtracting(.centre).isEmpty {
             if train.isStopped {
                 tripResetTimer += dt
                 if tripResetTimer > 2.5 {
-                    emergencyCauses = []
+                    emergencyCauses.formIntersection(.centre)
                     tripResetTimer = 0
                     vigilanceTimer = 0
-                    events.append(.sound(.brakeRelease))
-                    say("Brakes released. Proceed with caution.", .info)
+                    if emergencyCauses.isEmpty {
+                        events.append(.sound(.brakeRelease))
+                        say("Brakes released. Proceed with caution.", .info)
+                    }
                 }
             } else {
                 tripResetTimer = 0
@@ -1265,11 +1297,104 @@ struct Session: Sendable {
             let beacon = signalling.index(after: ahead.body.position).map { $0 > 0 ? signalling.specs[$0 - 1].position : 0 } ?? ahead.body.position
             let end = ahead.body.tail - CBTC.uncertainty(sinceBeacon: ahead.body.position - beacon) - CBTC.safetyMargin
             if end < authority.end {
-                authority = MovementAuthority(end: end, limit: .train(PCCLink.number(ofTrain: ahead.id, oncoming: false, own: systems.rame.number)))
+                authority = MovementAuthority(end: end, limit: .train(number(of: ahead, oncoming: false)))
             }
         }
         if endOfTrack < authority.end { authority = MovementAuthority(end: endOfTrack, limit: .endOfLine) }
         return authority
+    }
+
+    /// The number of the set that works another train: the control centre's own number for it, when the
+    /// trains are a control centre's.
+    private func number(of other: TrafficTrain, oncoming: Bool) -> Int {
+        supervised ? other.id : PCCLink.number(ofTrain: other.id, oncoming: oncoming, own: systems.rame.number)
+    }
+
+    /// The movement authority a real control centre has for the train, in the session's own terms; nil
+    /// when the train is not in service with it, or it has sent none for the train's track lately.
+    var centreAuthority: MovementAuthority? {
+        guard let centre, centre.stage == .inService, centre.authorityAge < Centre.fresh, let told = centre.authority,
+              told.track == Line.track(for: direction) else { return nil }
+        let limit: MovementAuthority.Limit
+        switch told.reason {
+        case "train": limit = .train(told.rame ?? 0)
+        case "end": limit = .endOfLine
+        case "hold", "service", "emergency": limit = .order
+        default: limit = .horizon
+        }
+        // The service ends at its terminus, whatever leave the control centre gives beyond it.
+        return endOfTrack < told.endM ? MovementAuthority(end: endOfTrack, limit: .endOfLine) : MovementAuthority(end: told.endM, limit: limit)
+    }
+
+    /// An order from the operator of the control centre.
+    mutating func receive(_ order: CentreOrder) {
+        switch order {
+        case let .message(text):
+            link.write(operator: text, clock: clock)
+        case .call:
+            link.ringFromOperator(clock: clock)
+        case let .brake(applied):
+            if applied, !emergencyCauses.contains(.centre) {
+                emergencyCauses.insert(.centre)
+                say("The control centre has applied the emergency brake", .failure)
+                events.append(.sound(.emergencyVent))
+            } else if !applied, emergencyCauses.contains(.centre) {
+                emergencyCauses.remove(.centre)
+                if emergencyCauses.isEmpty { events.append(.sound(.brakeRelease)) }
+                say("The control centre has released the emergency brake", .info)
+            }
+        case let .hold(held):
+            // A hold keeps a train at the platform it is at, or at the next it reaches.
+            if !held {
+                say("Control centre: the hold on your train is lifted", .info)
+            } else if atPlatform {
+                say("Control centre: your train is held at this platform", .warning)
+            } else {
+                say("Control centre: your train will be held at the next platform", .warning)
+            }
+            events.append(.sound(.warningBeep))
+        }
+    }
+
+    /// Hands over what there is to tell the control centre's operator since this was last asked.
+    mutating func takeReports() -> [PCCWire.CabEvent] {
+        defer { reports.removeAll(keepingCapacity: true) }
+        return reports
+    }
+
+    /// Where the train is, as a control centre is told of it.
+    func wirePosition(sequence: Int, time: Double) -> PCCWire.Position {
+        PCCWire.Position(seq: sequence, tS: PCCWire.rounded(time), track: Line.track(for: direction), uM: PCCWire.rounded(train.position),
+                         speedMS: PCCWire.rounded(max(train.speed, 0)), accelerationMS2: PCCWire.rounded(train.acceleration))
+    }
+
+    /// What the train is doing, as a control centre is told of it.
+    func wireStatus(paused: Bool) -> PCCWire.Status {
+        let phase: String
+        switch doors.phase {
+        case .closed: phase = "closed"
+        case .opening: phase = "opening"
+        case .open: phase = "open"
+        case .warning: phase = "warning"
+        case .closing: phase = "closing"
+        }
+        // The emergency brake as the control centre was last told of it going on or off: the brake itself
+        // takes a moment more to let go, which is not another application.
+        return PCCWire.Status(mode: selectedMode.code, automatic: autopilot,
+                              doors: .init(phase: phase, side: doors.side == .right ? "right" : "left", open: PCCWire.rounded(doors.progress)),
+                              emergencyBrake: .init(applied: reportedBrake, cause: reportedCause),
+                              passengers: passengers, station: .init(index: stationIndex, atPlatform: arrived || servingStation),
+                              deviationS: scheduleDeviation.rounded(), held: heldAtPlatform, paused: paused, underControl: underControl)
+    }
+
+    /// What has braked the train in emergency, in the cab's words.
+    private var brakeCause: String {
+        emergencyCauses.contains(.communication) ? "PERTE DE L'AUTORISATION DE MOUVEMENT"
+            : (emergencyCauses.contains(.endOfAuthority) ? "DÉPASSEMENT DE LA COURBE DE FREINAGE"
+            : (emergencyCauses.contains(.signal) ? "FRANCHISSEMENT D'UN SIGNAL FERMÉ"
+                : (emergencyCauses.contains(.overspeed) ? "SURVITESSE"
+                    : (emergencyCauses.contains(.vigilance) ? "VEILLE AUTOMATIQUE"
+                        : (emergencyCauses.contains(.centre) ? "COMMANDÉ PAR LE PCC" : "COMMANDÉ PAR LE CONDUCTEUR")))))
     }
 
     /// Tells the link to the control centre where the train is and what it is doing.
@@ -1296,12 +1421,39 @@ struct Session: Sendable {
         if let lower = line.restrictions(ahead: u, direction: direction, range: 1_250).first(where: { $0.limit < present - 0.1 }) {
             x.nextLimit = (Int((lower.limit * 3.6).rounded()), lower.distance)
         }
-        x.authority = zoneAuthority
+        // The movement authority is the zone controller's: the game's own, or a real control centre's.
+        x.authority = supervised ? centreAuthority : zoneAuthority
+        if supervised {
+            let stage = centre?.stage ?? .unreachable
+            var reach = PCCLink.Reach(connected: stage >= .connected, onLine: stage >= .onLine, inService: stage >= .inService,
+                                      pictured: stage >= .inService && centre?.picture != nil, name: centre?.name ?? "", otherLine: centre?.otherLine)
+            // The connection as it stands, for the page that shows it.
+            if let centre {
+                reach.address = centre.address
+                reach.line = centre.line?.name
+                reach.lineTrouble = centre.lineTrouble
+                reach.fetchingLine = centre.fetchingLine
+                reach.mode = centre.mode
+                reach.rames = centre.rames
+                reach.cabs = centre.cabs
+                reach.roundTrip = centre.roundTrip
+                reach.silence = centre.silence
+                reach.pictureAge = centre.pictureAge
+                reach.authorityAge = centre.authorityAge
+                reach.sent = centre.sent
+                reach.received = centre.received
+                reach.connections = centre.connections
+                reach.closing = centre.closing
+            }
+            reach.braked = emergencyCauses.contains(.centre)
+            x.centre = reach
+        }
         x.station = currentStation.name
         x.atPlatform = arrived || servingStation
         if stationIndex < timetable.count { x.departure = Session.startClock + timetable[stationIndex].departure }
         x.deviation = scheduleDeviation
         x.held = x.atPlatform && departureReady && departureBarred
+        x.heldByOrder = x.held && underControl && link.authority?.limit == .order
         // The radio: what the driver does with it, and what the driver would have to tell of.
         x.call = input.radioCall
         x.acknowledge = input.radioAcknowledge
@@ -1316,20 +1468,28 @@ struct Session: Sendable {
         }
         if x.emergency {
             x.brakedByLink = emergencyCauses == .communication
-            x.braked = emergencyCauses.contains(.communication) ? "PERTE DE L'AUTORISATION DE MOUVEMENT"
-                : (emergencyCauses.contains(.endOfAuthority) ? "DÉPASSEMENT DE LA COURBE DE FREINAGE"
-                : (emergencyCauses.contains(.signal) ? "FRANCHISSEMENT D'UN SIGNAL FERMÉ"
-                    : (emergencyCauses.contains(.overspeed) ? "SURVITESSE"
-                        : (emergencyCauses.contains(.vigilance) ? "VEILLE AUTOMATIQUE" : "COMMANDÉ PAR LE CONDUCTEUR"))))
+            x.braked = brakeCause
+        }
+        if supervised {
+            // What the operator of the control centre should see: the driver's reports and calls, and the
+            // emergency brake going on and coming off.
+            if let report = input.report { reports.append(.init(event: "report", code: "\(report)", text: report.text)) }
+            if input.radioCall { reports.append(.init(event: "call")) }
+            if input.radioAcknowledge, link.unacknowledged > 0 { reports.append(.init(event: "acknowledge")) }
+            if x.emergency != reportedBrake {
+                reportedBrake = x.emergency
+                reports.append(.init(event: "emergencyBrake", applied: x.emergency, cause: x.braked))
+            }
+            reportedCause = x.emergency ? x.braked : nil
         }
         // The other trains, as the supervision would tell of them: those ahead on this track, and those on
         // the other, whose own way is this train's backwards.
         for other in traffic.trains {
-            x.others.append(PCCLink.Neighbour(number: PCCLink.number(ofTrain: other.id, oncoming: false, own: systems.rame.number),
+            x.others.append(PCCLink.Neighbour(number: number(of: other, oncoming: false),
                                               distance: other.body.position - u, sameTrack: true))
         }
         for other in oncoming.trains {
-            x.others.append(PCCLink.Neighbour(number: PCCLink.number(ofTrain: other.id, oncoming: true, own: systems.rame.number),
+            x.others.append(PCCLink.Neighbour(number: number(of: other, oncoming: true),
                                               distance: line.length - other.body.position - u, sameTrack: false))
         }
         link.step(x)
@@ -1352,6 +1512,10 @@ struct Session: Sendable {
             say("The movement authority has expired: drive on the lineside signals", .warning)
         case .authorityRenewed:
             say("Movement authority renewed: automatic driving is available again", .success)
+        case .centreSilent:
+            say("The control centre is not answering: drive on the lineside signals", .failure)
+        case .centreBack:
+            say("The control centre is answering again", .success)
         case let .fault(fault):
             switch fault {
             case .accessPoint: say("An access point is out of service: the link is carried by one radio", .warning)
@@ -1513,6 +1677,7 @@ extension PCCLink.Word {
         case .linkBackNormalRunning: "Control centre: signalling link restored, resume normal running. Acknowledge (A)."
         case .trackOccupiedWait: "Control centre: the track ahead is occupied, wait"
         case .heldForSpacing: "Control centre: held at the platform to keep your distance from the train ahead"
+        case .heldByOrder: "Control centre: held at the platform by order of its operator"
         case let .departAt(time): "Control centre: depart at \(time)"
         case let .helpSent(station): "Control centre: help is on its way to \(station), carry on to the station. Acknowledge (A)."
         case .withdrawAtTerminus: "Control centre: received, carry on; the train will be withdrawn at the terminus. Acknowledge (A)."
@@ -1520,6 +1685,8 @@ extension PCCLink.Word {
         case .youAskedForCall: "Control centre: you asked for a call, go ahead"
         case .emergencyReceived: "Control centre: emergency call received, stay on the air"
         case .callBack: "Control centre: no answer to our call, call back (G). Acknowledge (A)."
+        case .reportIn: "Control centre: report your situation"
+        case let .operatorSays(text): "Control centre: \(text). Acknowledge (A)."
         }
     }
 }
@@ -1552,7 +1719,7 @@ extension Session {
     /// For tools that have just placed the train: the movement authority for where it now stands, at once,
     /// where the next message would bring it within six tenths of a second.
     mutating func debugRenewAuthority() {
-        link.debugReceive(zoneAuthority)
+        if let authority = supervised ? centreAuthority : zoneAuthority { link.debugReceive(authority) }
     }
 
     /// Keeps the train ahead at the platform it stands at for `seconds` longer.

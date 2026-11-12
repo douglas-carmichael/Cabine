@@ -31,6 +31,16 @@
         }
       }
     },
+    "%@ MHz, slot %lld of %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ MHz, créneau %lld sur %lld"
+          }
+        }
+      }
+    },
     "%@ V at the shoes": {
       "localizations": {
         "fr": {
@@ -57,6 +67,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ d’avance"
+          }
+        }
+      }
+    },
+    "%@ is on no line yet: its operator has to choose one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’exploite encore aucune ligne : son opérateur doit en choisir une"
+          }
+        }
+      }
+    },
+    "%@ is running %@, which this version of Cabine does not have": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ exploite %@, que cette version de Cabine ne connaît pas"
+          }
+        }
+      }
+    },
+    "%@ is running %@: fetching it…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ exploite %@ : récupération de la ligne…"
+          }
+        }
+      }
+    },
+    "%@ is running %@: loading it…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ exploite %@ : chargement…"
+          }
+        }
+      }
+    },
+    "%@ is running another revision of %@ than this version of Cabine builds": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ exploite une autre révision de %@ que celle que construit cette version de Cabine"
           }
         }
       }
@@ -161,6 +221,16 @@
         }
       }
     },
+    "%@ would not hand over %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’a pas transmis %@"
+          }
+        }
+      }
+    },
     "%@, %@ · +%lld points": {
       "localizations": {
         "fr": {
@@ -207,6 +277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, émission par la radio arrière"
+          }
+        }
+      }
+    },
+    "%@: %lld trains on the line, %lld of them driven from a cab": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ : %lld rames en ligne, dont %lld conduites depuis une cabine"
           }
         }
       }
@@ -317,6 +397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un parcours difficile"
+          }
+        }
+      }
+    },
+    "A message from the control centre awaits acknowledgement": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un message du PCC attend d’être acquitté"
           }
         }
       }
@@ -491,6 +581,16 @@
         }
       }
     },
+    "Address of the control centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse du PCC"
+          }
+        }
+      }
+    },
     "Adds the driver vigilance device and a tighter timetable.": {
       "localizations": {
         "fr": {
@@ -547,6 +647,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Coussins d’air arrière (bar)"
+          }
+        }
+      }
+    },
+    "Alarm": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarme"
           }
         }
       }
@@ -1211,6 +1321,16 @@
         }
       }
     },
+    "Cell %@, access point %@, %@ dBm": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellule %@, borne %@, %@ dBm"
+          }
+        }
+      }
+    },
     "Cell changes": {
       "localizations": {
         "fr": {
@@ -1227,6 +1347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Certificat de la rame %@, à renouveler dans %@"
+          }
+        }
+      }
+    },
+    "Chainage %@ m, within %@ m": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PK %@ m, à %@ m près"
           }
         }
       }
@@ -1257,6 +1387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Canal (MHz)"
+          }
+        }
+      }
+    },
+    "Channel scan": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balayage des canaux"
           }
         }
       }
@@ -1337,6 +1477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cliquez pour le regarder de près, et de nouveau pour regarder devant vous."
+          }
+        }
+      }
+    },
+    "Clock corrected by %lld ms": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horloge corrigée de %lld ms"
           }
         }
       }
@@ -1571,6 +1721,46 @@
         }
       }
     },
+    "Connected, not on its line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecté, hors de sa ligne"
+          }
+        }
+      }
+    },
+    "Control Centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poste de commande"
+          }
+        }
+      }
+    },
+    "Control centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poste de commande"
+          }
+        }
+      }
+    },
+    "Control centre: %@. Acknowledge (A).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCC : %@. Acquittez (A)."
+          }
+        }
+      }
+    },
     "Control centre: depart at %@": {
       "localizations": {
         "fr": {
@@ -1597,6 +1787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "PCC : j’écoute"
+          }
+        }
+      }
+    },
+    "Control centre: held at the platform by order of its operator": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCC : retenue à quai, sur ordre de l’opérateur"
           }
         }
       }
@@ -1681,6 +1881,16 @@
         }
       }
     },
+    "Control centre: report your situation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCC : rendez compte de votre situation"
+          }
+        }
+      }
+    },
     "Control centre: signalling link restored, resume normal running. Acknowledge (A).": {
       "localizations": {
         "fr": {
@@ -1707,6 +1917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "PCC : défaut connu, poursuivez en conduite manuelle sur signaux"
+          }
+        }
+      }
+    },
+    "Control centre: the hold on your train is lifted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCC : la retenue de votre rame est levée"
           }
         }
       }
@@ -1747,6 +1967,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "PCC : vous avez demandé un appel, j’écoute"
+          }
+        }
+      }
+    },
+    "Control centre: your train is held at this platform": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCC : votre rame est retenue à ce quai"
+          }
+        }
+      }
+    },
+    "Control centre: your train will be held at the next platform": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCC : votre rame sera retenue au prochain quai"
           }
         }
       }
@@ -2057,6 +2297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Distance"
+          }
+        }
+      }
+    },
+    "Done after (s)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faite après (s)"
           }
         }
       }
@@ -2411,6 +2661,16 @@
         }
       }
     },
+    "EAP-TLS, certificate of rame %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EAP-TLS, certificat de la rame %@"
+          }
+        }
+      }
+    },
     "Each bogie runs on four nitrogen-filled load tyres, each beside a steel safety wheel, and is steered by four horizontal guide tyres bearing on the guide bars. Pressures rise as the tyres warm up. The set has run %@ km.": {
       "localizations": {
         "fr": {
@@ -2537,6 +2797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Freinage d’urgence"
+          }
+        }
+      }
+    },
+    "Emergency brake ordered by the control centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freinage d’urgence commandé par le PCC"
           }
         }
       }
@@ -2761,6 +3031,26 @@
         }
       }
     },
+    "Fetching %@ from the control centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupération de %@ auprès du PCC"
+          }
+        }
+      }
+    },
+    "Fetching its line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupération de sa ligne"
+          }
+        }
+      }
+    },
     "Filter voltage (V)": {
       "localizations": {
         "fr": {
@@ -2891,6 +3181,16 @@
         }
       }
     },
+    "General emergency stop of the line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêt général de la ligne"
+          }
+        }
+      }
+    },
     "Gradients and load": {
       "localizations": {
         "fr": {
@@ -2957,6 +3257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chaleur dans les disques"
+          }
+        }
+      }
+    },
+    "Held at the platform by order of the control centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retenue à quai sur ordre du PCC"
           }
         }
       }
@@ -3051,6 +3361,46 @@
         }
       }
     },
+    "IKEv2, gateway %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IKEv2, passerelle %@"
+          }
+        }
+      }
+    },
+    "In PCC mode (Settings ▸ General) the control centre is a real one on your network: cabinePCC. It chooses the line and hands it to the game, runs the other trains of that line, the automatic ones and those of any other Cabine connected to it, and gives your train its movement authority. Its operator can hold your train, brake it, write to you and call you. The RÉSEAU page then shows the connection to it and what is wrong with it, if anything is. If it stops answering, your train loses its movement authority, as it does when the radio fails.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En mode PCC (Réglages ▸ Général), le poste de commande est un vrai, sur votre réseau : cabinePCC. Il choisit la ligne et la transmet au jeu, fait circuler les autres rames de cette ligne, les automatiques comme celles des autres Cabine qui s’y connectent, et donne à votre rame son autorisation de mouvement. Son opérateur peut retenir votre rame, la freiner, vous écrire et vous appeler. La page RÉSEAU montre alors la liaison avec lui et, s’il y a lieu, ce qui ne va pas. S’il ne répond plus, votre rame perd son autorisation de mouvement, comme lors d’une panne de la radio."
+          }
+        }
+      }
+    },
+    "In PCC mode the line is the control centre's choice.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En mode PCC, la ligne est choisie par le PCC."
+          }
+        }
+      }
+    },
+    "In PCC mode the line, the other trains on it and your movement authority come from a control centre on the network, cabinePCC, which keeps the lines, runs the automatic trains, keeps every train apart and supervises every Cabine connected to it. Give its host name or address, with its port if that is not 5289. Without a control centre the game runs its own. This applies from the next service.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En mode PCC, la ligne, les autres rames qui y circulent et votre autorisation de mouvement viennent d’un PCC sur le réseau, cabinePCC, qui conserve les lignes, fait circuler les rames automatiques, maintient l’espacement entre toutes les rames et supervise chaque Cabine qui s’y connecte. Indiquez son nom d’hôte ou son adresse, avec son port s’il n’est pas 5289. Sans PCC, le jeu simule le sien. Ce réglage s’applique à partir du prochain service."
+          }
+        }
+      }
+    },
     "In progress": {
       "localizations": {
         "fr": {
@@ -3141,6 +3491,16 @@
         }
       }
     },
+    "Its line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sa ligne"
+          }
+        }
+      }
+    },
     "Journal": {
       "localizations": {
         "fr": {
@@ -3167,6 +3527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clés à renouveler dans %@"
+          }
+        }
+      }
+    },
+    "Last heard": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entendu il y a"
           }
         }
       }
@@ -3371,6 +3741,16 @@
         }
       }
     },
+    "Line service is off at the control centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligne hors service au PCC"
+          }
+        }
+      }
+    },
     "Line voltage": {
       "localizations": {
         "fr": {
@@ -3501,6 +3881,16 @@
         }
       }
     },
+    "Localisation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localisation"
+          }
+        }
+      }
+    },
     "Location report": {
       "localizations": {
         "fr": {
@@ -3597,6 +3987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recherche d’une cellule"
+          }
+        }
+      }
+    },
+    "Looking for a control centre at %@…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche d’un PCC à l’adresse %@…"
           }
         }
       }
@@ -3741,6 +4141,36 @@
         }
       }
     },
+    "Messages received": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages reçus"
+          }
+        }
+      }
+    },
+    "Messages sent": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages émis"
+          }
+        }
+      }
+    },
+    "Mission received": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mission reçue"
+          }
+        }
+      }
+    },
     "Mixed": {
       "localizations": {
         "fr": {
@@ -3831,6 +4261,26 @@
         }
       }
     },
+    "Movement authority expired": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorisation de mouvement expirée"
+          }
+        }
+      }
+    },
+    "Movement authority not renewed for %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorisation de mouvement non renouvelée depuis %@"
+          }
+        }
+      }
+    },
     "Movement authority renewed: automatic driving is available again": {
       "localizations": {
         "fr": {
@@ -3847,6 +4297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "En mouvement"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom"
           }
         }
       }
@@ -3911,6 +4371,16 @@
         }
       }
     },
+    "Network: address given to the on-board router": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : adresse attribuée au routeur embarqué"
+          }
+        }
+      }
+    },
     "Network: admission control passed, signalling network %lld": {
       "localizations": {
         "fr": {
@@ -3961,6 +4431,16 @@
         }
       }
     },
+    "Network: clock set by the time server, %lld ms out": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : horloge réglée sur le serveur horaire, écart de %lld ms"
+          }
+        }
+      }
+    },
     "Network: encrypted tunnel opened": {
       "localizations": {
         "fr": {
@@ -3977,6 +4457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réseau : tunnel chiffré rouvert"
+          }
+        }
+      }
+    },
+    "Network: first movement authority received, train under CBTC": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : première autorisation de mouvement reçue, rame sous CBTC"
           }
         }
       }
@@ -4081,6 +4571,26 @@
         }
       }
     },
+    "Network: radio synchronised, slot %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : radio synchronisée, créneau %lld"
+          }
+        }
+      }
+    },
+    "Network: scanning the radio channels": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : balayage des canaux radio"
+          }
+        }
+      }
+    },
     "Network: session opened with zone controller %lld": {
       "localizations": {
         "fr": {
@@ -4121,12 +4631,52 @@
         }
       }
     },
+    "Network: the control centre is answering again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : le PCC répond de nouveau"
+          }
+        }
+      }
+    },
+    "Network: the control centre is not answering": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : le PCC ne répond plus"
+          }
+        }
+      }
+    },
+    "Network: track data match the zone controller's": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : données de voie conformes à celles du contrôleur de zone"
+          }
+        }
+      }
+    },
     "Network: traffic picture received, %lld other trains": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Réseau : image du trafic reçue, %lld autres rames"
+          }
+        }
+      }
+    },
+    "Network: train localised by the zone controller": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réseau : rame localisée par le contrôleur de zone"
           }
         }
       }
@@ -4261,6 +4811,16 @@
         }
       }
     },
+    "No line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune ligne"
+          }
+        }
+      }
+    },
     "No message rejected": {
       "localizations": {
         "fr": {
@@ -4311,6 +4871,16 @@
         }
       }
     },
+    "Not answering": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne répond pas"
+          }
+        }
+      }
+    },
     "Not berthed correctly: draw up to the stop marker": {
       "localizations": {
         "fr": {
@@ -4337,6 +4907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rien ne freine le train à votre place et les ouvertures de portes dangereuses sont bloquées, mais les erreurs restent pénalisées."
+          }
+        }
+      }
+    },
+    "Nothing is wrong with the connection.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La liaison est nominale."
           }
         }
       }
@@ -4391,6 +4971,16 @@
         }
       }
     },
+    "Of them cabs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dont cabines"
+          }
+        }
+      }
+    },
     "Off, dim or bright.": {
       "localizations": {
         "fr": {
@@ -4407,6 +4997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sur CA, le train assure seul tout le service, à la manière des lignes sans conducteur : il ouvre les portes au repère, les referme à l’heure du départ et repart, en attendant à quai tant que la rame qui précède est encore trop proche."
+          }
+        }
+      }
+    },
+    "On its line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur sa ligne"
           }
         }
       }
@@ -4561,6 +5161,16 @@
         }
       }
     },
+    "Other trains: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres rames : %lld"
+          }
+        }
+      }
+    },
     "Overspeed: the limit here is %lld km/h": {
       "localizations": {
         "fr": {
@@ -4577,6 +5187,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "PA : lance la marche jusqu’à la station suivante. CA : rend la main au train après une reprise en manuel."
+          }
+        }
+      }
+    },
+    "PCC": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCC"
           }
         }
       }
@@ -4941,6 +5561,36 @@
         }
       }
     },
+    "Radio paths: %lld, sending by the front radio": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chemins radio : %lld, émission par la radio avant"
+          }
+        }
+      }
+    },
+    "Radio paths: %lld, sending by the rear radio": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chemins radio : %lld, émission par la radio arrière"
+          }
+        }
+      }
+    },
+    "Radio synchronisation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisation radio"
+          }
+        }
+      }
+    },
     "Radio: the control centre is calling": {
       "localizations": {
         "fr": {
@@ -5051,12 +5701,32 @@
         }
       }
     },
+    "Received: the train is under CBTC": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reçue : la rame est sous CBTC"
+          }
+        }
+      }
+    },
     "Regenerative": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Récupération"
+          }
+        }
+      }
+    },
+    "Registration with the control centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inscription au PCC"
           }
         }
       }
@@ -5107,6 +5777,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recommencer le service"
+          }
+        }
+      }
+    },
+    "Result": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résultat"
           }
         }
       }
@@ -5201,6 +5881,16 @@
         }
       }
     },
+    "Revision %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Révision %@"
+          }
+        }
+      }
+    },
     "Rheostat (°C)": {
       "localizations": {
         "fr": {
@@ -5247,6 +5937,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Peut mieux faire"
+          }
+        }
+      }
+    },
+    "Round trip": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aller-retour"
+          }
+        }
+      }
+    },
+    "Router address": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse du routeur"
+          }
+        }
+      }
+    },
+    "Routing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routage"
           }
         }
       }
@@ -5641,6 +6361,16 @@
         }
       }
     },
+    "Signing In": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mise en réseau"
+          }
+        }
+      }
+    },
     "Signing in": {
       "localizations": {
         "fr": {
@@ -5661,12 +6391,32 @@
         }
       }
     },
+    "Simulated by the game": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulé par le jeu"
+          }
+        }
+      }
+    },
     "Slip (Hz)": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Glissement (Hz)"
+          }
+        }
+      }
+    },
+    "Slow answers: %lld ms": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réponses lentes : %lld ms"
           }
         }
       }
@@ -6131,6 +6881,16 @@
         }
       }
     },
+    "Take the line and the other trains from a control centre (PCC mode)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recevoir la ligne et les autres rames d’un PCC (mode PCC)"
+          }
+        }
+      }
+    },
     "Taken from the line": {
       "localizations": {
         "fr": {
@@ -6211,6 +6971,16 @@
         }
       }
     },
+    "The %@ that %@ handed over cannot be built": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La %@ transmise par %@ est inexploitable"
+          }
+        }
+      }
+    },
     "The CONDUITE selector has two automatic positions. On PA, press DÉPART with the doors closed, the controller at 0 and the reverser on AV: the train runs to the next station on its own and stops at the marker. You still open and close the doors and give each departure, as drivers do on lines that keep one in the cab.": {
       "localizations": {
         "fr": {
@@ -6281,12 +7051,12 @@
         }
       }
     },
-    "The RÉSEAU page shows the train's link to the line's control centre, the PCC: its two radios and the access point each is on, the addresses at either end, and what is being exchanged, such as where the train is, its state and how far it is allowed to run. The DIAG page beside it gives the detail: whether the train has been authenticated and admitted to the network, the state of its router and of its encrypted tunnel, each piece of equipment it reaches at the wayside, and how many messages have got through or been dropped. Each step of signing in is entered in the journal. The control centre is simulated. One thing on these pages decides how the train runs: the movement authority, which reaches the train over this link (see Signals).": {
+    "The RÉSEAU page shows the train's link to the line's control centre, the PCC: its two radios and the access point each is on, the addresses at either end, and what is being exchanged, such as where the train is, its state and how far it is allowed to run. The DIAG page beside it gives the detail: whether the train has been authenticated and admitted to the network, the state of its router and of its encrypted tunnel, each piece of equipment it reaches at the wayside, and how many messages have got through or been dropped. Each step of signing in is entered in the journal, and while the train signs in the RÉSEAU page lists them, each with what it settled. The control centre is simulated, unless the game is in PCC mode (below). One thing on these pages decides how the train runs: the movement authority, which reaches the train over this link (see Signals).": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La page RÉSEAU montre la liaison de la rame avec le poste de commande de la ligne, le PCC : ses deux radios et la borne à laquelle chacune est accrochée, les adresses de part et d’autre, et ce qui s’échange, comme la position de la rame, son état et jusqu’où elle est autorisée à rouler. La page DIAG, à côté, en donne le détail : si la rame a été authentifiée et admise sur le réseau, l’état de son routeur et de son tunnel chiffré, chaque équipement qu’elle joint au sol, et combien de messages sont passés ou ont été perdus. Chaque étape de la connexion est consignée au journal. Le poste de commande est simulé. Une seule chose, sur ces pages, décide de la marche du train : l’autorisation de mouvement, qui parvient à la rame par cette liaison (voir Signaux)."
+            "value": "La page RÉSEAU montre la liaison de la rame avec le poste de commande de la ligne, le PCC : ses deux radios et la borne à laquelle chacune est accrochée, les adresses de part et d’autre, et ce qui s’échange, comme la position de la rame, son état et jusqu’où elle est autorisée à rouler. La page DIAG, à côté, en donne le détail : si la rame a été authentifiée et admise sur le réseau, l’état de son routeur et de son tunnel chiffré, chaque équipement qu’elle joint au sol, et combien de messages sont passés ou ont été perdus. Chaque étape de la connexion est consignée au journal, et pendant la mise en réseau la page RÉSEAU en dresse la liste, avec ce que chacune a établi. Le poste de commande est simulé, sauf si le jeu est en mode PCC (ci-dessous). Une seule chose, sur ces pages, décide de la marche du train : l’autorisation de mouvement, qui parvient à la rame par cette liaison (voir Signaux)."
           }
         }
       }
@@ -6321,12 +7091,142 @@
         }
       }
     },
+    "The control centre has applied the emergency brake": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC a déclenché le freinage d’urgence"
+          }
+        }
+      }
+    },
+    "The control centre has not answered for %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC ne répond plus depuis %@"
+          }
+        }
+      }
+    },
+    "The control centre has released the emergency brake": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC a levé le freinage d’urgence"
+          }
+        }
+      }
+    },
+    "The control centre is answering again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC répond de nouveau"
+          }
+        }
+      }
+    },
+    "The control centre is calling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC appelle"
+          }
+        }
+      }
+    },
     "The control centre is calling: take the call (G)": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Le PCC appelle : prenez l’appel (G)"
+          }
+        }
+      }
+    },
+    "The control centre is closing the line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC ferme la ligne"
+          }
+        }
+      }
+    },
+    "The control centre is not answering: drive on the lineside signals": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC ne répond plus : conduisez sur les signaux"
+          }
+        }
+      }
+    },
+    "The control centre is on no line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC n’exploite aucune ligne"
+          }
+        }
+      }
+    },
+    "The control centre is running %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC exploite %@"
+          }
+        }
+      }
+    },
+    "The control centre runs another revision of the line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC exploite une autre révision de la ligne"
+          }
+        }
+      }
+    },
+    "The control centre would not hand over its line": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC n’a pas transmis sa ligne"
+          }
+        }
+      }
+    },
+    "The control centre's line cannot be built": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La ligne du PCC est inexploitable"
+          }
+        }
+      }
+    },
+    "The control centre's line is unknown to this version of Cabine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La ligne du PCC est inconnue de cette version de Cabine"
           }
         }
       }
@@ -6491,6 +7391,16 @@
         }
       }
     },
+    "The picture of the traffic is out of date": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’image du trafic est périmée"
+          }
+        }
+      }
+    },
     "The platform is on the right": {
       "localizations": {
         "fr": {
@@ -6591,12 +7501,12 @@
         }
       }
     },
-    "The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand (with Relaxed rules, only while it is driving itself: a driver is just told).": {
+    "The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated, unless the game is in PCC mode, when it is a real control centre's. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand (with Relaxed rules, only while it is driving itself: a driver is just told).": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La rame joint le PCC par la radio de son système de signalisation, dans la bande des 5,9 GHz, et par une radio TETRA pour la phonie. Avant tout échange, elle prouve son identité, est admise sur le réseau de signalisation et ouvre un tunnel chiffré ; chaque message qu’elle reçoit est ensuite contrôlé (rang dans la séquence, horodatage, code de sécurité), et celui qui échoue est rejeté. Le sol est simulé. Une seule chose, parmi ce qui passe par cette liaison, décide de la marche du train : son autorisation de mouvement. Si elle cesse d’être renouvelée, la rame est freinée jusqu’à l’arrêt (avec les règles Détendu, seulement lorsqu’elle roule seule : un conducteur est simplement averti)."
+            "value": "La rame joint le PCC par la radio de son système de signalisation, dans la bande des 5,9 GHz, et par une radio TETRA pour la phonie. Avant tout échange, elle prouve son identité, est admise sur le réseau de signalisation et ouvre un tunnel chiffré ; chaque message qu’elle reçoit est ensuite contrôlé (rang dans la séquence, horodatage, code de sécurité), et celui qui échoue est rejeté. Le sol est simulé, sauf en mode PCC, où c’est celui d’un vrai poste de commande. Une seule chose, parmi ce qui passe par cette liaison, décide de la marche du train : son autorisation de mouvement. Si elle cesse d’être renouvelée, la rame est freinée jusqu’à l’arrêt (avec les règles Détendu, seulement lorsqu’elle roule seule : un conducteur est simplement averti)."
           }
         }
       }
@@ -6701,6 +7611,16 @@
         }
       }
     },
+    "Time synchronisation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisation horaire"
+          }
+        }
+      }
+    },
     "Timekeeping": {
       "localizations": {
         "fr": {
@@ -6781,6 +7701,16 @@
         }
       }
     },
+    "Track data": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données de voie"
+          }
+        }
+      }
+    },
     "Traction": {
       "localizations": {
         "fr": {
@@ -6807,6 +7737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manipulateur de traction-freinage"
+          }
+        }
+      }
+    },
+    "Traffic picture": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image du trafic"
           }
         }
       }
@@ -6851,6 +7791,26 @@
         }
       }
     },
+    "Train in service": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rame en service"
+          }
+        }
+      }
+    },
+    "Train not in service with the control centre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rame non inscrite au PCC"
+          }
+        }
+      }
+    },
     "Train status": {
       "localizations": {
         "fr": {
@@ -6867,6 +7827,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "De la rame vers le sol"
+          }
+        }
+      }
+    },
+    "Trains on it": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rames en ligne"
           }
         }
       }
@@ -7081,6 +8051,16 @@
         }
       }
     },
+    "Weight": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravité"
+          }
+        }
+      }
+    },
     "What Is Exchanged": {
       "localizations": {
         "fr": {
@@ -7227,6 +8207,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contrôleur de zone %lld"
+          }
+        }
+      }
+    },
+    "Zone controller %lld, %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrôleur de zone %lld, %@"
+          }
+        }
+      }
+    },
+    "Zone controller session": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session avec le contrôleur de zone"
           }
         }
       }

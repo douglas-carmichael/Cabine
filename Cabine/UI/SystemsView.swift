@@ -129,15 +129,22 @@ extension PCCLink.Event {
     /// The event in the reader's language.
     var title: String {
         switch self {
+        case .scanning: String(localized: "Network: scanning the radio channels")
         case let .cellHeard(accessPoint): String(localized: "Network: access point \(accessPoint) heard, synchronising")
+        case let .synchronised(slot): String(localized: "Network: radio synchronised, slot \(slot)")
         case .authenticating: String(localized: "Network: authenticating (802.1X)")
         case .authenticated: String(localized: "Network: authentication accepted")
         case let .admitted(network): String(localized: "Network: admission control passed, signalling network \(network)")
+        case .addressed: String(localized: "Network: address given to the on-board router")
         case let .routed(paths): String(localized: "Network: on-board router ready, \(paths) radio paths")
+        case let .clockSet(offset): String(localized: "Network: clock set by the time server, \(offset) ms out")
         case .tunnelOpened: String(localized: "Network: encrypted tunnel opened")
         case let .zoneSession(zone): String(localized: "Network: session opened with zone controller \(zone + 1)")
+        case .databaseChecked: String(localized: "Network: track data match the zone controller's")
         case .registered: String(localized: "Network: train registered with the control centre")
         case let .discovered(rames): String(localized: "Network: traffic picture received, \(rames) other trains")
+        case .localised: String(localized: "Network: train localised by the zone controller")
+        case .authorityGranted: String(localized: "Network: first movement authority received, train under CBTC")
         case let .zoneTransfer(from, to): String(localized: "Network: handed from zone controller \(from + 1) to \(to + 1)")
         case .reauthenticated: String(localized: "Network: authentication renewed")
         case .keysRenewed: String(localized: "Network: tunnel keys renewed")
@@ -163,6 +170,8 @@ extension PCCLink.Event {
             }
         case .authorityExpired: String(localized: "Network: movement authority expired")
         case .authorityRenewed: String(localized: "Network: movement authority renewed")
+        case .centreSilent: String(localized: "Network: the control centre is not answering")
+        case .centreBack: String(localized: "Network: the control centre is answering again")
         case .ringing: String(localized: "Radio: the control centre is calling")
         case let .said(word, _): String(localized: word.gist)
         }
@@ -1116,6 +1125,27 @@ extension PCCLink.State {
     }
 }
 
+extension PCCLink.Step {
+    /// The step of signing in, in the reader's language.
+    var title: String {
+        switch self {
+        case .scan: String(localized: "Channel scan")
+        case .radio: String(localized: "Radio synchronisation")
+        case .authentication: String(localized: "Authentication (802.1X)")
+        case .admission: String(localized: "Admission control")
+        case .addressing: String(localized: "Router address")
+        case .routing: String(localized: "Routing")
+        case .time: String(localized: "Time synchronisation")
+        case .tunnel: String(localized: "Encrypted tunnel")
+        case .zone: String(localized: "Zone controller session")
+        case .database: String(localized: "Track data")
+        case .supervision: String(localized: "Registration with the control centre")
+        case .discovery: String(localized: "Traffic picture")
+        case .localisation: String(localized: "Localisation")
+        }
+    }
+}
+
 extension PCCLink.Equipment {
     func title(zone: Int) -> String {
         switch self {
@@ -1144,6 +1174,34 @@ extension PCCLink.FlowKind {
 
 /// The train's link to the control centre: the radios, how the train stands with the network, what it
 /// reaches at the wayside, and what has become of every message.
+private extension PCCLink.CentreAlarm.Kind {
+    /// What is wrong with the control centre, in the language the app runs in.
+    var title: String {
+        switch self {
+        case let .unreachable(seconds): String(localized: "The control centre has not answered for \(PCCLink.span(seconds))")
+        case .closing: String(localized: "The control centre is closing the line")
+        case .emergencyStop: String(localized: "General emergency stop of the line")
+        case .braked: String(localized: "Emergency brake ordered by the control centre")
+        case .lineRefused: String(localized: "The control centre would not hand over its line")
+        case .lineUnusable: String(localized: "The control centre's line cannot be built")
+        case .lineUnknown: String(localized: "The control centre's line is unknown to this version of Cabine")
+        case .lineOtherRevision: String(localized: "The control centre runs another revision of the line")
+        case .authorityExpired: String(localized: "Movement authority expired")
+        case .lineOutOfService: String(localized: "Line service is off at the control centre")
+        case let .otherLine(name, fetching): fetching ? String(localized: "Fetching \(name) from the control centre")
+                                                        : String(localized: "The control centre is running \(name)")
+        case .noLine: String(localized: "The control centre is on no line")
+        case .notRegistered: String(localized: "Train not in service with the control centre")
+        case let .authorityStale(seconds): String(localized: "Movement authority not renewed for \(PCCLink.span(seconds))")
+        case .pictureStale: String(localized: "The picture of the traffic is out of date")
+        case let .slow(seconds): String(localized: "Slow answers: \(Int((seconds * 1000).rounded())) ms")
+        case .held: String(localized: "Held at the platform by order of the control centre")
+        case .call: String(localized: "The control centre is calling")
+        case .message: String(localized: "A message from the control centre awaits acknowledgement")
+        }
+    }
+}
+
 private struct NetworkPane: View {
     let s: TrainSystems
     let link: PCCLink?
@@ -1168,6 +1226,37 @@ private struct NetworkPane: View {
                 Readout(title: "Messages lost", value: l.isUp ? figure(l.loss * 100, 1) : "—", unit: "%", tint: l.loss > 0.01 ? .orange : .primary)
                 Readout(title: "Sent", value: figure(l.uplinkRate / 1000, 1), unit: "kbit/s")
                 Readout(title: "Received", value: figure(l.downlinkRate / 1000, 1), unit: "kbit/s")
+                // In PCC mode the wayside is a real control centre: which one, and whether it answers.
+                Readout(title: "Control centre",
+                        value: l.centre.map { $0.connected ? ($0.name.isEmpty ? "PCC" : $0.name) : String(localized: "Not answering") } ?? String(localized: "Simulated by the game"),
+                        tint: l.centre.map { $0.connected ? .green : .red } ?? .secondary)
+            }
+        }
+        // PCC mode: the connection to the real control centre as it stands, and what is wrong with it.
+        if let centre = l.centre {
+            Panel(title: "Control Centre") {
+                Tiles {
+                    Readout(title: "Name", value: centre.name.isEmpty ? "PCC" : centre.name, tint: centre.connected ? .primary : .secondary)
+                    Readout(title: "Address", value: centre.address.isEmpty ? "—" : centre.address, tint: centre.connected ? .primary : .secondary)
+                    Readout(title: "State", value: standing(centre), tint: !centre.connected ? .red : (centre.inService ? .green : .orange))
+                    Readout(title: "Its line", value: centre.line ?? String(localized: "No line"), tint: centre.onLine ? .primary : .orange)
+                    Readout(title: "Trains on it", value: centre.onLine ? figure(Double(centre.rames)) : "—")
+                    Readout(title: "Of them cabs", value: centre.onLine ? figure(Double(centre.cabs)) : "—")
+                    Readout(title: "Round trip", value: centre.roundTrip.map { figure($0 * 1000) } ?? "—", unit: "ms",
+                            tint: (centre.roundTrip ?? 0) > 0.25 ? .orange : .primary)
+                    Readout(title: "Last heard", value: figure(centre.silence, 1), unit: "s", tint: centre.connected ? .primary : .red)
+                    Readout(title: "Messages sent", value: figure(Double(centre.sent)))
+                    Readout(title: "Messages received", value: figure(Double(centre.received)))
+                }
+                let alarms = l.centreAlarms
+                if alarms.isEmpty {
+                    Label("Nothing is wrong with the connection.", systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Sheet(columns: ["Alarm", "Weight"],
+                          rows: alarms.map { [.init($0.kind.title, $0.alarm ? .red : .orange),
+                                              .init($0.alarm ? String(localized: "Alarm") : String(localized: "Caution"), .secondary)] })
+                }
             }
         }
         Panel(title: "Radios") {
@@ -1177,6 +1266,9 @@ private struct NetworkPane: View {
                        .init(radio.attached ? figure(radio.level) : "—", !radio.attached ? .red : (radio.level >= PCCLink.plannedLevel ? .primary : .orange)),
                        .init(String(format: "%02d", l.cell + 1)), .init(figure(l.channel, 1))]
                   })
+        }
+        Panel(title: "Signing In") {
+            Sheet(columns: ["Step", "Done after (s)", "Result"], rows: startup(l))
         }
         Panel(title: "Access and Security") {
             Sheet(columns: ["Step", "State", "Detail"], rows: access(l))
@@ -1213,10 +1305,50 @@ private struct NetworkPane: View {
                        .init(flow.kind.period.map { figure($0 * 1000) } ?? "—"), .init(figure(Double(flow.frames)))]
                   })
         }
-        Text("The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand (with Relaxed rules, only while it is driving itself: a driver is just told).")
+        Text("The train reaches the control centre by the radio of its signalling system, in the 5.9 GHz band, and by a TETRA radio for voice. Before anything is exchanged it proves who it is, is admitted to the signalling network and opens an encrypted tunnel; every message it receives is then checked for its place in the sequence, its time and its safety code, and one that fails is rejected. The wayside is simulated, unless the game is in PCC mode, when it is a real control centre's. One thing that comes over this link decides how the train runs: its movement authority. If that stops being renewed, the train is braked to a stand (with Relaxed rules, only while it is driving itself: a driver is just told).")
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// How far the train has got with a real control centre.
+    private func standing(_ centre: PCCLink.Reach) -> String {
+        if !centre.connected { return String(localized: "Not answering") }
+        if !centre.onLine { return centre.fetchingLine ? String(localized: "Fetching its line") : String(localized: "Connected, not on its line") }
+        return centre.inService ? String(localized: "Train in service") : String(localized: "On its line")
+    }
+
+    /// One row for each step of signing in: how long after the radios began to listen it was done, and what
+    /// it settled, as things stood then; and a last row for the first movement authority.
+    private func startup(_ l: PCCLink) -> [[Sheet.Cell]] {
+        let u = l.startup
+        func result(_ step: PCCLink.Step) -> String {
+            switch step {
+            case .scan: String(localized: "Cell \(String(format: "%02d", u.cell + 1)), access point \(String(format: "%03d", u.accessPoint)), \(figure(u.level)) dBm")
+            case .radio: String(localized: "\(figure(PCCLink.channels[u.cell % PCCLink.channels.count], 1)) MHz, slot \(u.slot) of \(PCCLink.slots)")
+            case .authentication: String(localized: "EAP-TLS, certificate of rame \(s.rame.label)")
+            case .admission: String(localized: "Signalling network \(PCCLink.signallingNetwork)")
+            case .addressing: l.address + "/24"
+            case .routing: u.byFront ? String(localized: "Radio paths: \(u.paths), sending by the front radio") : String(localized: "Radio paths: \(u.paths), sending by the rear radio")
+            case .time: String(localized: "Clock corrected by \(u.offset) ms")
+            case .tunnel: String(localized: "IKEv2, gateway \(l.address(of: .gateway))")
+            case .zone: String(localized: "Zone controller \(u.zone + 1), \(l.zoneAddress)")
+            case .database: String(localized: "Revision \(l.database.isEmpty ? "—" : l.database)")
+            case .supervision: String(localized: "Mission received")
+            case .discovery: String(localized: "Other trains: \(u.rames)")
+            case .localisation: String(localized: "Chainage \(figure(u.chainage)) m, within \(figure(u.uncertainty, 1)) m")
+            }
+        }
+        let done = l.stepsDone
+        var rows: [[Sheet.Cell]] = PCCLink.Step.allCases.map { step in
+            let finished = step.rawValue < done && step.rawValue < u.times.count
+            let time: Sheet.Cell = finished ? .init(figure(u.times[step.rawValue], 2)) : (l.step == step ? .init(String(localized: "In progress"), .orange) : .init("—", .secondary))
+            return [.init(step.title), time, .init(finished ? result(step) : "", .secondary)]
+        }
+        rows.append([.init(String(localized: "Movement authority")),
+                     u.authority.map { .init(figure($0, 2)) } ?? (l.isUp ? .init(String(localized: "In progress"), .orange) : .init("—", .secondary)),
+                     .init(u.authority != nil ? String(localized: "Received: the train is under CBTC") : "", .secondary)])
+        return rows
     }
 
     /// One row for each thing the network grants the train: what it is, whether it has it, and the detail.

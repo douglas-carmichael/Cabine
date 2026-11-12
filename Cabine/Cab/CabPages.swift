@@ -141,14 +141,19 @@ extension PCCLink.Step {
     /// What the network pages call this step of signing in.
     var legend: String {
         switch self {
+        case .scan: "BALAYAGE DES CANAUX"
         case .radio: "SYNCHRONISATION RADIO"
-        case .authentication: "AUTHENTIFICATION"
-        case .admission: "ADMISSION RÉSEAU"
+        case .authentication: "AUTHENTIFICATION 802.1X"
+        case .admission: "ADMISSION RÉSEAU (NAC)"
+        case .addressing: "ADRESSAGE DU ROUTEUR"
         case .routing: "ROUTAGE"
+        case .time: "SYNCHRONISATION HORAIRE"
         case .tunnel: "TUNNEL CHIFFRÉ"
         case .zone: "SESSION CZ"
+        case .database: "DONNÉES DE VOIE"
         case .supervision: "INSCRIPTION AU PCC"
         case .discovery: "IMAGE DU TRAFIC"
+        case .localisation: "LOCALISATION"
         }
     }
 }
@@ -181,15 +186,22 @@ extension PCCLink.Event {
     var legend: String {
         switch self {
         case .ringing, .said: ""
+        case .scanning: "BALAYAGE DES CANAUX RADIO"
         case let .cellHeard(accessPoint): String(format: "BORNE %03d ENTENDUE, SYNCHRONISATION", accessPoint)
+        case let .synchronised(slot): "RADIO SYNCHRONISÉE · CRÉNEAU \(slot)"
         case .authenticating: "AUTHENTIFICATION 802.1X EN COURS"
         case .authenticated: "AUTHENTIFICATION ACCEPTÉE"
         case let .admitted(network): "ADMISSION (NAC) ACCORDÉE · VLAN \(network)"
+        case .addressed: "ADRESSE ATTRIBUÉE AU ROUTEUR EMBARQUÉ"
         case let .routed(paths): "ROUTEUR EMBARQUÉ PRÊT · \(paths) CHEMIN\(paths > 1 ? "S" : "") RADIO"
+        case let .clockSet(offset): "HORLOGE SYNCHRONISÉE · ÉCART \(offset) ms"
         case .tunnelOpened: "TUNNEL CHIFFRÉ OUVERT"
         case let .zoneSession(zone): "SESSION OUVERTE AVEC CZ \(zone + 1)"
+        case .databaseChecked: "DONNÉES DE VOIE CONFORMES"
         case .registered: "RAME INSCRITE AU PCC"
         case let .discovered(rames): "IMAGE DU TRAFIC REÇUE · \(rames) RAME\(rames > 1 ? "S" : "")"
+        case .localised: "RAME LOCALISÉE"
+        case .authorityGranted: "PREMIÈRE AUTORISATION DE MOUVEMENT · RAME SOUS CBTC"
         case let .zoneTransfer(from, to): "TRANSFERT CZ \(from + 1) → CZ \(to + 1)"
         case .reauthenticated: "RÉAUTHENTIFICATION ACCEPTÉE"
         case .keysRenewed: "CLÉS DU TUNNEL RENOUVELÉES"
@@ -215,13 +227,15 @@ extension PCCLink.Event {
             }
         case .authorityExpired: "AUTORISATION DE MOUVEMENT EXPIRÉE"
         case .authorityRenewed: "AUTORISATION DE MOUVEMENT RENOUVELÉE"
+        case .centreSilent: "PCC INJOIGNABLE"
+        case .centreBack: "PCC DE NOUVEAU JOINT"
         }
     }
 
     /// True for what the journal prints in red, and for what it prints in amber.
     var isAlarm: Bool {
         switch self {
-        case .lost, .authorityExpired, .fault(.cell), .fault(.zoneController): true
+        case .lost, .authorityExpired, .centreSilent, .fault(.cell), .fault(.zoneController): true
         default: false
         }
     }
@@ -1423,15 +1437,32 @@ enum CabPages {
 
     /// What the rame is saying to its control centre, and how: the two radios with the access points they
     /// are on, the voice radio, the addresses at each end, how long an answer takes and how much is lost,
-    /// every flow of messages with what the last one said, and the last things worth a line.
+    /// every flow of messages with what the last one said, and the last things worth a line. In PCC mode
+    /// the flows give way to the connection to the real control centre, as it stands, and its alarms.
     private static func network(_ c: Canvas, _ d: CabDisplayData, _ l: PCCLink, rame: String, tabs: [String]) {
-        let status: (String, UInt32)
+        // Until the train is on the network, and for a few seconds after, the page is the list of the steps
+        // that take it there; unless it is a real control centre that keeps it waiting, which is then what
+        // there is to show.
+        let keptWaiting = l.centre != nil && l.state == .signingIn && l.waited > 2
+        if !keptWaiting, l.state == .searching || l.state == .signingIn || (l.state != .lost && (l.sinceSignIn ?? PCCLink.startupShown) < PCCLink.startupShown) {
+            startup(c, l, rame: rame, tabs: tabs)
+            return
+        }
+        var status: (String, UInt32)
         switch l.state {
         case .searching: status = ("RECHERCHE D'UNE CELLULE", amber)
         case .signingIn: status = (l.step?.legend ?? "CONNEXION EN COURS", amber)
         case .established: status = ("LIAISON PCC ÉTABLIE", green)
         case .degraded: status = ("LIAISON DÉGRADÉE", amber)
         case .lost: status = ("LIAISON PERDUE", red)
+        }
+        // A real control centre that does not answer, or that the train is not on the line of, comes first.
+        if let centre = l.centre, l.state != .lost {
+            if !centre.connected {
+                status = ("PCC INJOIGNABLE", red)
+            } else if !centre.onLine {
+                status = ("PCC CONNECTÉ · HORS LIGNE", amber)
+            }
         }
         frame(c, title: "RÉSEAU · CBTC 5,9 GHz", status: status.0, statusColor: status.1, tabs: tabs, selected: ServicePage.network.rawValue)
         let w = size.width
@@ -1468,23 +1499,30 @@ enum CabPages {
         let ends: [(String, String, UInt32, UInt32?)] = [
             ("IP RAME " + rame, l.address, text, l.front.attached || l.rear.attached ? green : red),
             ("CONTRÔLEUR CZ \(l.zone + 1)", l.zoneAddress, l.isUp ? text : dim, session),
-            (l.pccName, l.pccAddress, l.isUp ? text : dim, session),
+            (l.centre.flatMap { $0.name.isEmpty ? nil : String($0.name.uppercased().prefix(16)) } ?? l.pccName, l.pccAddress, l.isUp ? text : dim,
+             l.centre.map { $0.connected ? session : red } ?? session),
             ("CRÉNEAU", l.isUp ? "\(l.slot) / \(PCCLink.slots)" : "—", text, nil),
             ("LATENCE", l.isUp ? number(l.latency) + " ms" : "—", l.latency > 150 ? amber : text, nil),
             ("PERTES", l.isUp ? number(l.loss * 100, 1) + " %" : "—", l.loss > 0.01 ? amber : text, nil)
         ]
         let columns: [CGFloat] = [22, 134, 272, 394, 474, 562]
-        for (x, item) in zip(columns, ends) {
+        for (index, (x, item)) in zip(columns, ends).enumerated() {
             var at = x
             if let lamp = item.3 {
                 c.fillCircle(center: CGPoint(x: x + 4, y: 148), radius: 3.5, Canvas.color(lamp))
                 at += 12
             }
-            label(c, item.0, at, 148, size: 10)
+            // A heading keeps to its column: a real control centre's name can be longer than the played one's.
+            let room = (index + 1 < columns.count ? columns[index + 1] : w - 18) - at - 8
+            label(c, item.0, at, 148, size: 10, maxWidth: room)
             value(c, item.1, x, 166, size: 13, color: item.2, align: .left)
         }
         c.line(from: CGPoint(x: 18, y: 181), to: CGPoint(x: w - 18, y: 181), Canvas.color(rule), width: 2)
 
+        if let centre = l.centre {
+            // PCC mode: the connection to the real control centre, and what is wrong with it if anything is.
+            control(c, l, centre)
+        } else {
         // What is exchanged: each flow, which way it goes, how often, how many so far, and what the last said.
         label(c, "ÉCHANGES", 22, 193, size: 10)
         label(c, "PÉRIODE", 250, 193, size: 10, align: .right)
@@ -1506,16 +1544,136 @@ enum CabPages {
                    color: Canvas.color(flow.frames > 0 && l.isUp ? text : faint), align: .left, tracking: 0.4, maxWidth: w - 354)
             y += 20
         }
+        }
         c.line(from: CGPoint(x: 18, y: 327), to: CGPoint(x: w - 18, y: 327), Canvas.color(rule), width: 1)
 
         // The last two things worth a line, newest first.
-        y = 342
+        var y: CGFloat = 342
         for entry in l.log.reversed().prefix(2) {
             value(c, clock(entry.clock), 22, y, size: 11, color: dim, align: .left)
             let arrow = entry.uplink.map { $0 ? "▲ " : "▼ " } ?? ""
             let color: UInt32 = entry.weight == .alarm ? red : (entry.weight == .notable ? amber : text)
             c.text(arrow + entry.text, at: CGPoint(x: 96, y: y), font: heading(11), color: Canvas.color(color), align: .left, tracking: 0.4, maxWidth: w - 118)
             y += 18
+        }
+    }
+
+    /// PCC mode, the lower half of the RÉSEAU page: on the left the connection to the real control centre as
+    /// it stands (which it is and where, how far the train has got with it, the line it is on and what it has
+    /// on it, how that line is being worked, how long an answer takes and how long since it was heard), and
+    /// on the right what is wrong at this moment, the alarms first.
+    private static func control(_ c: Canvas, _ l: PCCLink, _ centre: PCCLink.Reach) {
+        let w = size.width
+        label(c, "LIAISON AVEC LE PCC", 22, 193, size: 10)
+        value(c, "▲ " + grouped(Double(centre.sent)) + "   ▼ " + grouped(Double(centre.received)), 318, 193, size: 10, color: dim, align: .right)
+        let standing: (String, UInt32)
+        if !centre.connected {
+            standing = ("INJOIGNABLE", red)
+        } else if !centre.onLine {
+            standing = (centre.fetchingLine ? "RÉCEPTION DE LA LIGNE" : "CONNECTÉ · HORS LIGNE", amber)
+        } else if !centre.inService {
+            standing = ("SUR LA LIGNE", amber)
+        } else {
+            standing = ("RAME EN SERVICE", green)
+        }
+        let working: (String, UInt32)
+        switch centre.mode {
+        case "normal": working = ("NORMALE", green)
+        case "stopped": working = (centre.line == nil ? "AUCUNE LIGNE" : "HORS SERVICE", amber)
+        case "emergency": working = ("ARRÊT GÉNÉRAL", red)
+        default: working = ("—", dim)
+        }
+        var line = centre.line.map { $0.uppercased() } ?? "—"
+        if centre.onLine { line += " · \(centre.rames) RAME\(centre.rames > 1 ? "S" : "") · \(centre.cabs) CABINE\(centre.cabs > 1 ? "S" : "")" }
+        let heard = centre.connected ? number(centre.silence, 1) + " s" : PCCLink.span(centre.silence)
+        let answer = centre.roundTrip.map { number($0 * 1000) + " ms" } ?? "—"
+        let rows: [(String, String, UInt32)] = [
+            ("PCC", centre.name.isEmpty ? "—" : centre.name.uppercased(), centre.connected ? text : dim),
+            ("ADRESSE", centre.address.isEmpty ? "—" : centre.address, centre.connected ? text : dim),
+            ("ÉTAT", standing.0, standing.1),
+            ("LIGNE", line, centre.onLine ? text : dim),
+            ("EXPLOITATION", working.0, centre.connected ? working.1 : dim),
+            ("ALLER-RETOUR", answer + " · ENTENDU IL Y A " + heard, (centre.roundTrip ?? 0) > 0.25 || !centre.connected ? amber : text)
+        ]
+        var y: CGFloat = 212
+        for row in rows {
+            label(c, row.0, 22, y, size: 10)
+            c.text(row.1, at: CGPoint(x: 124, y: y), font: heading(11), color: Canvas.color(row.2), align: .left, tracking: 0.4, maxWidth: 196)
+            y += 19
+        }
+        c.line(from: CGPoint(x: 327, y: 187), to: CGPoint(x: 327, y: 321), Canvas.color(rule), width: 1)
+
+        let alarms = l.centreAlarms
+        label(c, "ALARMES", 340, 193, size: 10)
+        let serious = alarms.filter(\.alarm).count
+        value(c, alarms.isEmpty ? "AUCUNE" : "\(alarms.count)", w - 22, 193, size: 10, color: alarms.isEmpty ? green : (serious > 0 ? red : amber), align: .right)
+        y = 212
+        if alarms.isEmpty {
+            c.fillCircle(center: CGPoint(x: 345, y: y), radius: 3.5, Canvas.color(green))
+            c.text("LIAISON NOMINALE", at: CGPoint(x: 356, y: y), font: heading(11), color: Canvas.color(dim), align: .left, tracking: 0.4, maxWidth: w - 378)
+        }
+        for alarm in alarms.prefix(6) {
+            c.fillCircle(center: CGPoint(x: 345, y: y), radius: 3.5, Canvas.color(alarm.alarm ? red : amber))
+            c.text(alarm.text, at: CGPoint(x: 356, y: y), font: heading(11), color: Canvas.color(alarm.alarm ? red : amber), align: .left, tracking: 0.4, maxWidth: w - 378)
+            y += 19
+        }
+    }
+
+    /// The train coming on to the network: every step of signing in, each with a lamp, green once done and
+    /// amber while in hand, what it settled and how long after the radios began to listen; then the first
+    /// movement authority, which puts the train under CBTC; and the last thing the link has to say.
+    private static func startup(_ c: Canvas, _ l: PCCLink, rame: String, tabs: [String]) {
+        let steps = PCCLink.Step.allCases
+        let done = l.stepsDone
+        let status: (String, UInt32)
+        switch l.state {
+        case .searching: status = ("RECHERCHE D'UNE CELLULE", amber)
+        case .signingIn: status = ("MISE EN RÉSEAU \(min(done + 1, steps.count)) / \(steps.count)", amber)
+        default: status = (l.hasAuthority ? "RAME SOUS CBTC" : "LIAISON PCC ÉTABLIE", green)
+        }
+        frame(c, title: "RÉSEAU · CBTC 5,9 GHz", status: status.0, statusColor: status.1, tabs: tabs, selected: ServicePage.network.rawValue)
+        let w = size.width
+        let s = l.startup
+        // What each step settled, as it stood when it was done.
+        func result(_ step: PCCLink.Step) -> String {
+            switch step {
+            case .scan: String(format: "CELLULE %02d · BORNE %03d · %@ dBm", s.cell + 1, s.accessPoint, number(s.level))
+            case .radio: "\(PCCLink.megahertz(PCCLink.channels[s.cell % PCCLink.channels.count])) MHz · CRÉNEAU \(s.slot) / \(PCCLink.slots)"
+            case .authentication: "EAP-TLS · CERTIFICAT RAME " + rame
+            case .admission: "VLAN \(PCCLink.signallingNetwork) SIGNALISATION"
+            case .addressing: l.address + " / 24"
+            case .routing: "\(s.paths) CHEMIN\(s.paths > 1 ? "S" : "") · RADIO \(s.byFront ? "AVANT" : "ARRIÈRE")"
+            case .time: "ÉCART CORRIGÉ : \(s.offset) ms"
+            case .tunnel: "IKEv2 · PASSERELLE " + l.address(of: .gateway)
+            case .zone: "CZ \(s.zone + 1) · " + l.zoneAddress
+            case .database: "RÉVISION " + (l.database.isEmpty ? "—" : l.database)
+            case .supervision: (l.centre.flatMap { $0.name.isEmpty ? nil : $0.name.uppercased() } ?? l.pccName) + " · MISSION REÇUE"
+            case .discovery: "\(s.rames) RAME\(s.rames > 1 ? "S" : "")"
+            case .localisation: "PK " + PCCLink.metres(s.chainage) + " · ± " + number(s.uncertainty, 1) + " m"
+            }
+        }
+        func row(_ y: CGFloat, _ legend: String, done: Bool, inHand: Bool, _ what: String, at time: Double?) {
+            c.fillCircle(center: CGPoint(x: 27, y: y), radius: 4, Canvas.color(done ? green : (inHand ? amber : faint)))
+            label(c, legend, 40, y, size: 10, color: done ? dim : (inHand ? text : faint), maxWidth: 190)
+            c.text(done ? what : (inHand ? "EN COURS" : "—"), at: CGPoint(x: w - 78, y: y), font: heading(11),
+                   color: Canvas.color(done ? text : (inHand ? amber : faint)), align: .right, tracking: 0.4, maxWidth: 330)
+            if let time { value(c, number(time, 1) + " s", w - 22, y, size: 10, color: dim, align: .right) }
+        }
+        var y: CGFloat = 64
+        for step in steps {
+            let finished = step.rawValue < done
+            row(y, step.legend, done: finished, inHand: l.step == step, result(step), at: finished && step.rawValue < s.times.count ? s.times[step.rawValue] : nil)
+            y += 19.5
+        }
+        // The last thing signing in waits for comes from the zone controller once the train is on the network.
+        let authority = l.flows.first { $0.kind == .authority }?.content ?? ""
+        row(y, "AUTORISATION DE MOUVEMENT", done: s.authority != nil, inHand: l.isUp && s.authority == nil, authority.isEmpty ? "REÇUE" : authority, at: s.authority)
+        c.line(from: CGPoint(x: 18, y: 344), to: CGPoint(x: w - 18, y: 344), Canvas.color(rule), width: 1)
+        if let entry = l.log.last {
+            value(c, clock(entry.clock), 22, 358, size: 11, color: dim, align: .left)
+            let arrow = entry.uplink.map { $0 ? "▲ " : "▼ " } ?? ""
+            let color: UInt32 = entry.weight == .alarm ? red : (entry.weight == .notable ? amber : text)
+            c.text(arrow + entry.text, at: CGPoint(x: 96, y: 358), font: heading(11), color: Canvas.color(color), align: .left, tracking: 0.4, maxWidth: w - 118)
         }
     }
 

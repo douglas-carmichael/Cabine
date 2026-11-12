@@ -35,6 +35,8 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.cabSway) private var cabSway = true
     @AppStorage(SettingsKey.digitalInstruments) private var digitalInstruments = true
     @AppStorage(SettingsKey.networkIncidents) private var networkIncidents = PCCLink.Incidents.occasional.rawValue
+    @AppStorage(SettingsKey.controlCentre) private var controlCentre = false
+    @AppStorage(SettingsKey.controlCentreAddress) private var controlCentreAddress = "127.0.0.1:\(PCCWire.port)"
 
     var body: some View {
         Form {
@@ -57,6 +59,13 @@ private struct GeneralSettings: View {
                 }
             } footer: {
                 Text("Now and then something goes wrong with the radio link to the control centre: an access point out of service, interference, a zone controller changing over. Most faults only raise an alert. If the train loses its movement authority it brakes to a stand (with Relaxed rules, only while it is driving itself: a driver is just told), and you carry on by hand on the lineside signals, which light again, until the link is back. This applies from the next service.")
+            }
+            Section {
+                Toggle("Take the line and the other trains from a control centre (PCC mode)", isOn: $controlCentre)
+                TextField("Address of the control centre", text: $controlCentreAddress, prompt: Text(verbatim: "127.0.0.1:\(PCCWire.port)"))
+                    .disabled(!controlCentre)
+            } footer: {
+                Text("In PCC mode the line, the other trains on it and your movement authority come from a control centre on the network, cabinePCC, which keeps the lines, runs the automatic trains, keeps every train apart and supervises every Cabine connected to it. Give its host name or address, with its port if that is not 5289. Without a control centre the game runs its own. This applies from the next service.")
             }
             Section {
                 Toggle("Pause when Cabine is in the background", isOn: $pauseInBackground)

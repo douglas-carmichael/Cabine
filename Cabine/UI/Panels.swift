@@ -28,6 +28,31 @@ private struct PanelCard<Content: View>: View {
 }
 
 struct StartPanel: View {
+    /// How the game stands with its control centre, in PCC mode, in a sentence.
+    static func describe(_ centre: Centre.Summary, at address: String) -> String {
+        let name = centre.name.isEmpty ? "PCC" : centre.name
+        switch centre.stage {
+        case .unreachable:
+            return String(localized: "Looking for a control centre at \(address)…")
+        case .connected:
+            // The line is the control centre's: the game loads it, fetching it first if it does not hold it.
+            guard let line = centre.otherLine ?? centre.line else {
+                return String(localized: "\(name) is on no line yet: its operator has to choose one")
+            }
+            switch centre.lineTrouble {
+            case .refused?: return String(localized: "\(name) would not hand over \(line)")
+            case .unusable?: return String(localized: "The \(line) that \(name) handed over cannot be built")
+            case .notBuiltIn?: return String(localized: "\(name) is running \(line), which this version of Cabine does not have")
+            case .otherRevision?: return String(localized: "\(name) is running another revision of \(line) than this version of Cabine builds")
+            case nil: break
+            }
+            return centre.fetchingLine ? String(localized: "\(name) is running \(line): fetching it…")
+                                       : String(localized: "\(name) is running \(line): loading it…")
+        case .onLine, .inService:
+            return String(localized: "\(name): \(centre.rames) trains on the line, \(centre.cabs) of them driven from a cab")
+        }
+    }
+
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
 
@@ -50,17 +75,28 @@ struct StartPanel: View {
                         Text("Line")
                             .gridColumnAlignment(.trailing)
                         VStack(alignment: .leading, spacing: 8) {
+                            let offered = LineCatalog.offered
                             Picker("Line", selection: Binding(get: { model.lineID }, set: { model.selectLine($0) })) {
-                                ForEach(LineCatalog.summaries) { line in
+                                ForEach(offered) { line in
                                     Text(verbatim: line.designation).tag(line.id)
                                 }
                             }
                             .pickerStyle(.segmented)
                             .labelsHidden()
+                            // In PCC mode the line is the control centre's, which may have handed over one
+                            // the game did not have: the control is made again when the choices change.
+                            .disabled(model.lineIsTheCentres)
+                            .id(offered.map(\.id).joined(separator: " "))
                             Text(verbatim: model.lineSummary.blurb)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                            if model.lineIsTheCentres {
+                                Text("In PCC mode the line is the control centre's choice.")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                     }
                     GridRow {
@@ -111,6 +147,20 @@ struct StartPanel: View {
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    // In PCC mode: how the game stands with its control centre.
+                    if let hud = model.game?.hud, let centre = hud.centre {
+                        GridRow {
+                            Text("PCC")
+                            Label {
+                                Text(StartPanel.describe(centre, at: hud.centreAddress))
+                                    .font(.callout)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: centre.stage >= .onLine ? "antenna.radiowaves.left.and.right" : "antenna.radiowaves.left.and.right.slash")
+                                    .foregroundStyle(centre.stage >= .onLine ? Color.green : Color.orange)
+                            }
                         }
                     }
                 }

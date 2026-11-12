@@ -5,6 +5,10 @@
 //  The lines the game can run: the invented Ligne 21 it began with, and real lines of the Paris Métro, read
 //  from the data files that Tools/import_lines.py writes from OpenStreetMap (Cabine/Lines/ligne-<n>.json).
 //
+//  In PCC mode the line is the control centre's: it keeps the lines and hands the game the one it is running
+//  (Sim/PCCWire.swift), as the very data of those files. A line handed over stands in for the game's own of
+//  the same id for as long as it is held, and is kept on disk so that it need not be asked for twice.
+//
 
 import Foundation
 
@@ -57,6 +61,11 @@ struct RealLineData: Decodable, Sendable {
     let rail: [Double]
     let openAir: [OpenStretch]
     let speedLimits: [Limit]
+
+    /// True when a line can be made of it.
+    var isUsable: Bool {
+        format == 1 && stations.count >= 2 && heading.count >= 2 && !rail.isEmpty && length > 0 && headingStep > 0 && levelStep > 0
+    }
 
     /// Heading in radians at `r` metres from the first stop, constant beyond either end.
     func heading(at r: Double) -> Double {
@@ -133,7 +142,7 @@ enum LineCatalog {
             guard let url = Bundle.main.url(forResource: "ligne-\(id)", withExtension: "json") else { continue }
             do {
                 let data = try JSONDecoder().decode(RealLineData.self, from: Data(contentsOf: url))
-                if data.format == 1, data.stations.count >= 2, data.heading.count >= 2, !data.rail.isEmpty { files[id] = data }
+                if data.isUsable { files[id] = data }
             } catch {
                 FileHandle.standardError.write(Data("ligne-\(id).json could not be read: \(error)\n".utf8))
             }
@@ -141,16 +150,160 @@ enum LineCatalog {
         return files
     }()
 
-    /// Every line that can be run, the invented one first.
+    /// Every line the game has of its own, the invented one first.
     static let summaries: [LineSummary] = [Line.ligne21().summary] + real.compactMap { files[$0].map(summary(of:)) }
 
+    /// Every line that can be run at this moment: the game's own, and those a control centre has handed it,
+    /// each in the place of the game's own of the same id.
+    static var offered: [LineSummary] {
+        let adopted = held.all
+        return summaries.map { own in adopted[own.id].map(summary(of:)) ?? own }
+            + adopted.keys.sorted().filter { id in !summaries.contains { $0.id == id } }.compactMap { adopted[$0].map(summary(of:)) }
+    }
+
     static func summary(_ id: String) -> LineSummary? {
-        summaries.first { $0.id == id }
+        held.all[id].map(summary(of:)) ?? summaries.first { $0.id == id }
     }
 
     /// Builds a line; an unknown one gives Ligne 21.
     static func line(_ id: String) -> Line {
-        files[id].map(Line.real) ?? Line.ligne21()
+        (held.all[id] ?? files[id]).map(Line.real) ?? Line.ligne21()
+    }
+
+    /// The data file of one of the game's own real lines, as it is in the app: what a control centre keeps
+    /// and hands on. Nil for the invented line, which has none.
+    static func sourceFile(of id: String) -> Data? {
+        guard real.contains(id), let url = Bundle.main.url(forResource: "ligne-\(id)", withExtension: "json") else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
+    // MARK: Lines from a control centre
+
+    /// Why a line that a control centre handed over cannot be run.
+    enum Refusal: Error, Equatable {
+        /// The package has no source, and the game has no line of its own under that id.
+        case notBuiltIn(String)
+        /// The source cannot be made a line of: too few stations, no track.
+        case unusable
+        /// The line as this game builds it is not the one the control centre runs: another version of the
+        /// game made the package. With the revision this game gives it.
+        case otherRevision(String)
+    }
+
+    /// The directory lines handed over are kept in from one launch to the next, if they are to be kept.
+    static var cache: URL? {
+        get { held.cache }
+        set { held.cache = newValue }
+    }
+
+    /// The revision of a line as the game now builds it: what a control centre is told it holds.
+    static func revision(of id: String) -> String? {
+        guard summary(id) != nil else { return nil }
+        if let known = held.revision(id) { return known }
+        let revision = line(id).described().rev
+        held.note(revision: revision, of: id)
+        return revision
+    }
+
+    /// True when the game holds this very line: as one of its own, as one handed over before, or kept on
+    /// disk from another time. A line found on disk is taken up, and one of the game's own that a different
+    /// line had stood in for is the game's own again.
+    static func holds(_ wanted: PCCWire.LineReference) -> Bool {
+        if revision(of: wanted.id) == wanted.rev { return true }
+        // The game's own, behind one a control centre handed over.
+        if held.all[wanted.id] != nil, own(wanted.id)?.described().rev == wanted.rev {
+            held.forget(wanted.id)
+            return true
+        }
+        // Kept from another time.
+        if let file = held.cache?.appendingPathComponent(fileName(wanted)), let raw = try? Data(contentsOf: file),
+           let kept = (try? JSONDecoder().decode(PCCWire.LinePush.self, from: raw))?.package
+            ?? (try? JSONDecoder().decode(PCCWire.LinePackage.self, from: raw)),
+           kept.description.id == wanted.id, kept.description.rev == wanted.rev, (try? adopt(kept)) != nil {
+            return true
+        }
+        return false
+    }
+
+    /// Takes up a line that a control centre has handed over: from then on it is the line of that id. The
+    /// line is built first, and refused if what this game makes of it is not what the control centre runs.
+    /// - Parameter raw: the message it came in, which is kept on disk if lines are kept.
+    static func adopt(_ package: PCCWire.LinePackage, raw: Data? = nil) throws {
+        let wanted = package.description
+        guard let source = package.source else {
+            // A line the game has built in.
+            guard let mine = own(wanted.id) else { throw Refusal.notBuiltIn(wanted.id) }
+            let revision = mine.described().rev
+            guard revision == wanted.rev else { throw Refusal.otherRevision(revision) }
+            held.forget(wanted.id)
+            return
+        }
+        guard source.isUsable, source.id == wanted.id else { throw Refusal.unusable }
+        let revision = Line.real(source).described().rev
+        guard revision == wanted.rev else { throw Refusal.otherRevision(revision) }
+        held.adopt(source, revision: revision)
+        if let raw, let directory = held.cache {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try? raw.write(to: directory.appendingPathComponent(fileName(wanted.reference)), options: .atomic)
+        }
+    }
+
+    /// Gives back the game's own lines in place of every line a control centre handed over.
+    static func release() {
+        held.forgetAll()
+    }
+
+    /// The game's own line of that id, whatever stands in for it at this moment.
+    private static func own(_ id: String) -> Line? {
+        id == fictional ? Line.ligne21() : files[id].map(Line.real)
+    }
+
+    private static func fileName(_ line: PCCWire.LineReference) -> String {
+        let safe = (line.id + "-" + line.rev).map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "_" }
+        return "ligne-" + String(safe) + ".json"
+    }
+
+    private static let held = Held()
+
+    /// The lines handed over, and the revision of each line as now built. Lines are loaded from the main
+    /// actor and described from tools that run off it, so what changes is kept behind a lock.
+    private final class Held: @unchecked Sendable {
+        private let lock = NSLock()
+        private var adopted: [String: RealLineData] = [:]
+        private var revisions: [String: String] = [:]
+        private var directory: URL?
+
+        var all: [String: RealLineData] { lock.withLock { adopted } }
+
+        var cache: URL? {
+            get { lock.withLock { directory } }
+            set { lock.withLock { directory = newValue } }
+        }
+
+        func revision(_ id: String) -> String? { lock.withLock { revisions[id] } }
+
+        func note(revision: String, of id: String) { lock.withLock { revisions[id] = revision } }
+
+        func adopt(_ data: RealLineData, revision: String) {
+            lock.withLock {
+                adopted[data.id] = data
+                revisions[data.id] = revision
+            }
+        }
+
+        func forget(_ id: String) {
+            lock.withLock {
+                adopted[id] = nil
+                revisions[id] = nil
+            }
+        }
+
+        func forgetAll() {
+            lock.withLock {
+                for id in adopted.keys { revisions[id] = nil }
+                adopted.removeAll()
+            }
+        }
     }
 
     private static func summary(of data: RealLineData) -> LineSummary {

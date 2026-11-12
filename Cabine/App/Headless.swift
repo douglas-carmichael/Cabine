@@ -31,10 +31,10 @@ enum Headless {
     static func isRequested(_ arguments: [String]) -> Bool {
         arguments.contains("--capture") || arguments.contains("--selftest") || arguments.contains("--make-icon")
             || arguments.contains("--pages") || arguments.contains("--lines") || arguments.contains("--panels")
-            || arguments.contains("--adverts")
+            || arguments.contains("--adverts") || arguments.contains("--pcc-test")
     }
 
-    private static func value(_ name: String, in arguments: [String]) -> String? {
+    static func value(_ name: String, in arguments: [String]) -> String? {
         guard let i = arguments.firstIndex(of: name), i + 1 < arguments.count else { return nil }
         return arguments[i + 1]
     }
@@ -48,7 +48,7 @@ enum Headless {
         // A tool given nothing to work on (no argument after it, or another option) stops here, rather than
         // falling through to another mode.
         for (name, needs) in [("--make-icon", "a directory"), ("--pages", "a directory"), ("--panels", "a directory"),
-                              ("--adverts", "a directory"), ("--capture", "a file name")] {
+                              ("--adverts", "a directory"), ("--capture", "a file name"), ("--export", "a directory")] {
             guard let i = arguments.firstIndex(of: name) else { continue }
             if i + 1 >= arguments.count || arguments[i + 1].hasPrefix("--") {
                 FileHandle.standardError.write(Data("\(name) needs \(needs)\n".utf8))
@@ -63,6 +63,9 @@ enum Headless {
         }
         if arguments.contains("--lines") {
             return describeLines(arguments)
+        }
+        if arguments.contains("--pcc-test") {
+            return centreService(arguments)
         }
         if let directory = value("--adverts", in: arguments) {
             return writeAdverts(to: directory, arguments)
@@ -191,12 +194,51 @@ enum Headless {
 
     /// Prints what the game makes of every line in the catalogue, or of the one `--line` names: its stations
     /// with their distances and levels, its curves, gradients and speed limits. `--verbose` lists the limits.
+    /// `--export <directory>` writes each line as a control centre is told of it, to `ligne-<id>.line.json`.
     private static func describeLines(_ arguments: [String]) -> Int32 {
         let wanted = value("--line", in: arguments)
         let summaries = LineCatalog.summaries.filter { wanted == nil || $0.id == wanted }
         guard !summaries.isEmpty else {
             FileHandle.standardError.write(Data("No line \(wanted ?? ""): choose from \(LineCatalog.summaries.map(\.id).joined(separator: ", "))\n".utf8))
             return 64
+        }
+        if let directory = value("--export", in: arguments) {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            // `--source <file>` makes the package of a line that is not one of the game's own: a data file
+            // in the form of the game's, from the importer or from anywhere else.
+            var lines: [(id: String, line: Line, source: Data?)] = summaries.map { ($0.id, LineCatalog.line($0.id), LineCatalog.sourceFile(of: $0.id)) }
+            if let path = value("--source", in: arguments) {
+                guard let file = try? Data(contentsOf: URL(fileURLWithPath: path)),
+                      let data = try? JSONDecoder().decode(RealLineData.self, from: file), data.isUsable else {
+                    FileHandle.standardError.write(Data("\(path) is not a line file the game can build\n".utf8))
+                    return 1
+                }
+                lines = [(data.id, Line.real(data), file)]
+            }
+            for (id, line, data) in lines {
+                let description = line.described()
+                let file = URL(fileURLWithPath: directory).appendingPathComponent("ligne-\(id).line.json")
+                // A package: the description a control centre runs the line on, and the line as the game holds
+                // it, which is its data file as it stands, for the control centre to keep and hand on.
+                guard let described = try? encoder.encode(description) else { return 1 }
+                var package = Data("{\"description\":".utf8) + described + Data(",\"format\":1".utf8)
+                // The data file, less the line end it finishes on.
+                let source = data.map { $0.prefix(upTo: $0.lastIndex { ![0x0A, 0x0D, 0x20, 0x09].contains($0) }.map { $0 + 1 } ?? $0.endIndex) }
+                if let source {
+                    package += Data(",\"source\":".utf8) + source
+                }
+                package += Data("}\n".utf8)
+                guard (try? JSONSerialization.jsonObject(with: package)) != nil, (try? package.write(to: file)) != nil else {
+                    FileHandle.standardError.write(Data("Could not write \(file.path)\n".utf8))
+                    return 1
+                }
+                print(String(format: "Ligne %@: revision %@, %d stations, %d + %d speed limits, %d + %d beacons, %@, %d bytes: %@",
+                             description.id, description.rev, description.stations.count, description.tracks[0].zones.count,
+                             description.tracks[1].zones.count, description.tracks[0].beaconsM.count, description.tracks[1].beaconsM.count,
+                             source == nil ? "built into the game" : "with its source", package.count, file.lastPathComponent))
+            }
+            return 0
         }
         for summary in summaries {
             let line = LineCatalog.line(summary.id)
@@ -290,7 +332,10 @@ enum Headless {
     private static func dumpPages(to directory: String, _ arguments: [String]) -> Int32 {
         let seconds = value("--at", in: arguments).flatMap { Double($0) } ?? 75
         let line = LineCatalog.line(lineID(arguments))
-        var session = Session(line: line, direction: value("--dir", in: arguments) == "reverse" ? .reverse : .forward, difficulty: .standard)
+        let direction: Direction = value("--dir", in: arguments) == "reverse" ? .reverse : .forward
+        // `--centre` draws a service in PCC mode, under a control centre that the tool plays.
+        var played = value("--centre", in: arguments).map { PlayedCentre(kind: $0, line: line, direction: direction) }
+        var session = Session(line: line, direction: direction, difficulty: .standard, supervised: played != nil)
         var input = DriverInput()
         input.mode = .automatic
         // The driver uses the radio a little on the way, so that the messages page has something on it: a
@@ -306,6 +351,10 @@ enum Headless {
             if done < radio.count, session.elapsed >= radio[done].at {
                 radio[done].act(&input)
                 done += 1
+            }
+            if let told = played?.step(dt: 1.0 / 60.0, session: session, line: line, end: seconds) {
+                session.centre = told.centre
+                if told.brakes { session.receive(.brake(true)) }
             }
             session.step(dt: 1.0 / 60.0, input: input, line: line)
             session.events.removeAll()
@@ -389,6 +438,8 @@ enum Headless {
         let panels = startPanels(game: game, directory: nil).failures
         print(panels == 0 ? "  start panel ok: the directions offered follow the line" : "  start panel: \(panels) failed")
         failures += panels
+        failures += centreCheck(line: line)
+        failures += followCheck(game: game)
         failures += soundCheck()
         print(failures == 0 ? "SELFTEST PASSED" : "SELFTEST FAILED (\(failures))")
         return failures == 0 ? 0 : 1
@@ -571,7 +622,8 @@ enum Headless {
         let reports = link.flows[PCCLink.FlowKind.location.rawValue].frames, due = Int((session.elapsed - (signedIn ?? 0)) / 0.2)
         let silent = link.flows.filter { $0.kind.period != nil && $0.frames == 0 }.count
         let along = Int((session.stops[session.stops.count - 1] - session.stops[0]) / PCCLink.spacing)
-        let order: [PCCLink.Event] = [.authenticating, .authenticated, .admitted(network: PCCLink.signallingNetwork), .tunnelOpened, .registered]
+        let order: [PCCLink.Event] = [.scanning, .authenticating, .authenticated, .admitted(network: PCCLink.signallingNetwork), .addressed, .tunnelOpened,
+                                      .databaseChecked, .registered, .localised, .authorityGranted]
         let places = order.map { step in steps.firstIndex(of: step) ?? -1 }
         let inOrder = !places.contains(-1) && places == places.sorted() && steps.contains { if case .cellHeard = $0 { true } else { false } }
             && steps.contains { if case .discovered = $0 { true } else { false } }

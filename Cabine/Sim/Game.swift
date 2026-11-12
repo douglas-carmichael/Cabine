@@ -75,6 +75,9 @@ final class HUDModel {
     var finished = false
     var terminus = ""
     var framesPerSecond = 0
+    /// In PCC mode, how the game stands with its control centre, for the start panel; nil otherwise.
+    var centre: Centre.Summary?
+    var centreAddress = ""
 
     fileprivate func set<T: Equatable>(_ keyPath: ReferenceWritableKeyPath<HUDModel, T>, _ value: T) {
         if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
@@ -138,6 +141,10 @@ final class Game {
     private(set) var isAttract = true
     /// How often something goes wrong with the link to the control centre in the services started from now on.
     var incidents = PCCLink.Incidents.none
+    /// The real control centre the game is connected to, in PCC mode (Centre.swift); nil when the game runs
+    /// its own wayside. The services started while there is one take their other trains and their movement
+    /// authority from it.
+    private(set) var centre: CentreClient?
     var paused = false
 
     var time: Double = 0
@@ -216,14 +223,56 @@ final class Game {
 
     /// Replaces the line with another from `LineCatalog`, and returns to the idle scene at its first station.
     /// Nothing is kept of the old line: its geometry, textures and materials go.
-    func load(line id: String) {
-        guard id != line.id else { return }
+    /// - Parameter again: true builds the line even when it bears the id of the present one, as when a
+    ///   control centre has handed over its own line of that id.
+    func load(line id: String, again: Bool = false) {
+        guard again || id != line.id else { return }
         world.dispose()
         materials.truncate(to: worldMaterials)
         line = LineCatalog.line(id)
         world = World(line: line, materials: materials, renderer: renderer, textures: textures, seed: worldSeed ?? .random(in: 0 ... .max))
         rollingStock?.show(line)
         endRun()
+        centre?.use(line.described())
+    }
+
+    // MARK: The control centre
+
+    /// Connects the game to a real control centre at `address` (`host`, or `host:port`), or, given nil, has
+    /// it run its own wayside again. It is the services started from then on that it applies to.
+    /// - Parameter cab: this cab's lasting identity and the name the control centre shows for it; the app's own
+    ///   unless a tool gives another.
+    func connect(to address: String?, cab: (id: String, name: String)? = nil) {
+        wantedCentre = (address, cab)
+        // A service that is running on a control centre keeps it to its end.
+        if isAttract || !session.supervised { settleCentre() }
+    }
+
+    /// Where the control centre is to be, as last asked; and the change made, if one is owed.
+    private var wantedCentre: (address: String?, cab: (id: String, name: String)?)?
+
+    private func settleCentre() {
+        guard let wanted = wantedCentre else { return }
+        wantedCentre = nil
+        guard let address = wanted.address else {
+            centre?.stop()
+            centre = nil
+            return
+        }
+        let (host, port) = CentreClient.parse(address)
+        if let centre, centre.host == host, centre.port == port { return }
+        centre?.stop()
+        let client = CentreClient(address: address, cab: wanted.cab ?? Game.cabIdentity, line: line.described())
+        client.start()
+        centre = client
+    }
+
+    /// What this cab is to a control centre: an identifier made once and kept, and the name of the Mac.
+    static var cabIdentity: (id: String, name: String) {
+        let defaults = UserDefaults.standard
+        let id = defaults.string(forKey: "cabIdentity") ?? UUID().uuidString
+        if defaults.string(forKey: "cabIdentity") == nil { defaults.set(id, forKey: "cabIdentity") }
+        return (id, Host.current().localizedName ?? "Cabine")
     }
 
     // MARK: Runs
@@ -233,11 +282,21 @@ final class Game {
     func startRun(direction: Direction, difficulty: Difficulty, startStation: Int = 0, seed: UInt64? = nil, prepare: Bool = false) {
         // Every service is worked by another set of the fleet: a service drawn from the clock is drawn again
         // if that gives it the set that worked the last one.
+        settleCentre()
         var drawn = seed ?? UInt64(Date().timeIntervalSince1970)
         if seed == nil, RameIdentity(seed: drawn, direction: direction).number == lastRame { drawn &+= 1 }
+        // Nor is it given the number of another cab's train, when a control centre says which those are.
+        if seed == nil, let cabs = centre?.state.trains.filter({ $0.kind == "cab" }).map(\.rame), !cabs.isEmpty {
+            var tries = 0
+            while cabs.contains(RameIdentity(seed: drawn, direction: direction).number), tries < Rame.fleet {
+                drawn &+= 1
+                tries += 1
+            }
+        }
         session = Session(line: line, direction: direction, difficulty: difficulty, startStation: startStation, seed: drawn, incidents: incidents,
-                          prepare: prepare)
+                          prepare: prepare, supervised: centre != nil)
         lastRame = session.systems.rame.number
+        centre?.join(track: Line.track(for: direction), station: session.stationIndex, rame: session.systems.rame.number)
         crowd?.reset(seed: worldSeed ?? drawn)
         isAttract = false
         paused = false
@@ -344,8 +403,10 @@ final class Game {
 
     /// Returns to the idle scene shown behind the start screen.
     func endRun() {
+        centre?.leave(reason: session.finished ? "finished" : "ended")
         isAttract = true
         paused = false
+        settleCentre()
         session = Session(line: line, direction: .forward, difficulty: .standard)
         crowd?.reset(seed: worldSeed ?? UInt64(Date().timeIntervalSince1970))
         cab?.setNotch(0)
@@ -734,11 +795,24 @@ final class Game {
         view.fov += (viewTarget.fov - view.fov) * ease
         view.lean += (viewTarget.lean - view.lean) * ease
 
+        // In PCC mode the service runs on what the control centre has told the cab by now, and takes its
+        // operator's orders.
+        if !isAttract, session.supervised {
+            session.centre = centre?.state
+            for order in centre?.takeOrders() ?? [] { session.receive(order) }
+        }
         if !paused {
             demonstratePreparation()
             stepSimulation(dt)
             workLever(dt)
             coach()
+        }
+        // Then the control centre is told of the train. A service that has reached its terminus is over.
+        if let centre {
+            let serving = !isAttract && session.supervised
+            if serving, session.finished { centre.leave(reason: "finished") }
+            centre.update(dt: frameDt, session: serving && !session.finished ? session : nil, paused: paused,
+                          events: serving ? session.takeReports() : [])
         }
         // While the game is paused the people hold still, but they are there: a picture taken frozen has
         // its platforms peopled too.
@@ -1022,6 +1096,8 @@ final class Game {
 
     private func updateHUD() {
         let s = session
+        hud.set(\.centre, centre?.state.summary)
+        hud.set(\.centreAddress, centre.map { "\($0.host):\($0.port)" } ?? "")
         hud.set(\.speed, Int((abs(s.train.speed) * 3.6).rounded()))
         hud.set(\.limit, Int((s.speedLimit(line: line) * 3.6).rounded()))
         hud.set(\.nextStation, s.currentStation.name)

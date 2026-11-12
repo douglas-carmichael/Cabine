@@ -92,6 +92,8 @@ struct MovementAuthority: Sendable, Equatable {
         case endOfLine
         /// Nothing within the horizon: the way is clear as far as an authority reaches.
         case horizon
+        /// An order of the control centre's: the train is held, or the line is stopped.
+        case order
     }
 
     /// Travel distance at which it ends, m.
@@ -104,6 +106,7 @@ struct MovementAuthority: Sendable, Equatable {
         case let .train(number): String(format: "RAME %02d", number)
         case .endOfLine: "FIN DE LIGNE"
         case .horizon: "VOIE LIBRE"
+        case .order: "ORDRE DU PCC"
         }
     }
 }

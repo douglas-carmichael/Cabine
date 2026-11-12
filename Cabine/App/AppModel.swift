@@ -36,6 +36,8 @@ enum SettingsKey {
     static let digitalInstruments = "digitalInstruments"
     static let networkIncidents = "networkIncidents"
     static let prepareTrain = "prepareTrain"
+    static let controlCentre = "controlCentre"
+    static let controlCentreAddress = "controlCentreAddress"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -55,7 +57,9 @@ enum SettingsKey {
             pauseInBackground: true,
             digitalInstruments: true,
             networkIncidents: PCCLink.Incidents.occasional.rawValue,
-            prepareTrain: false
+            prepareTrain: false,
+            controlCentre: false,
+            controlCentreAddress: "127.0.0.1:\(PCCWire.port)"
         ])
     }
 }
@@ -111,6 +115,9 @@ final class AppModel {
 
     init() {
         SettingsKey.registerDefaults()
+        // Lines that a control centre hands over are kept, so that each need be fetched only once.
+        LineCatalog.cache = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Cabine/Lines", isDirectory: true)
         let defaults = UserDefaults.standard
         let saved = defaults.string(forKey: SettingsKey.line) ?? LineCatalog.fictional
         lineID = LineCatalog.summary(saved) == nil ? LineCatalog.fictional : saved
@@ -142,14 +149,42 @@ final class AppModel {
     var lineSummary: LineSummary { LineCatalog.summary(lineID) ?? LineCatalog.summaries[0] }
 
     /// Chooses the line for the next service. The scene behind the start panel moves to the new line's first
-    /// station at once; nothing changes while a service is running.
+    /// station at once; nothing changes while a service is running, and in PCC mode the line is not the
+    /// player's to choose.
     /// - Parameter remember: false leaves the saved choice alone, for tools that go through the lines.
     func selectLine(_ id: String, remember: Bool = true) {
-        guard phase == .title, id != lineID, LineCatalog.summary(id) != nil, let game else { return }
+        guard phase == .title, id != lineID, LineCatalog.summary(id) != nil, let game, !lineIsTheCentres else { return }
         lineID = id
         if remember { UserDefaults.standard.set(id, forKey: SettingsKey.line) }
         startStation = 0
         game.load(line: id)
+    }
+
+    /// True in PCC mode: the line is the control centre's, which keeps the lines and hands the game the one
+    /// it is running.
+    var lineIsTheCentres: Bool { game?.centre != nil }
+
+    /// True while the game runs a line a control centre chose, which may be one it handed over.
+    private var followingCentre = false
+
+    /// In PCC mode, has the game load the control centre's line when it is on another; and out of it, gives
+    /// the player's own choice back. Only between services: a line is never changed under a train.
+    private func followCentre(_ game: Game) {
+        guard phase == .title else { return }
+        if let centre = game.centre {
+            guard let id = centre.lineToLoad() else { return }
+            followingCentre = true
+            lineID = id
+            startStation = 0
+            game.load(line: id, again: true)
+        } else if followingCentre {
+            followingCentre = false
+            LineCatalog.release()
+            let saved = UserDefaults.standard.string(forKey: SettingsKey.line) ?? LineCatalog.fictional
+            lineID = LineCatalog.summary(saved) == nil ? LineCatalog.fictional : saved
+            startStation = 0
+            game.load(line: lineID, again: true)
+        }
     }
 
     /// Stations a service in the selected direction can start from (every stop except the terminus).
@@ -223,6 +258,7 @@ final class AppModel {
     /// Runs once per rendered frame.
     func tick(dt: Double) {
         guard let game else { return }
+        followCentre(game)
         audio?.update(from: game)
         if phase == .driving && game.session.finished {
             finishTimer = (finishTimer ?? 0) + dt
@@ -274,6 +310,13 @@ final class AppModel {
         game.coaching = d.bool(forKey: SettingsKey.showHints)
         game.cab?.instruments = d.bool(forKey: SettingsKey.digitalInstruments) ? .digital : .dials
         game.incidents = PCCLink.Incidents(rawValue: d.integer(forKey: SettingsKey.networkIncidents)) ?? .occasional
+        // PCC mode: the line, the other trains and the movement authority come from a control centre at an
+        // address. The command-line tools leave the player's control centre alone: what they do must be
+        // the same every time, and they connect to one only when they are told to.
+        let address = d.string(forKey: SettingsKey.controlCentreAddress) ?? ""
+        if !Headless.isRequested(CommandLine.arguments) {
+            game.connect(to: d.bool(forKey: SettingsKey.controlCentre) && !address.trimmingCharacters(in: .whitespaces).isEmpty ? address : nil)
+        }
         audio?.volume = Float(d.double(forKey: SettingsKey.volume))
         audio?.announcementsEnabled = d.bool(forKey: SettingsKey.announcements)
     }
