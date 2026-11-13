@@ -297,6 +297,12 @@ prints `PREPARATION FAILED: <rule>` if:
   cylinders are not empty before the test, do not fill at F5, do not empty when the brake is let off, or do
   not stay empty until the train is in service, when they must hold the 2.2 bar that keeps it at its
   platform;
+- the check-list does not say what the brake test is waiting for (`Session.brakeTestStage(notch:)`, worded
+  by `Game.brakeTestNote`): SERRER À F5 · CF 0,0 / 2,5 bar to begin with, the brake to be held while the
+  cylinders fill, DESSERRER À 0 · CF 2,6 bar once they have and for as long as the controller is away from
+  0, in a power notch as in a brake notch, and that the cylinders are emptying once it is there; or a brake
+  let off after 0.6 s, F4, or the emergency brake button passes for the full service brake held until the
+  cylinders have filled, or any of them keeps the test from being passed afterwards;
 - VIGILANCE does not pass the vigilance test, or the control centre's answer to a call the radio check;
 - opening the doors does not put the train in service, or the eight steps are not in the journal in order;
 - the run to the next station under PA, on a timetable that starts when the train enters service, is not an
@@ -542,7 +548,12 @@ tell it: a picture of the traffic five times a second and a movement authority e
   and say which line that is;
 - a train not yet in service with the control centre takes the automatic rame that its picture still shows
   at the train's own platform for a train to run into: the control centre withdraws that rame when the
-  train takes its place.
+  train takes its place;
+- a train that the driver puts into service under a control centre (`prepare` and `supervised` together:
+  the control centre has it from the moment the service is asked for, while it is still asleep at its
+  platform) does not come to its brake test with its brakes off, does not pass it by F5 held and let off,
+  is not answered at the radio check, or is not in service on the control centre's authority once its
+  doors are open.
 
 Then over a socket of this Mac, with a control centre that the test plays (`CentreStub`: it says hello,
 names the line it is on and hands it over when asked, sends a picture, an authority, the line information

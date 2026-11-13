@@ -506,8 +506,9 @@ CONDUITE, CALCULATEURS DE VOITURE, ÉCRANS ET PUPITRE) and a bar that fills a te
 place of its pages (`CabPages.preparation`): PRÉPARATION DE LA RAME and the number of the step in the title
 band; the eight steps, each with a lamp, green with FAIT once done, amber while in hand with EN COURS or
 what there is to read of it (the pressure the main pipe has reached against the 7,0 bar it needs; during
-the brake test SERRER or DESSERRER, whichever the driver is to do next, with the pressure in the brake
-cylinders, as in DESSERRER · CF 2,6 bar; APPEL EN COURS or EN COMMUNICATION during the radio check); and
+the brake test what the driver is to do next, with the pressure in the brake cylinders: SERRER À F5 · CF
+0,0 / 2,5 bar, then MAINTENIR while they fill to the 2,5 bar they have to reach, DESSERRER À 0 · CF 2,6 bar
+once they have, and DESSERRAGE while they empty; APPEL EN COURS or EN COMMUNICATION during the radio check); and
 along the foot LA RAME N'EST PAS EN SERVICE · TRACTION ET PORTES VERROUILLÉES. The service display shows
 its pages as soon as it has started.
 

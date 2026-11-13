@@ -998,10 +998,8 @@ final class Game {
             d.preparation = step.rawValue
             if step == .charging {
                 d.preparationNote = String(format: "%.1f / %.1f bar", (s.mainReservoir * 10).rounded(.down) / 10, Session.workingPressure).replacingOccurrences(of: ".", with: ",")
-            } else if step == .brakeTest {
-                // What there is to do next, and the pressure to watch while doing it.
-                let pressure = String(format: "%.1f bar", (s.brakeCylinder * 10).rounded() / 10).replacingOccurrences(of: ".", with: ",")
-                d.preparationNote = (s.brakeProved ? "DESSERRER" : "SERRER") + " · CF " + pressure
+            } else if step == .brakeTest, let stage = s.brakeTestStage(notch: cab.notch) {
+                d.preparationNote = Game.brakeTestNote(stage, cylinder: s.brakeCylinder)
             } else if step == .radioCheck {
                 d.preparationNote = s.link.voice == .standby ? "" : (s.link.voice == .calling ? "APPEL EN COURS" : "EN COMMUNICATION")
             }
@@ -1092,6 +1090,22 @@ final class Game {
     static func signedTime(_ seconds: Double) -> String {
         let t = Int(abs(seconds).rounded())
         return String(format: "%@%d:%02d", seconds < 0 ? "−" : "+", t / 60, t % 60)
+    }
+
+    /// What the check-list says of the brake test in hand: what the driver is to do next, and the pressure
+    /// to watch while doing it. While the brake is coming on that is the pressure in the cylinders against
+    /// the one they have to reach, so that the driver holds the controller until they have.
+    nonisolated static func brakeTestNote(_ stage: Session.BrakeTestStage, cylinder: Double) -> String {
+        func bar(_ tenths: Double) -> String { String(format: "%.1f", tenths / 10).replacingOccurrences(of: ".", with: ",") }
+        let reading = "CF " + bar((cylinder * 10).rounded())
+        // The pressure to reach, to the tenth above: the reading shows it from the moment it is reached.
+        let wanted = bar((Session.appliedPressure * 10 - 1e-6).rounded(.up))
+        switch stage {
+        case .apply: return "SERRER À F5 · \(reading) / \(wanted) bar"
+        case .hold: return "MAINTENIR · \(reading) / \(wanted) bar"
+        case .release: return "DESSERRER À 0 · \(reading) bar"
+        case .emptying: return "DESSERRAGE · \(reading) bar"
+        }
     }
 
     static func notchLabel(_ notch: Int) -> String {

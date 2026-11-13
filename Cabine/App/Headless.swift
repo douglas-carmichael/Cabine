@@ -1382,6 +1382,43 @@ enum Headless {
         // and empty again when the brake is let off: the driver sees the brake come on and go off.
         expect(session.systems.cabCylinder < 0.1,
                "the brake cylinders of a train that is not in service must be empty until the driver applies the brake: \(String(format: "%.2f", session.systems.cabCylinder)) bar")
+        // What the check-list says is what the test is waiting for. A brake let off before the cylinders
+        // have filled has not been seen to come on; nor has one applied short of F5, or by the emergency
+        // brake button; and a controller left in a power notch is not back at 0. Each leaves the test to
+        // be taken, and none spoils it. (On a copy of the service: the one that is timed takes the test once.)
+        let timed = session
+        expect(session.brakeTestStage(notch: 0) == .apply && Game.brakeTestNote(.apply, cylinder: session.brakeCylinder) == "SERRER À F5 · CF 0,0 / 2,5 bar",
+               "the check-list must begin by asking for the brake at F5, and say the pressure to reach: \(Game.brakeTestNote(.apply, cylinder: session.brakeCylinder))")
+        input.notch = -5
+        run(0.6)
+        expect(session.brakeTestStage(notch: -5) == .hold, "while the cylinders fill at F5 the check-list must ask for the brake to be held")
+        input.notch = 0
+        run(3)
+        expect(session.preparation == .brakeTest && session.brakeTestStage(notch: 0) == .apply,
+               "a brake let off before the cylinders have filled must leave the brake test to be taken")
+        input.notch = -4
+        run(3)
+        input.notch = 0
+        input.emergency = true
+        run(3)
+        expect(session.systems.cabCylinder > Session.appliedPressure && session.brakeTestStage(notch: 0) == .apply,
+               "neither F4 nor the emergency brake button may pass for the full service brake of the brake test")
+        input.emergency = false
+        run(3)
+        input.notch = -5
+        run(2)
+        expect(session.brakeTestStage(notch: -5) == .release && Game.brakeTestNote(.release, cylinder: session.brakeCylinder) == "DESSERRER À 0 · CF 2,6 bar",
+               "once the cylinders are seen to have filled the check-list must ask for the controller at 0: \(Game.brakeTestNote(.release, cylinder: session.brakeCylinder))")
+        input.notch = 2
+        run(3)
+        expect(session.preparation == .brakeTest && session.brakeTestStage(notch: 2) == .release,
+               "the brake test is not over while the controller is away from 0, in a power notch as in a brake notch")
+        input.notch = 0
+        run(0.3)
+        expect(session.brakeTestStage(notch: 0) == .emptying || session.preparation == .vigilanceTest, "with the controller at 0 the check-list must say that the cylinders are emptying")
+        run(4) { $0.preparation == .vigilanceTest }
+        expect(session.preparation == .vigilanceTest, "a brake test that was first taken too briefly must still be passed by F5 held and let off")
+        session = timed
         input.notch = -5
         run(3)
         expect(session.preparation == .brakeTest, "the brake test is not over until the brake is let off")

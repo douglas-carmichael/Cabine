@@ -593,6 +593,75 @@ extension Headless {
         expect(!relief.collided && relief.traffic.trains.isEmpty,
                "the rame whose place the train takes at its platform must not be a train to run into before the train is in service")
 
+        // A train that is put into service under a control centre is put into service as any other: the
+        // control centre has it from the moment the service is asked for, while it is still asleep at its
+        // platform, and nothing it says stands in the way of the eight steps. The brake test is passed by
+        // the full service brake held until the cylinders have filled, and let off; the radio check by the
+        // answer to a call; and once the doors are open the train runs on the control centre's authority.
+        var stabled = Session(line: line, direction: .forward, difficulty: .standard, prepare: true, supervised: true)
+        var hands = DriverInput()
+        hands.reverser = 0
+        hands.serviceSwitch = false
+        var supervising = Centre()
+        supervising.stage = .inService
+        supervising.name = "PCC ESSAI"
+        var pictured = 0.0, renewed = 0.0
+        /// Steps the stabled train for `seconds`, the control centre saying that a train stands at the next
+        /// platform and giving leave to run up behind it.
+        func wake(_ seconds: Double, until done: (Session) -> Bool = { _ in false }) {
+            var time = 0.0
+            while time < seconds && !done(stabled) {
+                pictured += dt
+                renewed += dt
+                if pictured >= 0.2 {
+                    pictured = 0
+                    supervising.trains = [PCCWire.Picture.Train(rame: 12, kind: "auto", track: track, uM: stabled.stops[1], speedMS: 0, accelerationMS2: 0,
+                                                                doors: 1, phase: "dwelling", station: 1, lengthM: TrainSpec.length)]
+                    supervising.pictures += 1
+                    supervising.pictureAge = 0
+                }
+                if renewed >= 0.6 {
+                    renewed = 0
+                    supervising.authority = PCCWire.Authority(seq: nil, track: track, endM: stabled.stops[1] - TrainSpec.length - 1.5 - CBTC.safetyMargin,
+                                                              reason: "train", rame: 12, gapM: nil, validS: 3)
+                    supervising.authorityAge = 0
+                }
+                supervising.pictureAge += dt
+                supervising.authorityAge += dt
+                stabled.centre = supervising
+                stabled.step(dt: dt, input: hands, line: line)
+                time += dt
+            }
+        }
+        /// One press of a button: true for one step.
+        func tap(_ key: WritableKeyPath<DriverInput, Bool>) {
+            hands[keyPath: key] = true
+            wake(dt)
+            hands[keyPath: key] = false
+        }
+        wake(2)
+        hands.serviceSwitch = true
+        wake(14) { $0.preparation == .breakers }
+        tap(\.breakers)
+        wake(120) { $0.preparation == .brakeTest }
+        expect(stabled.preparation == .brakeTest && !stabled.underControl && !stabled.emergencyActive && stabled.systems.cabCylinder < 0.1,
+               "a train woken under a control centre must come to its brake test with its brakes off: \(String(describing: stabled.preparation)), \(String(format: "%.2f", stabled.systems.cabCylinder)) bar")
+        hands.notch = -5
+        wake(3)
+        expect(stabled.brakeTestStage(notch: -5) == .release, "under a control centre as without one, the full service brake held until the cylinders have filled must be seen to come on: \(String(format: "%.2f", stabled.systems.cabCylinder)) bar")
+        hands.notch = 0
+        wake(4) { $0.preparation == .vigilanceTest }
+        expect(stabled.preparation == .vigilanceTest, "under a control centre as without one, the brake applied and let off must pass the brake test")
+        tap(\.vigilance)
+        tap(\.radioCall)
+        wake(40) { $0.preparation == .departure }
+        expect(stabled.preparation == .departure, "under a control centre the radio check must be answered: \(String(describing: stabled.preparation))")
+        hands.reverser = 1
+        tap(\.openRight)
+        wake(5)
+        expect(stabled.preparation == nil && stabled.servingStation && stabled.underControl && stabled.link.authority?.limit == .train(12),
+               "once its doors are open, a train woken under a control centre must be in service on the control centre's authority: \(String(describing: stabled.preparation)), under control \(stabled.underControl)")
+
         // Over a socket.
         let stub = CentreStub()
         guard stub.start() else {

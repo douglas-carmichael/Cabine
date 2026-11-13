@@ -273,8 +273,33 @@ struct Session: Sendable {
     static let workingPressure = 7.0
     /// Seconds the train's computers take to start.
     static let startingTime = 8.0
-    /// Bar in the brake cylinders under which the brake counts as off, for the brake test.
+    /// Bar in the brake cylinders from which the brake counts as on, for the brake test: a little under
+    /// what the full service brake gives an empty train, which the cylinders take a second and a half to
+    /// reach. And the bar under which it counts as off.
+    static let appliedPressure = Rame.serviceCylinder.empty - 0.15
     static let releasedPressure = 0.3
+
+    /// What the brake test is waiting for, in order.
+    enum BrakeTestStage: Sendable {
+        /// The controller is to be pulled back to the full service brake.
+        case apply
+        /// It is there, and is to be held there: the cylinders are filling, and have not yet been seen
+        /// to hold `appliedPressure`.
+        case hold
+        /// The brake has been seen to come on: the controller is to be returned to 0.
+        case release
+        /// It is at 0: the cylinders are emptying.
+        case emptying
+    }
+
+    /// What the brake test is waiting for with the controller in `notch`; nil when the brake test is not
+    /// the step in hand. The check-list says it, so that a driver who lets the brake off too soon, or
+    /// leaves the controller short of F5 or away from 0, is told what is still wanted.
+    func brakeTestStage(notch: Int) -> BrakeTestStage? {
+        guard preparation == .brakeTest else { return nil }
+        if !brakeProved { return notch <= -5 ? .hold : .apply }
+        return notch == 0 ? .emptying : .release
+    }
 
     /// True while the train runs under CBTC: it holds a movement authority, and that, not the lineside
     /// signals, is what it runs on (CBTC.swift).
@@ -463,8 +488,9 @@ struct Session: Sendable {
             done = systems.air.mainReservoir >= Session.workingPressure
         case .brakeTest:
             // The brake must be seen to come on, and then to go off: the cylinders of a train that is not
-            // yet in service are empty but for what the driver asks, so they fall to nothing.
-            if input.notch <= -5 && systems.cabCylinder >= Rame.serviceCylinder.empty - 0.15 { brakeProved = true }
+            // yet in service are empty but for what the driver asks, so they fall to nothing. It is the
+            // controller that is tested: the emergency brake button fills the cylinders and proves nothing.
+            if input.notch <= -5 && systems.cabCylinder >= Session.appliedPressure { brakeProved = true }
             done = brakeProved && input.notch == 0 && systems.cabCylinder < Session.releasedPressure
         case .vigilanceTest:
             done = input.vigilance
@@ -1670,7 +1696,7 @@ extension Session.Preparation {
         case .starting: "The train's computers are starting. Wait for the displays."
         case .breakers: "Close the line breakers: press DISJONCTEURS (J)."
         case .charging: "The compressors are filling the main pipe. Wait for CP to reach 7 bar."
-        case .brakeTest: "Brake test: pull the controller back to F5 (S) and watch CF rise, then return to 0 (N) and watch it fall to nothing."
+        case .brakeTest: "Brake test: pull the controller back to F5 (S) and hold it there until CF reads 2.5 bar, then return it to 0 (N) and wait for CF to fall to nothing."
         case .vigilanceTest: "Vigilance test: press VIGILANCE (Space)."
         case .radioCheck: "Radio check: call the control centre (G) and wait for its answer."
         case .departure: "Set the reverser to AV (]) and open the right-hand doors (E): the service begins."
