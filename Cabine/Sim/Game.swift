@@ -27,6 +27,8 @@ enum GameAction: String, CaseIterable, Sendable {
     case radioCall, radioAcknowledge, radioEmergency
     /// Putting a stabled train into service: its service switch, and the button that closes its line breakers.
     case serviceSwitch, closeBreakers
+    /// The DÉLESTAGE switch, turned over: it sheds the low-voltage load, or takes it up again.
+    case toggleLoadShedding
 
     /// Actions that stay active while their key or button is held.
     var isMomentary: Bool {
@@ -316,6 +318,8 @@ final class Game {
             // A train to be put into service is found as it was left: asleep, its reverser at neutral.
             cab.inService = !prepare
             if prepare { cab.reverser = 1 }
+            // Nothing of its load is shed: the check-list has the driver see to that.
+            cab.loadShedding = false
         }
         view = .home
         viewTarget = .home
@@ -345,6 +349,7 @@ final class Game {
         case .asleep: cab.inService = true
         case .starting, .charging: break
         case .breakers: edges.breakers = true
+        case .loadShedding: if cab.stepRotary(.loadShedding, by: -1) { pendingClicks += 1 }
         case .brakeTest: cab.setNotch(session.preparationClock < 5 ? -5 : 0)
         case .vigilanceTest: edges.vigilance = true
         case .radioCheck: if session.link.voice == .standby { edges.radioCall = true }
@@ -361,7 +366,13 @@ final class Game {
             if step != coachedStep || time - coachedAt > 24 {
                 coachedStep = step
                 coachedAt = time
-                post(text: step.instruction, style: .info, duration: 22)
+                if step == .loadShedding, cab?.loadShedding == false {
+                    // The switch is found where it should be: the check passes by itself, and the driver
+                    // is only told that it is being made.
+                    post(text: "Load shedding check: DÉLESTAGE is on 0, nothing is shed.", style: .info, duration: 6)
+                } else {
+                    post(text: step.instruction, style: .info, duration: 22)
+                }
             }
             return
         }
@@ -415,6 +426,7 @@ final class Game {
         crowd?.reset(seed: worldSeed ?? UInt64(Date().timeIntervalSince1970))
         cab?.setNotch(0)
         cab?.emergencyLatched = false
+        cab?.loadShedding = false
         focus = nil
         cameraCutPending = true
         hud.toasts = []
@@ -514,6 +526,8 @@ final class Game {
             if cab.stepRotary(.reverser, by: -1) { pendingClicks += 1 }
         case .serviceSwitch:
             turnServiceSwitch(to: !cab.inService)
+        case .toggleLoadShedding:
+            if cab.stepRotary(.loadShedding, by: cab.loadShedding ? -1 : 1) { pendingClicks += 1 }
         default:
             break
         }
@@ -853,6 +867,7 @@ final class Game {
                 input.headlights = cab.headlights
                 input.cabLight = cab.cabLight
                 input.serviceSwitch = cab.inService
+                input.loadShedding = cab.loadShedding
             }
             if first {
                 input.vigilance = edges.vigilance
@@ -998,6 +1013,9 @@ final class Game {
             d.preparation = step.rawValue
             if step == .charging {
                 d.preparationNote = String(format: "%.1f / %.1f bar", (s.mainReservoir * 10).rounded(.down) / 10, Session.workingPressure).replacingOccurrences(of: ".", with: ",")
+            } else if step == .loadShedding {
+                // Where the switch stands, and what to do about it if that is not on 0.
+                d.preparationNote = cab.loadShedding ? "SUR 1 · REMETTRE SUR 0" : "SUR 0"
             } else if step == .brakeTest, let stage = s.brakeTestStage(notch: cab.notch) {
                 d.preparationNote = Game.brakeTestNote(stage, cylinder: s.brakeCylinder)
             } else if step == .radioCheck {
@@ -1043,6 +1061,9 @@ final class Game {
             d.message = cab.reverser == 0 ? "INVERSEUR SUR AR" : "INVERSEUR AU NEUTRE"
         } else if s.departureReady {
             d.message = "DÉPART AUTORISÉ"
+        } else if s.systems.shedding {
+            // With nothing more pressing to say, the display recalls that the load is shed.
+            d.message = "DÉLESTAGE EN SERVICE"
         }
         // Coarse steps keep the display from redrawing on every animation frame.
         d.doorsLeftOpen = s.doors.side == .left ? Float((s.doors.progress * 4).rounded() / 4) : 0
@@ -1396,6 +1417,7 @@ extension Game {
         if let page = value("--svc").flatMap({ Int($0) }).flatMap({ ServicePage(rawValue: $0) }) { cab.servicePage = page }
         if let mode = value("--mode").flatMap({ Int($0) }) { cab.mode = clamp(mode, 0, 2) }
         if arguments.contains("--cab-light") { cab.cabLight = true }
+        if arguments.contains("--shed") { cab.loadShedding = true }
         if arguments.contains("--dials") { cab.instruments = .dials }
         if let name = value("--look"), let id = CabControlID.allCases.first(where: { String(describing: $0) == name }) {
             toggleFocus(id)

@@ -595,7 +595,7 @@ extension Headless {
 
         // A train that is put into service under a control centre is put into service as any other: the
         // control centre has it from the moment the service is asked for, while it is still asleep at its
-        // platform, and nothing it says stands in the way of the eight steps. The brake test is passed by
+        // platform, and nothing it says stands in the way of the nine steps. The brake test is passed by
         // the full service brake held until the cylinders have filled, and let off; the radio check by the
         // answer to a call; and once the doors are open the train runs on the control centre's authority.
         var stabled = Session(line: line, direction: .forward, difficulty: .standard, prepare: true, supervised: true)

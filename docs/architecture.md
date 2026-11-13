@@ -302,8 +302,9 @@ and, on the press, raises the matching edge for the next step or turns the displ
 (looking, zooming, Face Forward, turning to a display) change only where the driver looks. Every other action
 moves a control in the cab: the notch (−6 to +4; −6 is FU, the emergency position), the emergency latch, the
 CONDUITE selector (CM, PA, CA and round again), headlights, cab light, instrument lighting (off, dim,
-bright), the reverser and the service switch, which `turnServiceSwitch(to:quiet:)` turns only in a train
-that is being put into service, whether it is asked by the key, by a click or by the scroll wheel. A change
+bright), the reverser, the load-shedding switch (DÉLESTAGE) and the service switch, which
+`turnServiceSwitch(to:quiet:)` turns only in a train that is being put into service, whether it is asked by
+the key, by a click or by the scroll wheel. A change
 counts a click for the sound engine, and every press marks driver activity for the vigilance device.
 
 The simulation never sees an input device: every step reads the controls' positions from the `Cab`. While the
@@ -326,7 +327,8 @@ closes. `CabineCommands` builds the menu bar: New Service… (⌘N) replaces New
 (⌘D), Timetable (⌥⌘I), Train Systems (⌘T), Face Forward (R), Look at Technical Display (1), Look at
 Instruments (2), Look at Service Display (3), Zoom In (⌘+) and Zoom Out (⌘−); a Service menu
 holds Pause (esc), Restart Service (⌘R) and End Service…; the Drive menu lists every driving action with its
-key, the service switch (M) and the line breakers (J) among them under Putting into Service; the Radio menu
+key, the service switch (M), the line breakers (J) and load shedding (X) among them under Putting into
+Service; the Radio menu
 holds Call the Control Centre (G), Acknowledge Message (A), Emergency Call (U) and, under Send a Report, the
 seven coded reports; Help ▸ Cabine Help is ⌘?. In the toolbar, Pause has a visibility priority above `.high`
 so it stays in a narrow window, while Train Systems and Timetable are `.low` and are the first to go.

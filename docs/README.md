@@ -36,7 +36,8 @@ The desk at 45 km/h in a 40 km/h section, so the service display shows SURVITESS
 the annunciator lamps; below them the instrument display, with the two brake pressures CP and CF, the speed
 against the limit marked on its scale, the traction current and the line voltage, and CBTC with the distance
 to the end of the movement authority; the technical display on the left is on its doors page. Nearest the
-driver, the service switch and the button that closes the line breakers, and the three buttons of the radio.
+driver, the service switch, the button that closes the line breakers and the load-shedding switch, on 0, and
+the three buttons of the radio.
 
 ![The desk](images/desk.jpg)
 

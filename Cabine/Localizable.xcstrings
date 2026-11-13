@@ -1291,6 +1291,16 @@
         }
       }
     },
+    "Carried in full": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alimentée en entier"
+          }
+        }
+      }
+    },
     "Caution": {
       "localizations": {
         "fr": {
@@ -1411,6 +1421,16 @@
         }
       }
     },
+    "Check that nothing is shed: DÉLESTAGE must be on 0. If it is on 1, turn it back (X).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez que rien n’est délesté : DÉLESTAGE doit être sur 0. S’il est sur 1, remettez-le sur 0 (X)."
+          }
+        }
+      }
+    },
     "Choose the line in the start panel. Ligne 21 is invented. Lignes 1, 4, 6, 11 and 14 are the rubber-tyred lines of the Paris Métro: their stations are where they really are along the track, and the curves between them are the real ones. The MP 89 CC has worked lignes 1, 4 and 6.": {
       "localizations": {
         "fr": {
@@ -1421,12 +1441,12 @@
         }
       }
     },
-    "Choose “Put the train into service myself” on the start panel to begin with the train stabled at the platform. Turn the service switch to 1 (M) and wait for the displays; close the line breakers with DISJONCTEURS (J); wait for the compressors to fill the main pipe to 7 bar; test the brakes by pulling the controller back to F5, holding it there until CF reads 2.5 bar, and returning it to 0; press VIGILANCE; call the control centre (G); then set the reverser to AV and open the right-hand doors. Each step is told as you come to it, and the left display keeps the list. Until the last one the doors stay shut and the train will not move. It stands on its parking brake meanwhile (STATIONNEMENT on the middle display), so the brake cylinders (CF) read nothing except while you test the brake.": {
+    "Choose “Put the train into service myself” on the start panel to begin with the train stabled at the platform. Turn the service switch to 1 (M) and wait for the displays; close the line breakers with DISJONCTEURS (J); see that DÉLESTAGE is on 0; wait for the compressors to fill the main pipe to 7 bar; test the brakes by pulling the controller back to F5, holding it there until CF reads 2.5 bar, and returning it to 0; press VIGILANCE; call the control centre (G); then set the reverser to AV and open the right-hand doors. Each step is told as you come to it, and the left display keeps the list. Until the last one the doors stay shut and the train will not move. It stands on its parking brake meanwhile (STATIONNEMENT on the middle display), so the brake cylinders (CF) read nothing except while you test the brake.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez « Mettre la rame en service moi-même » sur le panneau de départ pour commencer avec la rame garée à quai. Tournez le commutateur de mise en service sur 1 (M) et attendez les écrans ; fermez les disjoncteurs avec DISJONCTEURS (J) ; attendez que les compresseurs remplissent la conduite principale jusqu’à 7 bar ; essayez les freins en tirant le manipulateur sur F5, en l’y maintenant jusqu’à ce que CF indique 2,5 bar, puis en le ramenant à 0 ; appuyez sur VIGILANCE ; appelez le PCC (G) ; puis placez l’inverseur sur AV et ouvrez les portes de droite. Chaque étape vous est indiquée à mesure, et l’écran de gauche en garde la liste. Jusqu’à la dernière, les portes restent fermées et la rame ne peut pas partir. Elle est tenue entre-temps par son frein de stationnement (STATIONNEMENT sur l’écran du milieu) : les cylindres de frein (CF) n’indiquent donc aucune pression, sauf pendant l’essai de frein."
+            "value": "Choisissez « Mettre la rame en service moi-même » sur le panneau de départ pour commencer avec la rame garée à quai. Tournez le commutateur de mise en service sur 1 (M) et attendez les écrans ; fermez les disjoncteurs avec DISJONCTEURS (J) ; vérifiez que DÉLESTAGE est sur 0 ; attendez que les compresseurs remplissent la conduite principale jusqu’à 7 bar ; essayez les freins en tirant le manipulateur sur F5, en l’y maintenant jusqu’à ce que CF indique 2,5 bar, puis en le ramenant à 0 ; appuyez sur VIGILANCE ; appelez le PCC (G) ; puis placez l’inverseur sur AV et ouvrez les portes de droite. Chaque étape vous est indiquée à mesure, et l’écran de gauche en garde la liste. Jusqu’à la dernière, les portes restent fermées et la rame ne peut pas partir. Elle est tenue entre-temps par son frein de stationnement (STATIONNEMENT sur l’écran du milieu) : les cylindres de frein (CF) n’indiquent donc aucune pression, sauf pendant l’essai de frein."
           }
         }
       }
@@ -3851,6 +3871,86 @@
         }
       }
     },
+    "Load Shedding": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délestage"
+          }
+        }
+      }
+    },
+    "Load shedding": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délestage"
+          }
+        }
+      }
+    },
+    "Load shedding check: DÉLESTAGE is on 0, nothing is shed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification du délestage : DÉLESTAGE est sur 0, rien n’est délesté."
+          }
+        }
+      }
+    },
+    "Load shedding checked: off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délestage vérifié : hors service"
+          }
+        }
+      }
+    },
+    "Load shedding off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délestage hors service"
+          }
+        }
+      }
+    },
+    "Load shedding off: the train carries its full load again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délestage hors service : la rame alimente de nouveau tous ses équipements"
+          }
+        }
+      }
+    },
+    "Load shedding on": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délestage en service"
+          }
+        }
+      }
+    },
+    "Load shedding on: the saloons are on emergency lighting, with their ventilation and the cab's air conditioning stopped": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délestage en service : les voitures sont en éclairage de secours, leur ventilation et la climatisation de la cabine sont arrêtées"
+          }
+        }
+      }
+    },
     "Load tyres": {
       "localizations": {
         "fr": {
@@ -4017,6 +4117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Petite vitesse"
+          }
+        }
+      }
+    },
+    "Low-voltage load": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Charge basse tension"
           }
         }
       }
@@ -4987,6 +5097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Éteint, faible ou fort."
+          }
+        }
+      }
+    },
+    "On 1 it sheds the low-voltage load so that the batteries last: emergency lighting only, no ventilation. It stays on 0 in ordinary service.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur 1, il déleste la basse tension pour ménager les batteries : éclairage de secours seul, ventilation arrêtée. Il reste sur 0 en service normal."
           }
         }
       }
@@ -6221,6 +6341,16 @@
         }
       }
     },
+    "Shed": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Délestée"
+          }
+        }
+      }
+    },
     "Shoulders": {
       "localizations": {
         "fr": {
@@ -6987,6 +7117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le commutateur CONDUITE comporte deux positions automatiques. Sur PA, appuyez sur DÉPART, portes fermées, manipulateur à 0 et inverseur sur AV : le train roule seul jusqu’à la station suivante et s’arrête au repère. L’ouverture et la fermeture des portes ainsi que l’ordre de départ restent à votre charge, comme sur les lignes qui conservent un conducteur en cabine."
+          }
+        }
+      }
+    },
+    "The DÉLESTAGE switch (X) sheds the low-voltage load when the batteries have to last, as they would if the train were long without its line voltage. On 1 the saloons keep only their emergency lighting, their ventilation and the cab's air conditioning stop, and the batteries give a little over half of what they otherwise would. It belongs on 0 in ordinary service, which is what the check-list has you see to; the displays say DÉLESTAGE for as long as it is on 1.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le commutateur DÉLESTAGE (X) déleste la basse tension quand les batteries doivent durer, comme ce serait le cas si la rame restait longtemps sans tension de ligne. Sur 1, les voitures ne gardent que leur éclairage de secours, leur ventilation et la climatisation de la cabine s’arrêtent, et les batteries débitent un peu plus de la moitié de ce qu’elles débiteraient autrement. Sa place est sur 0 en service normal, ce que la liste de préparation vous fait vérifier ; les écrans indiquent DÉLESTAGE tant qu’il est sur 1."
           }
         }
       }
@@ -8177,6 +8317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avec les règles Expert, la veille automatique attend un signe de vie. Si vous n’avez touché aucune commande depuis un moment, le voyant VIGILANCE clignote : appuyez sur le bouton VIGILANCE (Espace) ou déplacez le manipulateur, sans quoi le train s’arrêtera."
+          }
+        }
+      }
+    },
+    "With the DÉLESTAGE switch on 1 the low-voltage load is shed so that the batteries last: the saloons keep only their emergency lighting, and their ventilation and the cab's air conditioning stop.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avec le commutateur DÉLESTAGE sur 1, la basse tension est délestée pour ménager les batteries : les voitures ne gardent que leur éclairage de secours, et leur ventilation comme la climatisation de la cabine s’arrêtent."
           }
         }
       }

@@ -58,6 +58,8 @@ struct TrainSystems: Sendable {
         /// The train is not in service and stands on its parking brake, which is applied by springs and
         /// shows no pressure: its brake cylinders hold only what the driver asks for.
         var parked = false
+        /// Where the DÉLESTAGE switch stands: true on 1, where the low-voltage load is shed.
+        var shedding = false
     }
 
     /// How far a train has been put into service.
@@ -352,6 +354,8 @@ struct TrainSystems: Sendable {
         case link(PCCLink.Event)
         /// A step of putting the train into service is done.
         case prepared(Session.Preparation)
+        /// The low-voltage load was shed, or taken up again (DÉLESTAGE).
+        case loadShedding(on: Bool)
     }
 
     struct Event: Sendable, Identifiable {
@@ -379,6 +383,10 @@ struct TrainSystems: Sendable {
     private(set) var bogies: [Bogie]
     private(set) var cabTemperature = 22.4
     private(set) var cabCooling = false
+    /// True while the low-voltage load is shed (DÉLESTAGE): the saloons are on their emergency lighting,
+    /// their ventilation and the cab's air conditioning are stopped. A train that is asleep has nothing
+    /// to shed, wherever its switch stands.
+    private(set) var shedding = false
     private(set) var motion = Motion()
     private(set) var energy = Energy()
     private(set) var statistics = Statistics()
@@ -535,6 +543,16 @@ struct TrainSystems: Sendable {
 
     // MARK: Constants of the model
 
+    /// The 72 V loads of a car, W: its lighting, and its control electronics. With the load shed the
+    /// lighting is down to its emergency third. (Estimates, like the other ratings of the auxiliaries.)
+    static let lightingLoad = 1_300.0
+    static let emergencyLighting = lightingLoad / 3
+    static let controlLoad = 700.0
+    /// A from each battery of a train that is awake with its line breakers open, its load shed: the control
+    /// electronics and the emergency lighting. With the full lighting burning each gives what that takes more.
+    static let shedBatteryCurrent = 38.0
+    /// W/K between a saloon and the tunnel when no fan turns: what its vents let through.
+    private static let stillExchange = 450.0
     private static let suspensionEmpty = 2.1
     private static let suspensionSpan = 3.0
     /// Source of the line: no-load voltage, internal resistance of a substation, resistance of the bars and rails per metre.
@@ -633,6 +651,13 @@ struct TrainSystems: Sendable {
             }
         }
 
+        // The driver sheds the low-voltage load, or takes it up again.
+        let shed = x.shedding && x.power != .asleep
+        if shed != shedding {
+            shedding = shed
+            record(.loadShedding(on: shed))
+        }
+
         // Auxiliaries, then the line: what the train draws, or what it can give back.
         updateAuxiliaries(x, dt: dt)
         let net = drawn + auxiliaryPower - produced
@@ -671,7 +696,7 @@ struct TrainSystems: Sendable {
         slowTime += dt
         if slowTime >= 0.2 {
             updateRunningGear(speed: v, curvature: x.curvature, dt: slowTime)
-            updateSaloons(doors: x.doors, dt: slowTime)
+            updateSaloons(doors: x.doors, ventilated: x.power == .live && !shedding, dt: slowTime)
             slowTime = 0
         }
 
@@ -893,13 +918,22 @@ struct TrainSystems: Sendable {
             if unit.rheostatTemperature > 120 { ac += 1_500 }
         }
         for saloon in saloons { ac += saloon.ventilation == 2 ? 2_400 : (saloon.ventilation == 1 ? 1_100 : 0) }
-        // The cab is the one place on the train with refrigeration.
-        if cabTemperature > 22.8 { cabCooling = true } else if cabTemperature < 21.8 { cabCooling = false }
+        // The cab is the one place on the train with refrigeration. It runs off the converters, and is one
+        // of the loads that are shed.
+        if x.power != .live || shedding {
+            cabCooling = false
+        } else if cabTemperature > 22.8 {
+            cabCooling = true
+        } else if cabTemperature < 21.8 {
+            cabCooling = false
+        }
         cabTemperature += ((ambient + 3.5 - cabTemperature) * 0.004 - (cabCooling ? 0.022 : 0)) * dt
         if cabCooling { ac += 2_600 }
 
-        // 72 V: lighting, control electronics, door operators, headlights, and charging the batteries.
-        var dc = Double(Rame.cars.count) * (1_300 + 700)
+        // 72 V: lighting, control electronics, door operators, headlights, and charging the batteries. With
+        // the load shed the saloons are on their emergency lighting.
+        let lighting = shedding ? TrainSystems.emergencyLighting : TrainSystems.lightingLoad
+        var dc = Double(Rame.cars.count) * (lighting + TrainSystems.controlLoad)
         var doorCurrent = 0.0
         for door in leftDoors { doorCurrent += door.current }
         for door in rightDoors { doorCurrent += door.current }
@@ -909,8 +943,10 @@ struct TrainSystems: Sendable {
 
         auxiliaryPower = 0
         guard x.power == .live else {
-            // Off the line: the converters carry nothing, and the batteries feed what is awake.
-            let drain = x.power == .asleep ? 3.0 : 38.0 + (x.headlights ? 4.4 : 0) + (x.cabLight ? 0.8 : 0)
+            // Off the line: the converters carry nothing, and the batteries feed what is awake. That is the
+            // control electronics and the lighting, which is why the load is shed when they have to last.
+            let lit = Double(Rame.cars.count) * (lighting - TrainSystems.emergencyLighting) / Double(batteries.count) / Rame.batteryVoltage
+            let drain = x.power == .asleep ? 3.0 : TrainSystems.shedBatteryCurrent + lit + (x.headlights ? 4.4 : 0) + (x.cabLight ? 0.8 : 0)
             for i in converters.indices {
                 converters[i].acLoad = 0
                 converters[i].dcLoad = 0
@@ -1067,20 +1103,25 @@ struct TrainSystems: Sendable {
 
     // MARK: Saloons
 
-    private mutating func updateSaloons(doors: DoorState, dt: Double) {
+    /// - Parameter ventilated: false while the fans have nothing to run on, or are shed: off the line, and
+    ///   with the low-voltage load shed.
+    private mutating func updateSaloons(doors: DoorState, ventilated: Bool, dt: Double) {
         for car in saloons.indices {
             var saloon = saloons[car]
             let filling = load(ofCar: car)
             // The fans go to full speed when the car is warm or busy.
-            if saloon.temperature > 25.6 || filling > 0.45 {
+            if !ventilated {
+                saloon.ventilation = 0
+            } else if saloon.temperature > 25.6 || filling > 0.45 {
                 saloon.ventilation = 2
-            } else if saloon.temperature < 24.8 && filling < 0.35 {
+            } else if saloon.ventilation == 0 || (saloon.temperature < 24.8 && filling < 0.35) {
                 saloon.ventilation = 1
             }
-            // Every passenger is worth about 95 W; the lighting and equipment add the rest. Open doors let
-            // station air in.
-            let heat = saloon.passengers * 95 + 1_600
-            let exchange = (saloon.ventilation == 2 ? 2_300.0 : 900.0) + 1_500 * doors.progress
+            // Every passenger is worth about 95 W; the lighting and equipment add the rest, less what the
+            // lighting no longer gives when it is shed. Open doors let station air in.
+            let heat = saloon.passengers * 95 + 1_600 - (shedding ? TrainSystems.lightingLoad - TrainSystems.emergencyLighting : 0)
+            let fans = saloon.ventilation == 2 ? 2_300.0 : (saloon.ventilation == 1 ? 900.0 : TrainSystems.stillExchange)
+            let exchange = fans + 1_500 * doors.progress
             saloon.temperature += (heat - exchange * (saloon.temperature - ambient)) / 1_600_000 * dt
             saloons[car] = saloon
         }

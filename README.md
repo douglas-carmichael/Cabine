@@ -56,6 +56,7 @@ Requires macOS 27 on Apple silicon.
 | Look closely at the technical display, the instruments, the service display; again to look back | `1` `2` `3` | Click the display |
 | Radio: call the control centre or take its call · acknowledge a message · emergency call | `G` · `A` · `U` | APPEL · ACQUIT · URGENCE |
 | Putting the train into service: service switch · line breakers | `M` · `J` | MISE EN SERVICE · DISJONCTEURS |
+| Load shedding: emergency lighting only and no ventilation, so that the batteries last | `X` | DÉLESTAGE 0 · 1 |
 | Train Systems window | `⌘T` | |
 | Look around / zoom | Drag outside a control · scroll or pinch | |
 | Face forward | `R` | |
@@ -101,9 +102,9 @@ Radio menu sends coded reports, which the centre answers in writing; ACQUIT ackn
 What is said is on the MSG page of the service display.
 
 With **Put the train into service myself** chosen on the start panel, the service begins with the train
-stabled at the platform, dark. You wake it with the service switch, close its line breakers, wait for its
-air, test its brakes and its vigilance device, call the control centre and open the doors, each step told as
-you come to it.
+stabled at the platform, dark. You wake it with the service switch, close its line breakers, see that
+nothing of its load is shed, wait for its air, test its brakes and its vigilance device, call the control
+centre and open the doors, each step told as you come to it.
 
 As it comes, the game is its own control centre. In **PCC mode** (Settings ▸ General) it takes its line, the
 other trains of that line and its movement authority from a real one on the network: cabinePCC, a control
@@ -220,7 +221,8 @@ simulated inside the game, unless PCC mode is on ([The link to the control centr
   ahead, the whole line with its trains and timetable, energy, the figures of the service, journal, the link
   to the control centre, its diagnostics, the messages exchanged with the centre); cab signalling on the
   instrument display and the service display; a radio plate with call, acknowledge and emergency buttons; a
-  service switch and a line-breaker button for a train that starts stabled; a plate with the number of the
+  service switch and a line-breaker button for a train that starts stabled, and beside them a switch that
+  sheds the low-voltage load (DÉLESTAGE) when the batteries have to last; a plate with the number of the
   leading car. Every control can be operated with the pointer and shows its name when hovered, and a click
   on a display turns the driver's view to read it.
 - **World**: double-track tunnel with easement curves and gradients, refuge niches, cable runs and lamps,
@@ -333,7 +335,7 @@ $APP --pcc-test [--pcc 127.0.0.1:5289] [--line 4] [--dir reverse] [--station 8] 
 $APP --capture shot.png --station 3 --offset -60 --size 1920x1080 [--yaw 40 --pitch -10 --fov 50]
      [--line 4] [--u <metres>] [--dir reverse] [--speed 60] [--no-cab] [--frozen] [--simulate 20]
      [--scale 0.67] [--notch 3] [--pax 300] [--mode 0|1|2] [--tech 0…8] [--svc 0…8] [--seed 7]
-     [--dials] [--look technicalDisplay|instrumentDisplay|serviceDisplay] [--figures 1|2]
+     [--dials] [--shed] [--look technicalDisplay|instrumentDisplay|serviceDisplay] [--figures 1|2]
      [--fault accessPoint|interference|zoneController|supervision|tunnel|cell]
      [--prepare [--wake] [--demonstrate]]
 

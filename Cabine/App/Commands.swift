@@ -113,6 +113,7 @@ struct CabineCommands: Commands {
             Section("Putting into Service") {
                 drive("Service Switch", systemImage: "power", .serviceSwitch, "m")
                 drive("Close Line Breakers", systemImage: "bolt.circle", .closeBreakers, "j")
+                drive("Load Shedding", systemImage: "bolt.slash", .toggleLoadShedding, "x")
             }
             Section("Lighting") {
                 drive("Headlights", systemImage: "headlight.high.beam", .toggleHeadlights, "l")

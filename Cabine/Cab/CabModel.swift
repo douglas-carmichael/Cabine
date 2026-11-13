@@ -24,6 +24,9 @@ enum CabControlID: Int, CaseIterable, Sendable {
     case radioCall, radioAcknowledge, radioEmergency
     /// Putting the train into service: the service switch, and the button that closes the line breakers.
     case serviceSwitch, breakers
+    /// The switch that sheds the low-voltage load (DÉLESTAGE): 0 in ordinary service, 1 when the batteries
+    /// have to last.
+    case loadShedding
 
     /// True for the three displays.
     var isDisplay: Bool { self == .technicalDisplay || self == .instrumentDisplay || self == .serviceDisplay }
@@ -891,15 +894,21 @@ final class CabBuilder {
         buildEmergency(at: Vec2(0.81, 0.21))
 
         // On the near side of the desk, before the driver: what puts the train into service, and the radio.
+        // The three of the first plate stand in the order they are worked in: the service switch, the line
+        // breakers, and the switch that sheds the low-voltage load, which is seen to be on 0.
         plate(desk, center: Vec2(-0.118, 0.122), size: Vec2(0.215, 0.145), items: [
-            .text("0", at: Vec2(-0.078, 0.036), height: 0.0048), .text("1", at: Vec2(-0.026, 0.036), height: 0.0048),
-            .text("MISE EN", at: Vec2(-0.052, -0.046), height: 0.0042),
-            .text("SERVICE", at: Vec2(-0.052, -0.055), height: 0.0042),
-            .line(from: Vec2(0, -0.058), to: Vec2(0, 0.058)),
-            .text("DISJONCTEURS", at: Vec2(0.052, -0.050), height: 0.0042)
+            .text("0", at: Vec2(-0.094, 0.036), height: 0.0048), .text("1", at: Vec2(-0.042, 0.036), height: 0.0048),
+            .text("MISE EN", at: Vec2(-0.068, -0.046), height: 0.0042),
+            .text("SERVICE", at: Vec2(-0.068, -0.055), height: 0.0042),
+            .line(from: Vec2(-0.034, -0.058), to: Vec2(-0.034, 0.058)),
+            .text("DISJONCTEURS", at: Vec2(0, -0.050), height: 0.0042),
+            .line(from: Vec2(0.034, -0.058), to: Vec2(0.034, 0.058)),
+            .text("0", at: Vec2(0.042, 0.036), height: 0.0048), .text("1", at: Vec2(0.094, 0.036), height: 0.0048),
+            .text("DÉLESTAGE", at: Vec2(0.068, -0.050), height: 0.0042)
         ], label: "service")
-        rotarySwitch(.serviceSwitch, at: Vec2(-0.170, 0.120), angles: [-35, 35], legend: "MISE EN SERVICE")
-        pushButton(.breakers, at: Vec2(-0.066, 0.124), unlit: Vec3(0.20, 0.13, 0.02), legend: "DISJONCTEURS")
+        rotarySwitch(.serviceSwitch, at: Vec2(-0.186, 0.120), angles: [-35, 35], legend: "MISE EN SERVICE")
+        pushButton(.breakers, at: Vec2(-0.118, 0.124), unlit: Vec3(0.20, 0.13, 0.02), legend: "DISJONCTEURS")
+        rotarySwitch(.loadShedding, at: Vec2(-0.050, 0.120), angles: [-35, 35], legend: "DÉLESTAGE")
         plate(desk, center: Vec2(0.118, 0.122), size: Vec2(0.215, 0.145), items: [
             .text("RADIO PCC", at: Vec2(0, 0.056), height: 0.0048),
             .text("APPEL", at: Vec2(-0.068, -0.050), height: 0.0042),

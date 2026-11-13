@@ -605,16 +605,20 @@ The controls, with positions in `CabFrame.desk` coordinates (x across, y up the 
 | `headlights`, `cabLight` | Rotary, 2 positions (±35°) | PHARES, CABINE | x 0.415, 0.53; y 0.135 |
 | `panelLight` | Rotary, 3 positions: off, dim, bright | PUPITRE | (0.645, 0.135) |
 | `emergency` | Mushroom | ARRÊT D'URGENCE | (0.81, 0.21) |
-| `serviceSwitch` | Rotary, 2 positions: 0, 1 (±35°) | MISE EN SERVICE | (−0.170, 0.120) |
-| `breakers` | Momentary, lit | DISJONCTEURS | (−0.066, 0.124) |
+| `serviceSwitch` | Rotary, 2 positions: 0, 1 (±35°) | MISE EN SERVICE | (−0.186, 0.120) |
+| `breakers` | Momentary, lit | DISJONCTEURS | (−0.118, 0.124) |
+| `loadShedding` | Rotary, 2 positions: 0, 1 (±35°) | DÉLESTAGE | (−0.050, 0.120) |
 | `radioCall`, `radioAcknowledge`, `radioEmergency` | Momentary, lit | APPEL PCC, ACQUIT, URGENCE | x 0.050, 0.118, 0.186; y 0.124 |
 | `technicalPrevious`, `technicalNext`, `servicePrevious`, `serviceNext` | Momentary keys | PAGE −, PAGE + | Beside the displays |
 | `technicalDisplay`, `instrumentDisplay`, `serviceDisplay` | Display: a click turns the driver's view to it | ÉCRAN TECHNIQUE, INSTRUMENTS, ÉCRAN DE SERVICE | On the left, centre and right pods of the binnacle |
 
-The service switch, DISJONCTEURS and the three radio buttons stand on two plates of their own on the near
-side of the desk, before the driver, each 0.215 × 0.145 m: what puts the train into service on the left
-([operations.md](operations.md#putting-a-train-into-service)), RADIO PCC on the right, with APPEL in green,
-ACQUIT in amber and URGENCE in red ([pcc-link.md](pcc-link.md#the-radio-between-driver-and-centre)).
+The service switch, DISJONCTEURS, the load-shedding switch and the three radio buttons stand on two plates
+of their own on the near side of the desk, before the driver, each 0.215 × 0.145 m and each with three
+controls 68 mm apart. On the left is what puts the train into service, in the order it is worked in
+([operations.md](operations.md#putting-a-train-into-service)): MISE EN SERVICE, DISJONCTEURS and DÉLESTAGE,
+which sheds the low-voltage load and is seen to be on 0 ([operations.md](operations.md#load-shedding)). On
+the right is RADIO PCC, with APPEL in green, ACQUIT in amber and URGENCE in red
+([pcc-link.md](pcc-link.md#the-radio-between-driver-and-centre)).
 
 `CabGeometry.leverAngle(forNotch:)` (7.5° per power notch, 6° per brake notch down to F5 at −30°, FU at
 −38°) and `CabGeometry.notchRange` (−6…4) are shared by the engraved scale on the controller's housing and

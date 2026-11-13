@@ -103,6 +103,7 @@ extension TrainSystems.EventKind {
         case let .arrival(station): "ARRIVÉE À \(station.uppercased())"
         case let .link(event): event.line
         case let .prepared(step): step.doneLegend
+        case let .loadShedding(on): on ? "DÉLESTAGE EN SERVICE" : "DÉLESTAGE HORS SERVICE"
         }
     }
 }
@@ -114,6 +115,7 @@ extension Session.Preparation {
         case .asleep: "MISE EN SERVICE : COMMUTATEUR SUR 1"
         case .starting: "DÉMARRAGE DES CALCULATEURS"
         case .breakers: "FERMETURE DES DISJONCTEURS"
+        case .loadShedding: "DÉLESTAGE : COMMUTATEUR SUR 0"
         case .charging: "REMPLISSAGE DE LA CONDUITE PRINCIPALE"
         case .brakeTest: "ESSAI DE FREIN : F5 PUIS 0"
         case .vigilanceTest: "ESSAI DE LA VEILLE : BOUTON VIGILANCE"
@@ -128,6 +130,7 @@ extension Session.Preparation {
         case .asleep: "MISE EN SERVICE : BATTERIES EN CIRCUIT"
         case .starting: "CALCULATEURS ET ÉCRANS DÉMARRÉS"
         case .breakers: "DISJONCTEURS FERMÉS · HAUTE TENSION PRÉSENTE"
+        case .loadShedding: "DÉLESTAGE VÉRIFIÉ : HORS SERVICE"
         case .charging: "CONDUITE PRINCIPALE À LA PRESSION DE SERVICE"
         case .brakeTest: "ESSAI DE FREIN SATISFAISANT"
         case .vigilanceTest: "ESSAI DE LA VEILLE AUTOMATIQUE SATISFAISANT"
@@ -464,8 +467,9 @@ enum CabPages {
 
     private static func train(_ c: Canvas, _ d: CabDisplayData, _ s: TrainSystems, tabs: [String]) {
         let emergency = s.brakes.contains { $0.cylinder > 3.0 } && s.electricBrakeForce < 1
-        frame(c, title: "RAME \(s.rame.label)", status: emergency ? "FREINAGE D'URGENCE" : "\(Rame.designation) · RAS", statusColor: emergency ? red : green,
-              tabs: tabs, selected: TechnicalPage.train.rawValue)
+        // Nothing to report (RAS), unless the brake is on in emergency or the low-voltage load is shed.
+        frame(c, title: "RAME \(s.rame.label)", status: emergency ? "FREINAGE D'URGENCE" : (s.shedding ? "\(Rame.designation) · DÉLESTAGE" : "\(Rame.designation) · RAS"),
+              statusColor: emergency ? red : (s.shedding ? amber : green), tabs: tabs, selected: TechnicalPage.train.rawValue)
         let cars = Array(Rame.cars.indices)
         carHeader(c, y: 68, columns: carColumns, cars: cars, width: 78)
 
@@ -787,7 +791,9 @@ enum CabPages {
 
     private static func supply(_ c: Canvas, _ d: CabDisplayData, _ s: TrainSystems, tabs: [String]) {
         let u = s.supply.voltage
-        frame(c, title: "ALIMENTATION", status: u > 500 ? "750 V PRÉSENT" : "ABSENCE HT", statusColor: u > 500 ? green : red,
+        // The line voltage, and with it the word that the low-voltage load is shed, while it is.
+        let present = u > 500 ? "750 V PRÉSENT" : "ABSENCE HT"
+        frame(c, title: "ALIMENTATION", status: s.shedding ? present + " · DÉLESTAGE" : present, statusColor: u > 500 ? (s.shedding ? amber : green) : red,
               tabs: tabs, selected: TechnicalPage.supply.rawValue)
         let w = size.width
 
@@ -1424,7 +1430,7 @@ enum CabPages {
             case .emergencyBrake, .lowLineVoltage: color = red
             case let .link(event) where event.isAlarm: color = red
             case let .link(event) where event.isCaution: color = amber
-            case .rheostaticBraking: color = amber
+            case .rheostaticBraking, .loadShedding(on: true): color = amber
             case .arrival, .departure, .link(.registered), .link(.restored), .link(.authorityRenewed): color = text
             default: color = dim
             }
@@ -1852,14 +1858,14 @@ enum CabPages {
         c.fillRect(CGRect(x: 0, y: 0, width: size.width, height: 46), Canvas.color(band))
         c.text("PRÉPARATION DE LA RAME", at: CGPoint(x: 22, y: 24), font: heading(21), color: Canvas.color(text), align: .left, tracking: 3)
         c.text("ÉTAPE \(min(step + 1, steps.count)) / \(steps.count)", at: CGPoint(x: size.width - 18, y: 24), font: strong(18), color: Canvas.color(amber), align: .right)
-        var y: CGFloat = 76
+        var y: CGFloat = 72
         for item in steps {
             let done = item.rawValue < step, inHand = item.rawValue == step
             c.fillCircle(center: CGPoint(x: 30, y: y), radius: 5, Canvas.color(done ? green : (inHand ? amber : faint)))
             label(c, item.legend, 48, y, size: 13, color: done ? dim : (inHand ? text : faint), maxWidth: 430)
             label(c, done ? "FAIT" : (inHand ? (note.isEmpty ? "EN COURS" : note) : "—"), size.width - 22, y, size: 12,
                   color: done ? green : (inHand ? amber : faint), align: .right)
-            y += 35
+            y += 33
         }
         c.fillRect(CGRect(x: 0, y: 376, width: size.width, height: size.height - 376), Canvas.color(band))
         label(c, "LA RAME N'EST PAS EN SERVICE · TRACTION ET PORTES VERROUILLÉES", size.width / 2, 386, size: 10, color: dim, align: .center)

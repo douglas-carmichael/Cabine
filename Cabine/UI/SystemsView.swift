@@ -111,6 +111,7 @@ extension TrainSystems.EventKind {
         case let .arrival(station): String(localized: "Arrived at \(station)")
         case let .link(event): event.title
         case let .prepared(step): String(localized: step.done)
+        case let .loadShedding(on): on ? String(localized: "Load shedding on") : String(localized: "Load shedding off")
         }
     }
 
@@ -119,7 +120,7 @@ extension TrainSystems.EventKind {
         case .emergencyBrake, .lowLineVoltage: .red
         case let .link(event) where event.isAlarm: .red
         case let .link(event) where event.isCaution: .orange
-        case .rheostaticBraking: .orange
+        case .rheostaticBraking, .loadShedding(on: true): .orange
         default: .primary
         }
     }
@@ -891,6 +892,7 @@ private struct AuxiliariesPane: View {
                 Readout(title: "Taken from the line", value: figure(s.auxiliaryPower / 1000, 1), unit: "kW")
                 Readout(title: "Cab temperature", value: figure(s.cabTemperature, 1), unit: "°C")
                 Readout(title: "Cab air conditioning", value: s.cabCooling ? String(localized: "Running") : String(localized: "Stopped"))
+                Readout(title: "Low-voltage load", value: s.shedding ? String(localized: "Shed") : String(localized: "Carried in full"))
             }
         }
         Panel(title: "Static Converters") {
@@ -908,6 +910,10 @@ private struct AuxiliariesPane: View {
                   })
         }
         Text("Each end car carries a static converter that turns 750 V into 400 V three-phase for the compressors and fans, and 72 V DC for lighting, control and the door operators. A battery floats on each one.")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        Text("With the DÉLESTAGE switch on 1 the low-voltage load is shed so that the batteries last: the saloons keep only their emergency lighting, and their ventilation and the cab's air conditioning stop.")
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

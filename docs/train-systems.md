@@ -39,6 +39,7 @@ full brake and the model keeps running.
 | `horn`, `headlights`, `cabLight` | the driver's controls; the two lights are off in a train that is asleep |
 | `power` | how far the train has been put into service (`Power`): `live` for a train in service; `asleep`, then `battery`, then `live` as the driver puts a stabled one into service ([below](#a-train-off-the-line)) |
 | `parked` | true until the train is in service: it stands on its parking brake ([below](#a-train-off-the-line)) |
+| `shedding` | where the DÉLESTAGE switch stands: true on 1, where the low-voltage load is shed ([Load shedding](#load-shedding)) |
 
 `TrainBody` reports its demands as accelerations. The model turns them into forces with the mass of the train
 as it is loaded: `mass(ofCar:)` is the tare plus `Rame.passengerMass` (70 kg) for each passenger the session
@@ -164,7 +165,8 @@ the RÉSEAU page. In the cab, a plate over the windscreen carries the number of 
 3. `driveUnit` works out each traction chain for the traction force less the electric brake force.
 4. Each car's friction brake: its share of the braking not covered electrically, its cylinder pressure, disc
    heat and lining wear.
-5. `updateAuxiliaries`: the 400 V and 72 V loads, the batteries and the converters.
+5. Whether the low-voltage load is shed (`shedding`), with a journal entry when that changes; then
+   `updateAuxiliaries`: the 400 V and 72 V loads, the batteries and the converters.
 6. The net power at the shoes is split between the line and the rheostats; `updateSupply` sets the voltage and
    the current; each chain gets its share of the rheostat power, its DC-link current and its `BrakeMode`.
 7. `updateAir`, then `updateDoors`.
@@ -202,7 +204,7 @@ depend on it, the auxiliaries and the compressors:
 | `Power` | When | The auxiliaries | The compressors |
 | --- | --- | --- | --- |
 | `asleep` | Stabled, until the service switch is turned | The converters carry nothing and draw nothing; each battery gives 3 A | Stopped |
-| `battery` | Awake, with the line breakers open | The converters carry nothing and draw nothing; each battery gives 38 A, 4.4 A more with the headlights on and 0.8 A more with the cab light | Stopped |
+| `battery` | Awake, with the line breakers open | The converters carry nothing and draw nothing; each battery gives 68 A, or 38 A with the load shed ([Load shedding](#load-shedding)), 4.4 A more with the headlights on and 0.8 A more with the cab light | Stopped |
 | `live` | The breakers closed; any train in service | As in [Auxiliaries](#auxiliaries) | As in [Air](#air) |
 
 `Input.parked` is true until the train is in service. A stabled train stands on its parking brake, which
@@ -333,15 +335,43 @@ each opening and each return to closed and locked.
 - 400 V three-phase: 2.2 kW for each traction chain whose inverter is working or above 52 °C (its fans),
   1.5 kW for each rheostat above 120 °C, 1.1 kW (low) or 2.4 kW (high) of ventilation a car, and 2.6 kW for
   the cab's air conditioning, shared between the converters, plus each converter's own compressor at 15 kW.
-- 72 V DC: 2 kW a car for lighting and control electronics, the door operators' current, 320 W of headlights
-  and 60 W of cab light, shared between the converters, plus what each battery takes.
+- 72 V DC: 2 kW a car, 1.3 kW of it for lighting (`lightingLoad`) and 0.7 kW for control electronics
+  (`controlLoad`), the door operators' current, 320 W of headlights and 60 W of cab light, shared between the
+  converters, plus what each battery takes.
 
 A battery floats on its converter, charging at (0.995 − charge) × 320 A, kept between 0.6 and 28 A, against
 140 Ah; its voltage is 80.6 V + 0.06 V an ampere. A converter takes its two loads / 0.92 from the line, and
 `auxiliaryPower` is the sum of both converters' inputs. With the line breakers open the converters carry
 nothing and the batteries feed what is awake ([A train off the line](#a-train-off-the-line)). The cab is the
 one place on the train with refrigeration: its air conditioning cuts in above 22.8 °C and out below 21.8 °C,
-against a drift towards ambient + 3.5 °C.
+against a drift towards ambient + 3.5 °C. It runs off the converters, so it is stopped in a train that is
+off the line.
+
+### Load shedding
+
+`Input.shedding` is where the DÉLESTAGE switch on the desk stands
+([operations.md](operations.md#load-shedding)). On 1 the low-voltage load is shed, so that the batteries
+last when they are all the train has. `step` notes it in `shedding`, with a journal entry each time it
+changes, and three things follow for as long as it lasts:
+
+- the lighting of every saloon is down to its emergency third, 1.3 kW ÷ 3 a car (`emergencyLighting`), which
+  takes 4.3 kW off the 72 V load of the five cars;
+- the ventilation of every saloon is stopped, and so is the cab's air conditioning: with the fans on low
+  that is 5.5 kW less at 400 V, on high 12 kW, and 2.6 kW more when the cab was being cooled;
+- a saloon without its fans exchanges heat with the tunnel at 450 W/K (`stillExchange`), through its vents,
+  and gains 0.87 kW less from its lighting. Empty it is no warmer for it; full it warms up, by 0.7 °C more
+  in five minutes at a platform than a train that keeps its fans.
+
+On the line that relieves the converters: the self-test finds 17.8 kW less taken from the line by a full
+train at a platform. Off the line it is the batteries that are spared. Awake with its breakers open a
+train feeds its control electronics and its lighting from them, 68 A each; with the load shed that is 38 A
+(`shedBatteryCurrent`), the lighting being down to a third, so that 140 Ah lasts 3.7 hours where it would
+have lasted 2. A train that is asleep has nothing to shed, wherever its switch stands: `shedding` stays
+false, and each battery gives its 3 A.
+
+The switch, what it sheds and every figure here are the game's own. Nothing read for this says whether an
+MP 89 has such a switch on its desk, what it would shed, or whether the train sheds load by itself after a
+time without its line voltage.
 
 ## Saloons and passengers
 
@@ -355,7 +385,9 @@ before people walk further along.
 
 `updateSaloons` puts a car's fans on high (GV) above 25.6 °C or 45 % load, and back on low (PV) below 24.8 °C
 and 35 %. A saloon gains 95 W a passenger plus 1.6 kW, and exchanges heat with the air outside at 900 W/K on
-low or 2 300 W/K on high, plus 1 500 W/K times the doors' opening. The stopped setting (0) is never chosen.
+low or 2 300 W/K on high, plus 1 500 W/K times the doors' opening. The fans are stopped (0) while they have
+nothing to run on or are shed: in a train that is off the line, and with the low-voltage load shed
+([Load shedding](#load-shedding)). They start again on low.
 
 ## Running gear
 
@@ -426,11 +458,13 @@ returning), the rheostat power (kW), the cab's cylinder pressure and the main re
 | `arrival`, `departure` | by `Session`'s station logic |
 | `link` | by `Session`, with a `PCCLink.Event`: each step of the train's signing in to the network, and what happens to its link and its radio afterwards (a change of zone, a fault and its end, the loss and the return of the movement authority, a call or a written message from the control centre: [pcc-link.md](pcc-link.md#where-it-is-shown)) |
 | `prepared` | by `Session`, with a `Session.Preparation`: a step of putting the train into service is done ([operations.md](operations.md#putting-a-train-into-service)) |
+| `loadShedding` | by `step`, when the low-voltage load is shed and when it is taken up again ([Load shedding](#load-shedding)) |
 
 Each kind has a French `legend` for the cab in [`Cab/CabPages.swift`](../Cabine/Cab/CabPages.swift), and a
 localised `title` and a `tint` for the window in [`UI/SystemsView.swift`](../Cabine/UI/SystemsView.swift).
 The loss of the link or of the movement authority, a silent cell and a zone controller changing over are
-red in both, like an emergency brake application; the other faults of the link are amber.
+red in both, like an emergency brake application; the other faults of the link are amber, and so is the
+shedding of the load.
 
 ## Where it is shown
 
@@ -504,8 +538,9 @@ five items that are marked OK one after another (ALIMENTATION 72 V, RÉSEAU DE L
 CONDUITE, CALCULATEURS DE VOITURE, ÉCRANS ET PUPITRE) and a bar that fills a tenth at a time
 (`CabPages.starting`). From then until the train is in service the technical display shows the check-list in
 place of its pages (`CabPages.preparation`): PRÉPARATION DE LA RAME and the number of the step in the title
-band; the eight steps, each with a lamp, green with FAIT once done, amber while in hand with EN COURS or
-what there is to read of it (the pressure the main pipe has reached against the 7,0 bar it needs; during
+band; the nine steps, each with a lamp, green with FAIT once done, amber while in hand with EN COURS or
+what there is to read of it (where the DÉLESTAGE switch stands, SUR 0, or SUR 1 · REMETTRE SUR 0 while the
+check-list waits for it; the pressure the main pipe has reached against the 7,0 bar it needs; during
 the brake test what the driver is to do next, with the pressure in the brake cylinders: SERRER À F5 · CF
 0,0 / 2,5 bar, then MAINTENIR while they fill to the 2,5 bar they have to reach, DESSERRER À 0 · CF 2,6 bar
 once they have, and DESSERRAGE while they empty; APPEL EN COURS or EN COMMUNICATION during the radio check); and
@@ -517,14 +552,14 @@ Technical display, left of the instruments:
 | Tab | Title; status | Shows |
 | --- | --- | --- |
 | PORTES | PORTES; the door state | the five cars from above with both leaves of every door, left side on top: green closed, red moving, amber open; platform side, passengers, boarding progress. Not live |
-| RAME | RAME and the number of the set (RAME 21); MP 89 CC · RAS (nothing to report) or FREINAGE D'URGENCE | per car: passengers, weighed load, effort and DC-link current of the motor cars, CF, saloon temperature, a lamp for each door; line voltage and current, CP, battery voltage |
+| RAME | RAME and the number of the set (RAME 21); MP 89 CC · RAS (nothing to report), MP 89 CC · DÉLESTAGE in amber while the load is shed, or FREINAGE D'URGENCE | per car: passengers, weighed load, effort and DC-link current of the motor cars, CF, saloon temperature, a lamp for each door; line voltage and current, CP, battery voltage |
 | MARCHE | MARCHE (running); TRACTION, FREINAGE, MARCHE SUR L'ERRE or À L'ARRÊT | speed, acceleration, the gradient under the train (RAMPE up, PENTE down, PALIER level, in ‰), the radius of the curve it is on, its mass; every force at the rail in kN on bars that grow right for what drives the train and left for what holds it back: motors, electric brake, friction brake, rolling, air, curve, gradient, and what is left (RÉSULTANTE); power at the rim, the grip asked of the driven tyres (ADHÉRENCE µ), and the distance needed to stop from the present speed in F5 and in FU, the gradient and the resistances counted |
 | TRACTION | TRACTION; TRACTION, FREINAGE ÉLECTRIQUE, MARCHE SUR L'ERRE (coasting) or À L'ARRÊT | per motor car: breaker, filter voltage, effort, line current on the ammeter's scale, modulation, inverter temperature, both phase currents, frequency, slip and speed of the front motor, both stator temperatures |
 | FREIN | FREINAGE; URGENCE, ÉLECTRIQUE + PNEUMATIQUE, ÉLECTRIQUE · RHÉOSTAT, ÉLECTRIQUE · RÉCUPÉRATION, PNEUMATIQUE, IMMOBILISATION (holding) or DESSERRÉ (released) | per car: CF with a bar, disc and electric force, brake mode, rheostat temperature, both bogies' disc temperatures and linings; a strip sharing the braking effort between motors and discs (full scale 260 kN); line receptivity |
 | AIR | AIR COMPRIMÉ; COMPRESSION or PRESSION ÉTABLIE | the main reservoir pipe (CONDUITE PRINCIPALE) on a 5–10 bar scale marked at 7.0, 7.6 and 9.0; each compressor's state, lead (PILOTE), delivery temperature, hours and starts; per car the air springs, weighed load (PESAGE) and CF |
-| ÉLEC | ALIMENTATION; 750 V PRÉSENT or ABSENCE HT | voltage at the shoes (CAPTAGE 750 V), line current, power, receptivity, distance to the substation; the three line breakers; each S car's converter (input current, 400 V and 72 V loads, temperature) and battery (voltage, current, charge) |
+| ÉLEC | ALIMENTATION; 750 V PRÉSENT or ABSENCE HT, followed by · DÉLESTAGE, in amber, while the load is shed | voltage at the shoes (CAPTAGE 750 V), line current, power, receptivity, distance to the substation; the three line breakers; each S car's converter (input current, 400 V and 72 V loads, temperature) and battery (voltage, current, charge) |
 | PNEUS | ROULEMENT; PNEUS RAS or PRESSION BASSE (a load tyre below 8 bar) | a line a bogie: the four load tyre pressures and the hottest, the four guide tyre pressures and the hottest, hub (MOYEU), gear oil (PONT) |
-| CONFORT | VOYAGEURS · CONFORT; passengers aboard and the load of the train in per cent | per car: passengers (VOYAGEURS), its places at four standing to the square metre (PLACES), the one over the other with a bar (CHARGE %: the count, not a reading of the suspension; amber from 75 %, red from 100 %), saloon temperature, ventilation (GV high, PV low), mass, air springs; mass of the train, tunnel and cab temperatures, cab air conditioning |
+| CONFORT | VOYAGEURS · CONFORT; passengers aboard and the load of the train in per cent | per car: passengers (VOYAGEURS), its places at four standing to the square metre (PLACES), the one over the other with a bar (CHARGE %: the count, not a reading of the suspension; amber from 75 %, red from 100 %), saloon temperature, ventilation (GV high, PV low, ARRÊT stopped), mass, air springs; mass of the train, tunnel and cab temperatures, cab air conditioning |
 
 RAME | TRACTION
 :---:|:---:
@@ -588,7 +623,7 @@ English and French. Panes are built from a handful of private views: `Panel`, `T
 | Braking | electric and disc brake force, rheostat power, receptivity; per car: cylinders, disc and motor force, brake mode, rheostat and disc temperatures, linings; two minutes of the cab's cylinder pressure |
 | Compressed Air | the main reservoir and the compressor thresholds; per compressor: state, lead or standby, delivery temperature, run time this service, hours, starts; two minutes of reservoir pressure; air springs, weighed load and cylinders per car |
 | Doors | fifteen lamps a side; for the side picked, each door's state, opening, operator current and cycles |
-| Auxiliaries | power taken from the line, cab temperature and air conditioning; the converters; the batteries |
+| Auxiliaries | power taken from the line, cab temperature and air conditioning, and whether the low-voltage load is carried in full or shed; the converters; the batteries |
 | Running Gear | per bogie: load and guide tyre pressures with the hottest of each, bearings, gear oil; for the bogie picked, every tyre as a ring filled to its pressure (red more than 1 bar under nominal) with its temperature and tread |
 | Passengers and Comfort | passengers aboard, capacity, mass of the train, air around it; per car: the number painted on it (Number), passengers, its places at four standing to the square metre (Places), the load, which is the one over the other, mass, saloon temperature, ventilation |
 | Energy and Statistics | the energy account in kWh with net consumption and the share returned; two minutes of power at the shoes (drawn and returned, without the rheostats) and of speed; eighteen figures for the service, from distance and commercial speed to the hottest parts and the odometer |
@@ -613,6 +648,7 @@ English and French. Panes are built from a handful of private views: `Panel`, `T
 | `Air.suspension`, `weighedLoad(ofCar:)` | the air springs of the secondary suspension and the load-weighing (PESAGE) |
 | `Door` | three double-leaf 1.65 m doors a side on every car, with electric operators |
 | `Converter`, `Battery` | the static converter (CONVERTISSEUR STATIQUE) and the battery of each S car |
+| `shedding` | nothing known: load shedding (DÉLESTAGE) is the game's own ([Load shedding](#load-shedding)) |
 | `Bogie`, `Tyre` | nitrogen-filled load tyres beside steel safety wheels, horizontal guide tyres, collector shoes |
 
 ## Changing it

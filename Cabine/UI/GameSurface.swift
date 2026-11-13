@@ -62,6 +62,7 @@ enum KeyBindings {
         case "u": return .radioEmergency
         case "m": return .serviceSwitch
         case "j": return .closeBreakers
+        case "x": return .toggleLoadShedding
         default: return nil
         }
     }

@@ -425,6 +425,7 @@ enum Headless {
         failures += cbtcCheck(line: line)
         failures += incidentsCheck(line: line)
         failures += preparationCheck(line: line)
+        failures += sheddingCheck(line: line)
         failures += radioCheck(line: line)
         failures += berthing(line: line)
         failures += manualDrive(line: line, verbose: verbose)
@@ -1308,8 +1309,8 @@ enum Headless {
     /// A service that begins with the train stabled. Asleep it must draw nothing from the line, run no
     /// compressor, keep its radios off, its doors shut and its traction locked. Each step must be done by
     /// what the driver is told to do, and by nothing else, in order: the service switch, the wait for the
-    /// computers, the line breakers, the air, the brake test, the vigilance test, the call to the control
-    /// centre, and the doors. Then the train is in service, the timetable starts from there, and the run to
+    /// computers, the line breakers, the check that nothing of the load is shed, the air, the brake test,
+    /// the vigilance test, the call to the control centre, and the doors. Then the train is in service, the timetable starts from there, and the run to
     /// the next station is an ordinary one.
     private nonisolated static func preparationCheck(line: Line) -> Int {
         var failures = 0
@@ -1364,9 +1365,24 @@ enum Headless {
         expect(!session.systems.compressorRunning && session.systems.batteries.allSatisfy { $0.current < 0 },
                "until the breakers are closed the train must run on its batteries, with no compressor")
 
-        // The breakers, and the air.
+        // The breakers, the check that nothing of the load is shed, and the air. The check is of where the
+        // DÉLESTAGE switch stands: found on 0 it takes its two seconds, and found on 1 it waits for the
+        // driver to turn the switch back. (On a copy of the service: the one that is timed finds it on 0.)
         press(\.breakers)
-        expect(session.preparation == .charging, "DISJONCTEURS must close the line breakers")
+        expect(session.preparation == .loadShedding, "DISJONCTEURS must close the line breakers, and the check of the load shedding come next")
+        let found = session
+        input.loadShedding = true
+        run(6)
+        expect(session.preparation == .loadShedding && session.systems.shedding,
+               "with DÉLESTAGE on 1 the check-list must wait at the load shedding: \(String(describing: session.preparation))")
+        input.loadShedding = false
+        run(0.5) { $0.preparation == .charging }
+        expect(session.preparation == .charging && !session.systems.shedding, "turning DÉLESTAGE back to 0 must pass the check")
+        session = found
+        run(Session.sheddingCheck - 0.5)
+        expect(session.preparation == .loadShedding, "the check of the load shedding must take its \(Int(Session.sheddingCheck)) s with the switch found on 0")
+        run(1) { $0.preparation == .charging }
+        expect(session.preparation == .charging, "with DÉLESTAGE on 0 the check of the load shedding must pass by itself")
         run(2)
         expect(session.systems.compressorRunning && session.systems.converters.contains { $0.inputCurrent > 1 }, "with the breakers closed the converters and the compressors must start")
         input.notch = -5
@@ -1476,8 +1492,109 @@ enum Headless {
         let usual = firstStop(&ordinary, &hands)
         expect(stop != nil && usual != nil && abs(stop!.arrivalDelay - usual!.arrivalDelay) < 12 && session.score.penalties.isEmpty,
                "the run to the next station must be an ordinary one, on a timetable that starts when the train enters service: delay \(stop.map { String(format: "%+.0f", $0.arrivalDelay) } ?? "none") s, where a service begun at the platform has \(usual.map { String(format: "%+.0f", $0.arrivalDelay) } ?? "none") s; penalties \(session.score.penalties.map(\.reason))")
-        print(failures == 0 ? String(format: "  preparation ok: in service %.0f s after the service switch, by its eight steps in order; the run that follows is on time", begun - 3 - 3 - 2 - 3 * dt)
+        print(failures == 0 ? String(format: "  preparation ok: in service %.0f s after the service switch, by its nine steps in order; the run that follows is on time", begun - 3 - 3 - 2 - 3 * dt)
               : "  preparation: \(failures) failed")
+        return failures
+    }
+
+    /// Load shedding (DÉLESTAGE). With the switch on 1 the saloons must be down to their emergency lighting,
+    /// their ventilation and the cab's air conditioning must stop, the train must take less from the line,
+    /// the journal and the driver must be told, and a full train must grow warmer than one that keeps its
+    /// fans; back on 0 everything must come back. Off the line it is the batteries that are spared: they
+    /// must give what the full lighting takes less. A train that is asleep has nothing to shed.
+    private nonisolated static func sheddingCheck(line: Line) -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ what: String) {
+            if !condition {
+                failures += 1
+                print("  LOAD SHEDDING FAILED: \(what)")
+            }
+        }
+        let dt = 1.0 / 60.0
+        var session = Session(line: line, direction: .forward, difficulty: .standard)
+        var input = DriverInput()
+        var said: [String] = []
+        func run(_ seconds: Double) {
+            var t = 0.0
+            while t < seconds {
+                session.step(dt: dt, input: input, line: line)
+                for event in session.events { if case let .message(text, _) = event { said.append(text) } }
+                session.events.removeAll()
+                t += dt
+            }
+        }
+        func sheds(_ on: Bool) -> Int { session.systems.journal.filter { $0.kind == .loadShedding(on: on) }.count }
+        /// W at 72 V from the two converters, less what the batteries take: the lighting, the control
+        /// electronics and the lamps.
+        func lowVoltage() -> Double {
+            zip(session.systems.converters, session.systems.batteries).reduce(0) { $0 + $1.0.dcLoad - $1.1.current * $1.1.voltage }
+        }
+
+        // In service, at the platform, its doors open and nearly every place taken.
+        session.debugSetPassengers(450)
+        run(8)
+        let carried = (dc: lowVoltage(), line: session.systems.auxiliaryPower)
+        expect(!session.systems.shedding && session.systems.saloons.allSatisfy { $0.ventilation > 0 } && sheds(true) == 0,
+               "a train in service with DÉLESTAGE on 0 must carry its full load, every saloon ventilated")
+        let before = session
+        input.loadShedding = true
+        run(8)
+        let saved = Double(Rame.cars.count) * (TrainSystems.lightingLoad - TrainSystems.emergencyLighting)
+        expect(session.systems.shedding && sheds(true) == 1
+               && said.contains(String(localized: "Load shedding on: the saloons are on emergency lighting, with their ventilation and the cab's air conditioning stopped")),
+               "DÉLESTAGE on 1 must shed the load, enter it in the journal and tell the driver: \(said)")
+        let relieved = carried.line - session.systems.auxiliaryPower
+        expect(session.systems.saloons.allSatisfy { $0.ventilation == 0 } && !session.systems.cabCooling,
+               "with the load shed the ventilation of every saloon and the cab's air conditioning must be stopped")
+        expect(abs(carried.dc - lowVoltage() - saved) < 60,
+               "with the load shed the lighting must be down to its emergency third: \(String(format: "%.0f", carried.dc - lowVoltage())) W less at 72 V, for \(String(format: "%.0f", saved)) W")
+        expect(session.systems.auxiliaryPower < carried.line - saved,
+               "with the load shed the train must take less from the line: \(String(format: "%.1f", session.systems.auxiliaryPower / 1000)) kW, from \(String(format: "%.1f", carried.line / 1000)) kW")
+        // Five minutes at the platform, full: without its fans the train grows warmer than with them.
+        var kept = before
+        for _ in 0..<Int(300 / dt) { kept.step(dt: dt, input: DriverInput(), line: line) }
+        run(292)
+        func warmth(_ s: Session) -> Double { s.systems.saloons.reduce(0) { $0 + $1.temperature } / Double(s.systems.saloons.count) }
+        let warmer = warmth(session) - warmth(kept)
+        expect(warmer > 0.3,
+               "a full train without its ventilation must grow warmer than one that keeps it: \(String(format: "%.2f", warmth(session))) °C against \(String(format: "%.2f", warmth(kept))) °C after five minutes")
+        input.loadShedding = false
+        run(8)
+        expect(!session.systems.shedding && sheds(false) == 1 && session.systems.saloons.allSatisfy { $0.ventilation > 0 } && abs(lowVoltage() - carried.dc) < 60
+               && said.contains(String(localized: "Load shedding off: the train carries its full load again")),
+               "DÉLESTAGE back on 0 must give the train its full load again, and say so in the journal: \(String(format: "%.0f", lowVoltage())) W at 72 V, from \(String(format: "%.0f", carried.dc)) W")
+
+        // Off the line: a stabled train, asleep and then awake on its batteries.
+        var stabled = Session(line: line, direction: .forward, difficulty: .standard, prepare: true)
+        var hands = DriverInput()
+        hands.serviceSwitch = false
+        hands.loadShedding = true
+        func wake(_ seconds: Double, until done: (Session) -> Bool = { _ in false }) {
+            var t = 0.0
+            while t < seconds && !done(stabled) {
+                stabled.step(dt: dt, input: hands, line: line)
+                t += dt
+            }
+        }
+        wake(3)
+        expect(!stabled.systems.shedding && stabled.systems.journal.allSatisfy { $0.kind != .loadShedding(on: true) }
+               && stabled.systems.batteries.allSatisfy { abs($0.current + 3) < 0.01 },
+               "a train that is asleep has nothing to shed, wherever its switch stands")
+        hands.loadShedding = false
+        hands.serviceSwitch = true
+        wake(14) { $0.preparation == .breakers }
+        wake(1)
+        let lit = stabled.systems.batteries.map(\.current)
+        hands.loadShedding = true
+        wake(1)
+        let spared = stabled.systems.batteries.map(\.current)
+        let lamps = saved / Double(stabled.systems.batteries.count) / Rame.batteryVoltage
+        expect(stabled.systems.shedding && zip(lit, spared).allSatisfy { abs($1 - $0 - lamps) < 0.1 }
+               && spared.allSatisfy { abs($0 + TrainSystems.shedBatteryCurrent + 4.4) < 0.1 },
+               "awake on its batteries, a train with its load shed must spare them what the full lighting takes: \(lit.map { String(format: "%.1f", $0) }) A, then \(spared.map { String(format: "%.1f", $0) }) A")
+        print(failures == 0 ? String(format: "  load shedding ok: %.1f kW less at 72 V and %.1f kW less from the line in service, the saloons unventilated and %.1f °C warmer after five minutes full; %.0f A a battery off the line, where the full lighting takes %.0f A",
+                                     saved / 1000, relieved / 1000, warmer, -spared[0], -lit[0])
+              : "  load shedding: \(failures) failed")
         return failures
     }
 
@@ -1609,6 +1726,18 @@ enum Headless {
         run(0.5)
         // Awake, the switch may still be turned back, and puts the train to sleep again only while it starts.
         if !cab.inService { press(.serviceSwitch) }
+        // DÉLESTAGE, by its key: on 1 the load is shed and the check-list waits at its step, saying what
+        // to do; back on 0 the check-list moves on.
+        expect(!cab.loadShedding, "the train must be found with DÉLESTAGE on 0")
+        press(.toggleLoadShedding)
+        expect(cab.loadShedding && game.session.systems.shedding, "the key of DÉLESTAGE must turn it to 1 and shed the load")
+        press(.closeBreakers)
+        run(Session.sheddingCheck + 2)
+        expect(game.session.preparation == .loadShedding && cab.display.preparationNote == "SUR 1 · REMETTRE SUR 0",
+               "with DÉLESTAGE on 1 the check-list must wait and say to turn it back: \(String(describing: game.session.preparation)), \(cab.display.preparationNote)")
+        press(.toggleLoadShedding)
+        run(1) { game.session.preparation != .loadShedding }
+        expect(!cab.loadShedding && game.session.preparation == .charging, "DÉLESTAGE back on 0 must pass the check: \(String(describing: game.session.preparation))")
         game.demonstratesPreparation = true
         run(150) { game.session.preparation == nil }
         expect(game.session.preparation == nil && game.session.servingStation && cab.display.preparation == nil && cab.lampLevels[CabLamp.lineVoltage.rawValue] == 1,
@@ -1629,6 +1758,21 @@ enum Headless {
         } else {
             expect(false, "the service switch must be somewhere in front of the driver")
         }
+        // DÉLESTAGE in service, by a click on its knob: the load is shed, and taken up again by another.
+        if let at = game.viewPosition(of: .loadShedding, aspect: aspect) {
+            game.pointerDown(ndc: at, aspect: aspect)
+            game.pointerUp()
+            run(0.3)
+            expect(cab.hovered == .loadShedding && cab.loadShedding && game.session.systems.shedding,
+                   "a click on DÉLESTAGE must turn it to 1 and shed the load (the pointer is on \(String(describing: cab.hovered)))")
+            game.pointerDown(ndc: at, aspect: aspect)
+            game.pointerUp()
+            run(0.3)
+            expect(!cab.loadShedding && !game.session.systems.shedding, "a second click on DÉLESTAGE must turn it back to 0")
+            game.pointerMoved(ndc: nil, aspect: aspect)
+        } else {
+            expect(false, "DÉLESTAGE must be somewhere in front of the driver")
+        }
 
         // The radio buttons.
         run(30) { game.session.link.voice == .standby }
@@ -1647,7 +1791,7 @@ enum Headless {
         press(.radioAcknowledge)
         run(0.2)
         expect(game.session.link.unacknowledged == 0, "ACQUIT must acknowledge it")
-        print(failures == 0 ? "  desk ok: dark when stabled, started by the service switch, in service by its check-list; APPEL and ACQUIT answer" : "  desk: \(failures) failed")
+        print(failures == 0 ? "  desk ok: dark when stabled, started by the service switch, in service by its check-list; DÉLESTAGE sheds the load and holds the check-list; APPEL and ACQUIT answer" : "  desk: \(failures) failed")
         return failures
     }
 

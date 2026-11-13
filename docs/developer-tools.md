@@ -283,7 +283,7 @@ Otherwise it prints:
 ### 6. Putting into service
 
 `preparationCheck` begins a service with the train stabled (`Session.init(… prepare: true)`) and takes it
-through the eight steps as a driver would ([operations](operations.md#putting-a-train-into-service)). It
+through the nine steps as a driver would ([operations](operations.md#putting-a-train-into-service)). It
 prints `PREPARATION FAILED: <rule>` if:
 
 - the stabled train is not asleep with its doors shut and its radios off, draws anything from the line or
@@ -291,7 +291,11 @@ prints `PREPARATION FAILED: <rule>` if:
 - the service switch does not start the computers, they are not up after 8 s, or the radios have not then
   signed in to the network;
 - before the breakers are closed a compressor runs, or the batteries are not giving current; DISJONCTEURS
-  does not close the breakers; or the converters and the compressors do not then start;
+  does not close the breakers and bring the check of the load shedding; or the converters and the
+  compressors do not then start;
+- with DÉLESTAGE on 1 the check-list does not wait at that check with the load shed, or does not pass it
+  when the switch is turned back; or, with the switch found on 0, the check passes in less than its 2 s or
+  does not pass by itself;
 - the brake test can be passed before the main pipe has its 7 bar, the pipe does not reach it within 120 s,
   the test is passed before the brake is let off, or is not passed by F5 and back to 0; or the brake
   cylinders are not empty before the test, do not fill at F5, do not empty when the brake is let off, or do
@@ -304,7 +308,7 @@ prints `PREPARATION FAILED: <rule>` if:
   let off after 0.6 s, F4, or the emergency brake button passes for the full service brake held until the
   cylinders have filled, or any of them keeps the test from being passed afterwards;
 - VIGILANCE does not pass the vigilance test, or the control centre's answer to a call the radio check;
-- opening the doors does not put the train in service, or the eight steps are not in the journal in order;
+- opening the doors does not put the train in service, or the nine steps are not in the journal in order;
 - the run to the next station under PA, on a timetable that starts when the train enters service, is not an
   ordinary one: an arrival delay more than 12 s from that of the same run in a service begun at the
   platform, or a penalty.
@@ -312,7 +316,30 @@ prints `PREPARATION FAILED: <rule>` if:
 Otherwise it prints how long the preparation took:
 
 ```
-  preparation ok: in service 57 s after the service switch, by its eight steps in order; the run that follows is on time
+  preparation ok: in service 57 s after the service switch, by its nine steps in order; the run that follows is on time
+```
+
+`sheddingCheck` then turns DÉLESTAGE on and off, first in a train in service, then in one that is off the
+line ([train-systems.md](train-systems.md#load-shedding)). It prints `LOAD SHEDDING FAILED: <rule>` if:
+
+- a train in service with the switch on 0 does not carry its full load, with every saloon ventilated;
+- with the switch on 1 the load is not shed, the journal does not say so once, or the driver is not told;
+  the ventilation of any saloon or the cab's air conditioning still runs; the 72 V load has not fallen by
+  the two thirds of the lighting, to within 60 W; or the train does not take less from the line by more
+  than that;
+- a train with 450 aboard, standing five minutes at its platform with the load shed, is not 0.3 °C warmer
+  than the same train with its fans;
+- back on 0 the full load does not come back, with the ventilation, a second journal entry and a word to
+  the driver;
+- a train that is asleep sheds anything with its switch on 1: `shedding` must stay false, the journal
+  empty of it, and each battery at its 3 A;
+- awake with its breakers open, a train does not spare each battery what the two thirds of the lighting
+  take when the load is shed, or the batteries then give anything but 38 A and the 4.4 A of the headlights.
+
+Otherwise it prints what was shed:
+
+```
+  load shedding ok: 4.3 kW less at 72 V and 17.8 kW less from the line in service, the saloons unventilated and 0.7 °C warmer after five minutes full; 42 A a battery off the line, where the full lighting takes 72 A
 ```
 
 ### 7. The radio
@@ -418,17 +445,22 @@ radio buttons. It prints `DESK FAILED: <rule>` if:
 - the service switch does not start the displays and light every lamp as a test;
 - once the computers are up the technical display does not show the check-list at its third step, or the HT
   lamp is lit before the breakers are closed;
+- the train is not found with DÉLESTAGE on 0; its key does not turn it to 1 and shed the load; with it on
+  1 the check-list does not wait at its fourth step and say SUR 1 · REMETTRE SUR 0; or the key does not
+  turn it back and pass the check;
 - worked through its steps from the desk (by the game itself, `Game.demonstratesPreparation`), the train is
   not in service within 150 s with its displays as usual and HT lit;
 - the service switch of the train in service can be turned off, by its key, by a click on the knob or by
   the scroll wheel over it;
+- in service, a click on DÉLESTAGE does not turn it to 1 and shed the load, or a second click does not turn
+  it back;
 - APPEL does not call the control centre and light, a written instruction does not flash ACQUIT, or ACQUIT
   does not acknowledge it.
 
 Otherwise it prints:
 
 ```
-  desk ok: dark when stabled, started by the service switch, in service by its check-list; APPEL and ACQUIT answer
+  desk ok: dark when stabled, started by the service switch, in service by its check-list; DÉLESTAGE sheds the load and holds the check-list; APPEL and ACQUIT answer
 ```
 
 ### 13. The crowd
@@ -692,6 +724,7 @@ dark with their crosses, and CBTC with the movement authority on its displays
 | `--pax` | count | | Passengers aboard, 0 to 560, shared between the cars by their places |
 | `--panel` | 0, 1, 2 | 1 | Instrument lighting: off, dim, bright |
 | `--cab-light` | | | Ceiling lamp on |
+| `--shed` | | | DÉLESTAGE on 1: the low-voltage load is shed from the first frame rendered ([train-systems.md](train-systems.md#load-shedding)) |
 | `--no-headlights` | | | Headlights off |
 
 ## Page dump
@@ -1018,7 +1051,7 @@ Controls are named after the cases of `CabControlID`: `manipulator` (the tractio
 `headlights`, `cabLight`, `panelLight`, `emergency`, `technicalPrevious`, `technicalNext`, `servicePrevious`,
 `serviceNext`, the three displays, `technicalDisplay`, `instrumentDisplay` and `serviceDisplay`, a click
 on which turns the view to them, the radio buttons `radioCall`, `radioAcknowledge` and `radioEmergency`,
-and `serviceSwitch` and `breakers`. The pointer goes to where the control's pick centre appears in the view
+and `serviceSwitch`, `breakers` and `loadShedding`. The pointer goes to where the control's pick centre appears in the view
 (`Game.viewPosition(of:aspect:)`); for an unknown name, or a control behind the viewer, the tool prints
 `control <name> is not on screen` and skips the step.
 

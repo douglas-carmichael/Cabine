@@ -90,6 +90,8 @@ extension CabControlID {
             ControlInfo(title: "Service switch", detail: "Wakes a stabled train: its batteries, its computers and its displays.", keys: "M")
         case .breakers:
             ControlInfo(title: "Line breakers", detail: "Closes the line breakers of a train being put into service, so that its converters and compressors start.", keys: "J")
+        case .loadShedding:
+            ControlInfo(title: "Load shedding", detail: "On 1 it sheds the low-voltage load so that the batteries last: emergency lighting only, no ventilation. It stays on 0 in ordinary service.", keys: "X")
         }
     }
 }

@@ -163,6 +163,8 @@ final class Cab {
     var cabLight = false
     /// Where the service switch stands: on 1 for a train in service, on 0 for one that is stabled.
     var inService = true
+    /// Where the DÉLESTAGE switch stands: on 1 with the low-voltage load shed, on 0 in ordinary service.
+    var loadShedding = false
     /// 0 off, 1 dim, 2 bright
     var panelLight = 1
     var emergencyLatched = false
@@ -333,6 +335,10 @@ final class Cab {
             let v = delta > 0
             defer { inService = v }
             return v != inService
+        case .loadShedding:
+            let v = delta > 0
+            defer { loadShedding = v }
+            return v != loadShedding
         default:
             return false
         }
@@ -347,6 +353,7 @@ final class Cab {
         case .cabLight: cabLight ? 1 : 0
         case .panelLight: panelLight
         case .serviceSwitch: inService ? 1 : 0
+        case .loadShedding: loadShedding ? 1 : 0
         default: 0
         }
     }

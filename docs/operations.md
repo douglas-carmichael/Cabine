@@ -46,6 +46,7 @@ directions, each showing its aspect or cancelled, is pushed to the lineside lamp
 | `report` | Radio menu | a coded report to send to the control centre, on that step only |
 | `serviceSwitch` | MISE EN SERVICE | where the service switch stands: true on 1 |
 | `breakers` | DISJONCTEURS | true only on the step the button goes down |
+| `loadShedding` | DÉLESTAGE | where the load-shedding switch stands: true on 1, where the low-voltage load is shed ([below](#load-shedding)) |
 
 ## One step
 
@@ -594,7 +595,7 @@ A service ordinarily begins with the train in service at its first platform, its
 train into service myself" chosen on the start panel (`AppModel.prepareTrain`, kept as
 `SettingsKey.prepareTrain`), `Session.init(… prepare: true)` begins it with the train stabled at that
 platform: asleep on its batteries, its doors shut, its air leaked down and its radios off. The driver takes
-it through eight steps (`Session.Preparation`), each of them done by something the driver does or by
+it through nine steps (`Session.Preparation`), each of them done by something the driver does or by
 waiting. `prepare(dt:input:)` carries the step in hand (`preparation`; `preparationClock` is how long it has
 taken), and `finish` enters each one done in the journal (`TrainSystems.EventKind.prepared`), sounds the
 chime and begins the next.
@@ -604,7 +605,8 @@ chime and begins the next.
 | `asleep` | The driver turns the service switch to 1 (`DriverInput.serviceSwitch`) | Nothing runs but what the batteries keep alive: no lamp on the desk, the displays dark, the headlights and the cab light out |
 | `starting` | 8 s have passed (`startingTime`) | Every lamp is lit for 2.5 s, as a test, and the displays start. Turning the switch back puts the train to sleep again. At the end the radios come on (`PCCLink.asleep`), and the train looks for the network |
 | `breakers` | The driver presses DISJONCTEURS (`DriverInput.breakers`) | The train is on its batteries and takes nothing from the line: the HT lamp is out, and the instrument display says DISJ. OUVERTS beside the line's voltage, which is read at the shoes |
-| `charging` | The main pipe holds 7 bar (`workingPressure`) | The converters start and the compressors fill the pipe from the 5.1 bar or so that the train was left with |
+| `loadShedding` | The DÉLESTAGE switch stands on 0 (`DriverInput.loadShedding`), and the step has lasted 2 s (`sheddingCheck`) | The breakers are closed: the converters start, and the compressors begin to fill the main pipe. The step is a check of where the switch stands. A train is found with it on 0, and the step then passes by itself after its 2 s, the check-list reading SUR 0. With the switch on 1 the check-list waits, reads SUR 1 · REMETTRE SUR 0, and passes as soon as the driver has turned it back ([Load shedding](#load-shedding)) |
+| `charging` | The main pipe holds 7 bar (`workingPressure`) | The compressors go on filling the pipe from the 5.1 bar or so that the train was left with |
 | `brakeTest` | The driver pulls the controller back to F5 and holds it there until the brake cylinders of the leading car hold 2.45 bar or more (`appliedPressure`), then returns it to 0 and they empty (under 0.3 bar, `releasedPressure`) | A train that is not in service stands on its parking brake, so its cylinders hold nothing but what the driver asks for ([train-systems.md](train-systems.md#a-train-off-the-line)): CF reads 0 before the test, rises with the brake and falls to nothing when it is let off, the FREIN lamp with it. The cylinders take about a second and a half at F5 to fill that far, so a brake that is put on and let off at once has not been seen to come on, and the test stays to be taken. F4 does not pass for F5, nor does the emergency brake button, which fills the cylinders without the controller; the controller's own emergency position does. The check-list says what the test is waiting for (`Session.brakeTestStage(notch:)`, worded by `Game.brakeTestNote`): SERRER À F5 with the pressure against the 2,5 bar to reach, MAINTENIR while the controller is there and the cylinders fill, DESSERRER À 0 once they have, for as long as the controller is anywhere but at 0, and DESSERRAGE while they empty. A brake test taken before the pipe has its pressure does not count |
 | `vigilanceTest` | The driver presses VIGILANCE | |
 | `radioCheck` | The control centre answers a radio check: a call with nothing else to report, or the link-test report ([pcc-link.md](pcc-link.md#the-radio-between-driver-and-centre)) | |
@@ -622,15 +624,40 @@ the service starts from that moment: boarding begins as it does at the start of 
 first departure is due 28 s later. The run that follows is an ordinary one.
 
 `Game.coach` tells the driver what to do at each step (`Session.Preparation.instruction`), whatever the
-hints setting, and again every 24 s while nothing has come of it. The technical display keeps the check-list
+hints setting, and again every 24 s while nothing has come of it. At the check of the load shedding, with
+the switch found on 0, there is nothing to do, and it says only that the check is being made. The technical display keeps the check-list
 ([train-systems.md](train-systems.md#the-two-displays)). The service switch does nothing to a train in
 service. The session reads it only while a train is being prepared, and `Game.turnServiceSwitch(to:quiet:)`,
 through which its key, a click on it and the scroll wheel all go, leaves the knob on 1; by the key or a
 click it says so.
 
 The procedure is the game's own. As the comment on `Preparation` says, its order is that of any train of
-this kind (wake it, give it the line, wait for its air, prove its brakes and its vigilance device, raise
-the control centre); the RATP's own procedure for the MP 89 is not published, and this is not it.
+this kind (wake it, give it the line, see that nothing of its load is shed, wait for its air, prove its
+brakes and its vigilance device, raise the control centre); the RATP's own procedure for the MP 89 is not
+published, and this is not it.
+
+### Load shedding
+
+DÉLESTAGE is a switch of two positions on the plate that holds the service switch and DISJONCTEURS
+(`CabControlID.loadShedding`; the `X` key, a click on it or the scroll wheel turns it, and Drive ▸ Load
+Shedding). On 1 it sheds the train's low-voltage load, so that the batteries last when they are all the
+train has: the saloons go down to their emergency lighting, and their ventilation and the cab's air
+conditioning stop ([train-systems.md](train-systems.md#load-shedding)). It is for an emergency, and stands
+on 0 in ordinary service, which is what the check-list has the driver see to. `Game.startRun` leaves it on
+0 for every service.
+
+It works from the moment the train is awake, in service or not; a train that is asleep has nothing to shed.
+`Game.stepSimulation` reads it into `DriverInput.loadShedding` at every step, and `updateSystems` passes it
+to the technical model, which says in `TrainSystems.shedding` whether the load is shed. When that changes
+the driver is told, since nothing of it can be seen from the cab: "Load shedding on: the saloons are on
+emergency lighting, with their ventilation and the cab's air conditioning stopped", as a warning, and "Load
+shedding off: the train carries its full load again". The journal has DÉLESTAGE EN SERVICE and DÉLESTAGE
+HORS SERVICE. For as long as the load is shed the RAME and ÉLEC pages say DÉLESTAGE in their title bands,
+and the service display's message line says DÉLESTAGE EN SERVICE when it has nothing else to say.
+
+Nothing is scored for it, and nothing in the game takes the line voltage from a train in service: what it
+spares the batteries shows only in a train that is being put into service, between waking it and closing
+its line breakers. A control centre is not told of it ([pcc-link.md](pcc-link.md#pcc-mode-a-real-control-centre)).
 
 ## Timetable
 
@@ -711,7 +738,8 @@ The desk display's message line shows the first that applies of FREINAGE D'URGEN
 FIN D'AUTORISATION (over the warning curve), RETENUE À QUAI (a train under CA kept at a platform,
 `heldAtPlatform`), ARRÊT · AUTORISATION PERDUE (the automatic driver stopping a train that has lost its
 movement authority, `haltingForAuthority`), CONDUITE AUTO or PILOTAGE AUTO, INVERSEUR SUR AR or INVERSEUR
-AU NEUTRE (standing only), and DÉPART AUTORISÉ. Beside it the driving mode is the selector's position, and
+AU NEUTRE (standing only), DÉPART AUTORISÉ, and DÉLESTAGE EN SERVICE (the low-voltage load is shed,
+[above](#load-shedding)). Beside it the driving mode is the selector's position, and
 it is lit (blue for PA, green for CA) only while the automatic driver has the train
 (`CabDisplayData.automatic`): a selector left on PA after the driver has taken the controller, or before
 DÉPART, does not read as a train that is driving itself. The same function fills the instrument display in

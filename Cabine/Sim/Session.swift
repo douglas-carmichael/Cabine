@@ -148,6 +148,9 @@ struct DriverInput: Sendable {
     /// the line breakers (an edge).
     var serviceSwitch = true
     var breakers = false
+    /// Where the DÉLESTAGE switch stands: true on 1, where the low-voltage load is shed so that the
+    /// batteries last. It is on 0 in ordinary service.
+    var loadShedding = false
 }
 
 struct EmergencyCause: OptionSet, Sendable {
@@ -242,9 +245,9 @@ struct Session: Sendable {
     let seed: UInt64
 
     /// The steps of putting a stabled train into service, in order: what the driver does, or waits for.
-    /// The order is that of any train of this kind (wake it, give it the line, wait for its air, prove its
-    /// brakes and its vigilance device, raise the control centre); the RATP's own procedure for the MP 89
-    /// is not published, and this is not it.
+    /// The order is that of any train of this kind (wake it, give it the line, see that nothing of its
+    /// load is shed, wait for its air, prove its brakes and its vigilance device, raise the control
+    /// centre); the RATP's own procedure for the MP 89 is not published, and this is not it.
     enum Preparation: Int, CaseIterable, Sendable {
         /// The train is stabled, on its batteries: the driver turns the service switch.
         case asleep
@@ -252,7 +255,10 @@ struct Session: Sendable {
         case starting
         /// The driver closes the line breakers.
         case breakers
-        /// The converters start and the compressors fill the main pipe.
+        /// The driver sees that the DÉLESTAGE switch is on 0, and turns it back if it is not: with the
+        /// converters running nothing of the low-voltage load is to stay shed.
+        case loadShedding
+        /// The converters have started, and the compressors fill the main pipe.
         case charging
         /// The driver applies the full service brake, sees the cylinders fill, and lets it off.
         case brakeTest
@@ -273,6 +279,8 @@ struct Session: Sendable {
     static let workingPressure = 7.0
     /// Seconds the train's computers take to start.
     static let startingTime = 8.0
+    /// Seconds the check that the load is not shed takes, with the switch found where it should be.
+    static let sheddingCheck = 2.0
     /// Bar in the brake cylinders from which the brake counts as on, for the brake test: a little under
     /// what the full service brake gives an empty train, which the cylinders take a second and a half to
     /// reach. And the bar under which it counts as off.
@@ -484,6 +492,9 @@ struct Session: Sendable {
             if done { link.asleep = false }
         case .breakers:
             done = input.breakers
+        case .loadShedding:
+            // A check of where the switch stands, which takes a moment; it waits for a switch that is on 1.
+            done = !input.loadShedding && preparationClock >= Session.sheddingCheck
         case .charging:
             done = systems.air.mainReservoir >= Session.workingPressure
         case .brakeTest:
@@ -1310,6 +1321,7 @@ struct Session: Sendable {
         x.cabLight = input.cabLight && power != .asleep
         x.power = power
         x.parked = preparation != nil
+        x.shedding = input.loadShedding
         // Whatever the trains nearby are drawing is what the line can take back from this one in braking.
         var demand = 0.0
         for other in traffic.trains {
@@ -1320,7 +1332,16 @@ struct Session: Sendable {
             demand += Session.draw(of: other.body) * exp(-distance / 2_500)
         }
         x.lineDemand = demand
+        let shed = systems.shedding
         systems.step(x)
+        if systems.shedding != shed {
+            // The driver is told what the switch has done, since nothing of it shows from the cab.
+            if systems.shedding {
+                say("Load shedding on: the saloons are on emergency lighting, with their ventilation and the cab's air conditioning stopped", .warning)
+            } else {
+                say("Load shedding off: the train carries its full load again", .info)
+            }
+        }
     }
 
     // MARK: Link
@@ -1695,6 +1716,7 @@ extension Session.Preparation {
         case .asleep: "The train is stabled, on its batteries. Turn the service switch to 1 (M)."
         case .starting: "The train's computers are starting. Wait for the displays."
         case .breakers: "Close the line breakers: press DISJONCTEURS (J)."
+        case .loadShedding: "Check that nothing is shed: DÉLESTAGE must be on 0. If it is on 1, turn it back (X)."
         case .charging: "The compressors are filling the main pipe. Wait for CP to reach 7 bar."
         case .brakeTest: "Brake test: pull the controller back to F5 (S) and hold it there until CF reads 2.5 bar, then return it to 0 (N) and wait for CF to fall to nothing."
         case .vigilanceTest: "Vigilance test: press VIGILANCE (Space)."
@@ -1709,6 +1731,7 @@ extension Session.Preparation {
         case .asleep: "Service switch on: batteries in circuit"
         case .starting: "Computers and displays started"
         case .breakers: "Line breakers closed: line voltage on the train"
+        case .loadShedding: "Load shedding checked: off"
         case .charging: "Main pipe at working pressure"
         case .brakeTest: "Brake test passed"
         case .vigilanceTest: "Vigilance device test passed"
