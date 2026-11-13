@@ -83,7 +83,9 @@ Three driving modes on the CONDUITE selector:
   the doors at the marker, closes them when departure is due, and leaves once the way ahead is open to it.
 
 In PA and CA, moving the controller or an emergency brake application hands the train back to you; under CA,
-return the controller to 0 and press DÉPART to hand it back.
+return the controller to 0 and press DÉPART to hand it back. One stop is not yours to undo: in PCC mode, a
+train under CA that the control centre's operator has braked takes itself again when the operator lets the
+brake off, as a train with nobody aboard has to.
 
 The trains are kept apart by CBTC in moving block. Your train reports where it is by radio and is given a
 movement authority: leave to run as far as a margin short of the train ahead, which moves on as that train

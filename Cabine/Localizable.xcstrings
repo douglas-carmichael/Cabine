@@ -7121,6 +7121,26 @@
         }
       }
     },
+    "The control centre has released the emergency brake: press DÉPART (D) to hand control back": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC a levé le freinage d’urgence : appuyez sur DÉPART (D) pour rendre la main au train"
+          }
+        }
+      }
+    },
+    "The control centre has released the emergency brake: you have control": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PCC a levé le freinage d’urgence : vous avez la main"
+          }
+        }
+      }
+    },
     "The control centre is answering again": {
       "localizations": {
         "fr": {

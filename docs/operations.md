@@ -359,6 +359,14 @@ else has applied the emergency brake with it (`byLinkAlone`). Automatic applicat
 driver's last as long as the mushroom or FU does, and a control centre's until its operator lets it off,
 which costs the driver nothing either.
 
+What moves the train again after a control centre's application depends on who had the train
+(`Session.receive`). Under CA, when the operator's is the only application and nobody in the cab has braked
+or taken hold of the controls (`stoppedByCentreAlone`), the stop is not a take-over: the automatic driver
+lets go for as long as the brake is on, and takes the train again when it comes off, with nothing asked of
+the driver ("Fully automatic driving engaged"). A driver who had taken the train back under CA, and one whom
+PA was carrying between two stations, are told with the release to press DÉPART; under CM the driver is told
+that the train is theirs. [Real-world basis](#real-world-basis) says where that comes from.
+
 ## Doors and station stops
 
 The door sequence (`DoorPhase`) is `closed` → `opening` (2.2 s) → `open` → `warning` (1.9 s, buzzer) → `closing`
@@ -488,6 +496,10 @@ Hand-over rules (`updateAutomaticDriving`):
   (`takenOver`) until DÉPART is pressed with the obstacle cleared; under PA the driver simply has control.
   Returning the controller to 0 and pressing DÉPART in the same instant hands the train over: it does not
   take it back.
+- One emergency application is not a take-over: the one a real control centre's operator orders, in PCC
+  mode, while it is the only one and the driver has touched nothing. Under CA the automatic driver lets go
+  while it lasts and takes the train again when the operator lets it off
+  ([Emergency braking](#emergency-braking)).
 - A train that loses its movement authority on the move is braked to a stand, whoever is driving
   ([Losing the authority](#losing-the-authority)), and the automatic driver lets go of it. Under Standard
   and Expert rules that is the emergency brake of the train's own equipment, and the automatic driver lets
@@ -746,6 +758,27 @@ six times a second while one of them is showing.
 
 The `DrivingMode` comments state the model: PA works as on lines that keep a driver in the cab, and CA as on
 driverless lines; the README notes that the split of duties follows RATP's own account of its GoA2 and GoA4 lines.
+That account is in the groupe RATP's booklet on the automatic metro (*Les cahiers d'expertise : vous faciliter
+la ville avec le métro automatique*, April 2026, on ratpgroup.com), which sets out the four grades of
+automation. Of GoA2, *conduite semi-automatique*: « Le train est en pilotage automatique. Le conducteur est
+chargé de l’ouverture et de la fermeture des portes ; il autorise la mise en mouvement du train, surveille
+la voie et gère les imprévus. » Of GoA4, *conduite entièrement automatique*: « Pas de personnel à bord. Le
+système gère toutes les opérations, supervisées à distance par un centre de commandement. » Two things here
+rest on it. After an emergency stop it is the driver who sets a train under PA moving again, with DÉPART;
+and in PCC mode a train under CA that the control centre's operator has stopped moves off again when the
+operator lets it go, with nobody in the cab asked to do anything
+([Emergency braking](#emergency-braking)). The booklet does not describe how a control centre restarts a
+train it has stopped: that the release is all it takes is this game's reading of "supervised from a
+distance".
+
+The CONDUITE selector is the driver's, and nothing a control centre does moves it: a service begins on CM
+whether the game is in PCC mode or not. On the lines that keep a driver, the French Wikipedia article
+"Pilotage automatique du métro de Paris" has it so: « Le pilotage automatique est désactivable par le
+conducteur, qui peut choisir de contrôler lui-même la vitesse de la rame. Il a d'ailleurs obligation de le
+faire pendant au moins un aller-retour par jour depuis l'accident de Notre-Dame-de-Lorette, pour ne pas
+perdre la main. » The train modelled is of that kind: the same encyclopedia's article "MP 89" gives the
+« MP 89 CC, pour conduite conducteur (manuelle) » beside the « MP 89 CA, pour conduite automatique », which
+has no cab at all. A train in touch with its PCC is not thereby an automatic one: every train of a line is.
 The header of `Line.swift` says stations sit on humps, as on many classic metro lines. The train's systems are
 modelled on the MP 89 CC ([train-systems.md](train-systems.md)), and so is its motion: the starting
 acceleration, the top speed, the emergency deceleration and the mass are the published ones, and the

@@ -1021,6 +1021,13 @@ struct Session: Sendable {
         return nil
     }
 
+    /// True when the one thing in the automatic driver's way is an emergency brake application that the
+    /// operator of a control centre ordered: the train's own equipment has braked nothing, and the driver
+    /// has neither braked nor taken hold of the controls.
+    private func stoppedByCentreAlone(_ input: DriverInput) -> Bool {
+        emergencyCauses == .centre && !input.emergency && !input.controllerMoved && input.notch == 0 && input.reverser > 0
+    }
+
     /// Hands the train to the automatic driver, and back, according to the CONDUITE selector.
     private mutating func updateAutomaticDriving(dt: Double, input: DriverInput) {
         let mode = input.mode
@@ -1100,7 +1107,13 @@ struct Session: Sendable {
         if autopilot && (mode == .manual || (haltingForAuthority ? !halting : !ready) || (had && input.controllerMoved)) {
             autopilot = false
             systems.record(.automaticDriving(engaged: false))
-            if mode == .automatic {
+            if mode == .automatic && stoppedByCentreAlone(input) {
+                // The operator of the control centre has stopped the train, and nobody in the cab has taken
+                // it back. Under CA the train is still its own: it takes itself again when the operator lets
+                // the brake off, as a train with nobody aboard has to. The driver has been told of the
+                // brake, and is not told as well that automatic driving cannot be had during it.
+                obstacleAnnounced = true
+            } else if mode == .automatic {
                 takenOver = true
                 say("Automatic driving released: press DÉPART (D) to hand control back", .info)
             } else if !arrived {
@@ -1340,8 +1353,25 @@ struct Session: Sendable {
                 events.append(.sound(.emergencyVent))
             } else if !applied, emergencyCauses.contains(.centre) {
                 emergencyCauses.remove(.centre)
-                if emergencyCauses.isEmpty { events.append(.sound(.brakeRelease)) }
-                say("The control centre has released the emergency brake", .info)
+                guard emergencyCauses.isEmpty else {
+                    // The train's own equipment still has it braked.
+                    say("The control centre has released the emergency brake", .info)
+                    break
+                }
+                events.append(.sound(.brakeRelease))
+                // The driver is told what moves the train again, which depends on who was driving it. Under
+                // CA, a train the operator stopped takes itself again (`updateAutomaticDriving`), and says
+                // so, or says what is still in its way; one the driver had taken back, and one that PA was
+                // driving between two stations, wait for DÉPART; under CM the driver drives.
+                obstacleAnnounced = false
+                let waitsForDeparture = selectedMode == .automatic ? takenOver : selectedMode == .semiAutomatic && !arrived && !servingStation
+                if waitsForDeparture {
+                    say("The control centre has released the emergency brake: press DÉPART (D) to hand control back", .info)
+                } else if selectedMode == .manual {
+                    say("The control centre has released the emergency brake: you have control", .info)
+                } else {
+                    say("The control centre has released the emergency brake", .info)
+                }
             }
         case let .hold(held):
             // A hold keeps a train at the platform it is at, or at the next it reaches.

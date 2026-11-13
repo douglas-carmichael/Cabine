@@ -532,6 +532,12 @@ tell it: a picture of the traffic five times a second and a movement authority e
   off; the control centre is not told of it going on, by whose order, and coming off, once each; the
   operator's words are not on the MSG page to be acknowledged; or a coded report and an acknowledgement
   are not told to the control centre;
+- a train on the move under CA that the operator brakes does not stand, or the stop counts as the driver
+  taking it back (`takenOver`, and the word that DÉPART hands it over); or, the brake let off, the automatic
+  driver has not taken the train again and got it above 1 m/s within 4 s, saying "Fully automatic driving
+  engaged";
+- a train that the driver had taken back under CA does not stay the driver's through the operator's brake
+  and its release, the driver is not told with the release that DÉPART hands it over, or DÉPART does not;
 - a train can sign in to a control centre that is running another line: it must wait at the track data,
   and say which line that is;
 - a train not yet in service with the control centre takes the automatic rame that its picture still shows
@@ -547,8 +553,8 @@ and the health request, and gives orders; there is no simulation behind it) and 
 - it does not take the picture and the line information; its train does not enter service where it stands,
   run on the authority sent and see the trains sent;
 - it does not report its position and its state and answer the health request;
-- an operator's message and emergency brake do not reach the train and get their answers, or the brake
-  cannot be let off over the wire;
+- an operator's message and emergency brake do not reach the train and get their answers, the brake
+  cannot be let off over the wire, or the train, which is under CA, has not taken itself again when it is;
 - a control centre that says nothing more is not taken to be gone, with the movement authority; or, when it
   speaks again, the cab does not dial it again and put its train back in service by itself; or the driver
   is not told of either;
@@ -791,7 +797,9 @@ whole line nineteen.
 | `--scripted` | | | Runs the self-test's [PCC mode group](#17-pcc-mode) alone, against the control centre the test plays |
 
 Under CA the driver still has one thing to do, which the tool does for it: to press DÉPART and hand the
-train back to the automatic driver after an emergency stop, the control centre's included. Several can
+train back to the automatic driver after an emergency stop of the train's own equipment, as when the
+control centre has fallen silent. (After a stop that the control centre's operator ordered there is nothing
+to press: the train takes itself again when the operator lets the brake off.) Several can
 run at once against one control centre, on the same line; give each a `--seed` of its own, since the
 cab's identity is made from it as well as the number of its set.
 

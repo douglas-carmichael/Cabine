@@ -564,9 +564,12 @@ A session started in PCC mode is `supervised`. It begins with no train but its o
   to acknowledge (`PCCLink.Word.operatorSays`); `call` rings the driver (`ringFromOperator`);
   `emergencyBrake` applies it (`EmergencyCause.centre`) until the operator lets it off, where the train's
   own applications release themselves once it has stopped, and it is not counted against the driver's
-  comfort; `hold` keeps the train at the platform it is at, or at the next it reaches: the driver is told
-  which, and it is the control centre that keeps it there, by ending the train's authority where it
-  stands once it stands at a platform.
+  comfort. Under CA it is not the driver taking the train back either: the automatic driver lets go while
+  the brake is on, and takes the train again when the operator lets it off, so that the release alone sets
+  the train moving; a driver who had taken the train back, or whom PA was carrying, is told to press DÉPART
+  ([operations.md](operations.md#emergency-braking)). `hold` keeps the train at the platform it is at, or
+  at the next it reaches: the driver is told which, and it is the control centre that keeps it there, by
+  ending the train's authority where it stands once it stands at a platform.
 - **The cab reports.** Its position and its state (`Session.wirePosition`, `wireStatus`), and what its
   driver does with the radio: a coded report, a call, an acknowledgement, and the emergency brake going on
   and coming off (`Session.reports`, sent as `event`s).

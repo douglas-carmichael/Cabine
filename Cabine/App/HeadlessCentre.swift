@@ -492,13 +492,34 @@ extension Headless {
         expect(session.link.hasAuthority && session.traffic.trains.count == 1,
                "when the control centre is back the train must have its movement authority and its picture of the traffic again")
 
-        // The operator's orders, and what the cab tells the operator.
+        // The operator's orders, and what the cab tells the operator. The train is first handed back to the
+        // automatic driver, which the lost authority had thrown out, and is on the move under CA when the
+        // operator brakes it.
+        /// True when the driver has been told `text` since the events were last cleared.
+        func heard(_ text: LocalizedStringResource) -> Bool {
+            let wanted = String(localized: text)
+            return session.events.contains { event in
+                if case let .message(said, _) = event { return said == wanted }
+                return false
+            }
+        }
+        input.depart = true
+        run(dt)
+        input.depart = false
+        run(40) { $0.autopilot && $0.train.speed > 4 }
+        let driving = session.autopilot && session.train.speed > 4
         _ = session.takeReports()
+        session.events.removeAll()
         session.receive(.brake(true))
         run(1)
         expect(session.emergencyCauses.contains(.centre), "the control centre's emergency brake must apply")
         run(6)
         expect(session.emergencyCauses.contains(.centre), "the control centre's emergency brake must stay on until the control centre lets it off")
+        // The operator's stop is not the driver taking the train back: under CA the automatic driver lets
+        // go for as long as the brake is on, and no longer.
+        expect(driving && session.train.isStopped && !session.autopilot && !session.takenOver
+               && !heard("Automatic driving released: press DÉPART (D) to hand control back"),
+               "under CA a train that the control centre's operator brakes must stand, without that counting as the driver taking it back: on the move under CA before \(driving), \(String(format: "%.1f", session.train.speed)) m/s, automatic driving \(session.autopilot), taken over \(session.takenOver)")
         let applied = session.wireStatus(paused: false).emergencyBrake
         session.receive(.brake(false))
         // The brake takes a moment to let go, which the control centre must not be told is another
@@ -511,6 +532,28 @@ extension Headless {
         expect(applied.applied && applied.cause == "COMMANDÉ PAR LE PCC" && !released.applied && released.cause == nil
                && braking.map(\.applied) == [true, false] && braking.first?.cause == "COMMANDÉ PAR LE PCC",
                "the cab must tell the control centre of its brake going on, by whose order, and coming off, once each: \(braking.map { "\($0.applied == true ? "on" : "off") \($0.cause ?? "")" })")
+        // Nobody is asked to press DÉPART: the train takes itself again, and moves off.
+        expect(session.autopilot && session.train.speed > 1 && heard("The control centre has released the emergency brake") && heard("Fully automatic driving engaged"),
+               "under CA a train that the control centre's operator stopped must take itself again when the operator lets the brake off: automatic driving \(session.autopilot), \(String(format: "%.1f", session.train.speed)) m/s")
+        // A driver who has taken the train back keeps it through the operator's stop, and is told that
+        // DÉPART hands it over again.
+        input.controllerMoved = true
+        run(dt)
+        input.controllerMoved = false
+        session.events.removeAll()
+        session.receive(.brake(true))
+        run(6)
+        session.receive(.brake(false))
+        run(4)
+        expect(!session.autopilot && session.takenOver
+               && heard("The control centre has released the emergency brake: press DÉPART (D) to hand control back"),
+               "a train the driver had taken back under CA must stay the driver's when the operator lets its brake off, and the driver be told that DÉPART hands it over: automatic driving \(session.autopilot), taken over \(session.takenOver)")
+        input.depart = true
+        run(dt)
+        input.depart = false
+        run(1)
+        expect(session.autopilot && !session.takenOver, "DÉPART must then hand the train back to the automatic driver")
+        _ = session.takeReports()
         let waiting = session.link.unacknowledged
         session.receive(.message("Reprenez la marche normale"))
         run(0.5)
@@ -622,8 +665,10 @@ extension Headless {
         expect(cab?.link.messages.last?.text == "ESSAI DU PCC" && cab?.emergencyCauses.contains(.centre) == true && stub.answers == 2,
                "the operator's message and emergency brake must reach the train, and each be answered: \(stub.answers) answers")
         stub.order("emergencyBrake", false)
-        spin(1.5) { cab?.emergencyCauses.contains(.centre) == false }
+        spin(1.5) { cab?.emergencyCauses.contains(.centre) == false && cab?.autopilot == true }
         expect(cab?.emergencyCauses.contains(.centre) == false, "the operator must be able to let the emergency brake off over the wire")
+        expect(cab?.autopilot == true && cab?.takenOver == false,
+               "over the wire as without it, a train under CA must take itself again when the operator lets the brake off: automatic driving \(String(describing: cab?.autopilot))")
         // The control centre says nothing more: the cab must take it to be gone, and say so; then it is
         // there again, and the train must be in service with it again without being asked.
         stub.silent = true
@@ -945,7 +990,8 @@ extension Headless {
                     }
                 } else if session.doors.isClosed && session.train.isStopped && !session.autopilot && !session.emergencyActive && session.underControl {
                     // Under CA the driver has one thing left to do: to hand the train back to the automatic
-                    // driver after an emergency stop, the control centre's for one.
+                    // driver after an emergency stop of the train's own equipment. (After one that the control
+                    // centre's operator ordered the train takes itself again, and this presses nothing.)
                     input.depart = true
                 }
                 session.step(dt: dt, input: input, line: line)
