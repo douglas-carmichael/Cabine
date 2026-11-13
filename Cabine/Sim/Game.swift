@@ -260,9 +260,13 @@ final class Game {
             return
         }
         let (host, port) = CentreClient.parse(address)
+        // The cab's identity is taken before anything is done with it. The first time it is asked for it is
+        // made and kept, and keeping a setting tells the app that its settings have changed, which brings
+        // it back here before this has finished: the client is then made there, and found here.
+        let identity = wanted.cab ?? Game.cabIdentity
         if let centre, centre.host == host, centre.port == port { return }
         centre?.stop()
-        let client = CentreClient(address: address, cab: wanted.cab ?? Game.cabIdentity, line: line.described())
+        let client = CentreClient(address: address, cab: identity, line: line.described())
         client.start()
         centre = client
     }

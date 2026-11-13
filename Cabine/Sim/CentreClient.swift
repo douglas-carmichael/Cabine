@@ -110,6 +110,14 @@ final class CentreClient {
         return (text.isEmpty ? "127.0.0.1" : text, fallback)
     }
 
+    /// A client that is let go of without being stopped takes its connection with it. A connection that
+    /// has been started is kept by the system until it is cancelled: left to itself it would go on dialling,
+    /// reach the control centre, and stay there saying nothing, as a second connection from this cab.
+    isolated deinit {
+        connection?.stateUpdateHandler = nil
+        connection?.cancel()
+    }
+
     /// The seconds on this cab's own clock, which stamp what it sends.
     private var now: Double { ProcessInfo.processInfo.systemUptime - started }
 

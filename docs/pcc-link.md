@@ -453,13 +453,17 @@ connected to it:
 PCC mode is a setting: Settings ▸ General ▸ "Take the line and the other trains from a control centre (PCC
 mode)", with the address of the control centre (`SettingsKey.controlCentre` and `controlCentreAddress`: a
 host name or an address, with `:port` when the port is not 5289). `AppModel.applySettings` hands them to
-`Game.connect(to:)`, which keeps a `CentreClient` for as long as the mode is on. It applies to the
-services started from then on. The start panel then has a line that says how the game stands with the
-control centre: looking for it, which line it is running and whether that line is being fetched or loaded,
-how many trains it has on the line, or why its line cannot be had (`StartPanel.describe(_:at:)`); and its
-line control is disabled, under a sentence that says the line is the control centre's choice. The first
-time the address is that of another Mac, macOS asks whether Cabine may reach the local network, and says
-why in the words of `InfoPlist.xcstrings`.
+`Game.connect(to:)`, which keeps a `CentreClient` for as long as the mode is on: one, with one connection.
+(The cab's identity is made and kept the first time it is wanted, and keeping a setting calls
+`applySettings` again from inside `settleCentre`, so that function takes the identity before it looks for
+the client it has; and a client that is let go of cancels its connection, `CentreClient`'s `deinit`.
+Without the two a first launch in PCC mode left a second connection open to the control centre, which never
+said who it was.) It applies to the services started from then on. The start panel then has a line that
+says how the game stands with the control centre: looking for it, which line it is running and whether
+that line is being fetched or loaded, how many trains it has on the line, or why its line cannot be had
+(`StartPanel.describe(_:at:)`); and its line control is disabled, under a sentence that says the line is
+the control centre's choice. The first time the address is that of another Mac, macOS asks whether Cabine
+may reach the local network, and says why in the words of `InfoPlist.xcstrings`.
 
 ### The wire
 

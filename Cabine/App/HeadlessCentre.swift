@@ -23,6 +23,8 @@ private final class CentreStub {
     private var welcomed: Set<Int> = []
     private var opened = 0
     private(set) var port: UInt16 = 0
+    /// How many connections are open to it at present.
+    var open: Int { connections.count }
 
     // What the cab has said.
     private(set) var hellos = 0
@@ -729,6 +731,18 @@ extension Headless {
                "a control centre that is on no line must leave the cab connected and waiting: \(client.state.stage)")
         spin(2.2) { client.state.roundTrip != nil }
         expect((client.state.roundTrip ?? 9) < 1, "the cab must measure the round trip to the control centre: \(String(describing: client.state.roundTrip))")
+
+        // A client that is let go of without being stopped must take its connection with it: left behind,
+        // it would stay open to the control centre for good, a cab that never says who it is.
+        let alreadyOpen = stub.open
+        var dropped: CentreClient? = CentreClient(address: "127.0.0.1:\(stub.port)", cab: ("0C5A7E1D-21C4-4B0B-9B6E-C0FFEE000022", "essai"), line: description)
+        dropped?.start()
+        spin(2) { stub.open == alreadyOpen + 1 }
+        let reached = stub.open == alreadyOpen + 1
+        dropped = nil
+        spin(2) { stub.open == alreadyOpen }
+        expect(reached && stub.open == alreadyOpen,
+               "a client that is let go of must close its connection: \(stub.open - alreadyOpen) left open, reached \(reached)")
 
         print(failures == 0 ? "  pcc mode ok: the trains and the movement authority are the control centre's, its silence brakes the train, its operator is obeyed; over a socket the cab signs in, reports, takes up again after a silence, and follows the control centre's line"
               : "  pcc mode: \(failures) failed")

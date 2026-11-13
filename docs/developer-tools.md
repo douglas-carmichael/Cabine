@@ -566,7 +566,10 @@ and the health request, and gives orders; there is no simulation behind it) and 
   the control centre's, or is asked for more than once;
 - a line the control centre will not hand over is not told as such; or a control centre on no line does
   not leave the cab connected and waiting;
-- the cab does not measure the round trip of its own health request.
+- the cab does not measure the round trip of its own health request;
+- a client that is let go of without being stopped leaves its connection open to the control centre
+  (`CentreClient`'s `deinit`): the test starts a second one, sees it reach the control centre, lets go of it
+  and counts the connections.
 
 Last, the app itself (`followCheck`): an `AppModel` with the game attached, as when the start panel is up,
 connected to a control centre the test plays. It prints `PCC MODE FAILED: <rule>` if:
