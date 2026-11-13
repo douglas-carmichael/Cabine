@@ -1,24 +1,60 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "NSLocalNetworkUsageDescription": {
-      "comment": "Privacy - Local Network Usage Description",
-      "extractionState": "extracted_with_value",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "In PCC mode, Cabine connects to the control centre named in Settings, which may be on your local network."
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cabine"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cabine"
+          }
+        }
+      }
+    },
+    "NSHumanReadableCopyright" : {
+      "comment" : "Copyright (human-readable)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : ""
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Privacy - Local Network Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In PCC mode, Cabine connects to the control centre named in Settings, which may be on your local network."
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En mode PCC, Cabine se connecte au PCC indiqué dans les Réglages, qui peut se trouver sur votre réseau local."
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En mode PCC, Cabine se connecte au PCC indiqué dans les Réglages, qui peut se trouver sur votre réseau local."
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }
