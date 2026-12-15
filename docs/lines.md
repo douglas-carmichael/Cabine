@@ -99,7 +99,9 @@ Not real, and why:
 | The track's curves on lignes 4, 11 and 14 | Île-de-France Mobilités, [Tracés du réseau de transport ferré d'Île-de-France](https://data.iledefrance-mobilites.fr/explore/dataset/traces-du-reseau-ferre-idf/) | Licence Ouverte 2.0 (Etalab) |
 | Ground level | IGN, RGE ALTI, through the Géoplateforme's altimetry service | Licence Ouverte 2.0 |
 
-Each data file names its sources and the date of the OpenStreetMap extract in `source`. Nothing comes from
+Each data file names its sources and the date of the OpenStreetMap extract in `source`, and the start
+panel shows them under the line, with the licence of each ([CREDITS.md](../CREDITS.md) has the credits in
+full). Being derived from OpenStreetMap, the data files are available under the ODbL 1.0. Nothing comes from
 another simulator, and nothing of the RATP's is used but the names and numbers of its lines and stations: no
 logo, no typeface, no recorded announcement.
 
@@ -112,10 +114,12 @@ RATP has approved it. What a release needs, as far as this page can tell:
 - **The RATP's agreement** to what the game takes from it: the names and numbers of the lines, their
   colours, the names of the stations, and a train that is recognisably the MP 89. If the agreement extends
   to the logo, the typeface or the announcements, they can come in then.
-- **The credits the data asks for, where a player can read them.** OpenStreetMap's data is under the ODbL:
-  the game must say "© OpenStreetMap contributors", and the data files derived from it stay under that
-  licence. Île-de-France Mobilités and the IGN publish under the Licence Ouverte 2.0, which asks for the
-  source and the date. Today these credits are in this page and in the data files, not in the app.
+- **The credits the data asks for, where a player can read them.** Done: OpenStreetMap's data is under the
+  ODbL, which asks for "© OpenStreetMap contributors" and keeps the data files derived from it under that
+  licence; Île-de-France Mobilités and the IGN publish under the Licence Ouverte 2.0, which asks for the
+  source and the date. The credits are in [CREDITS.md](../CREDITS.md), in the data files, and in the app:
+  under each real line on the start panel (`LineSummary.credit`, from the file's `source`), in About Cabine
+  (`Credits` in [`App/Commands.swift`](../Cabine/App/Commands.swift)) and in the help.
 - **A look at the invented names.** The businesses on the posters and the stations of Ligne 21 are made up,
   but nobody has checked them against registered trade marks; the table in
   [`World/Adverts.swift`](../Cabine/World/Adverts.swift) is the place to change one.

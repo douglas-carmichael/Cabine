@@ -22,6 +22,7 @@ the RATP's authorisation, which has still to be obtained
   The only data files hold the real lines' stations, curves and ground levels
 - English and French
 - How it works, module by module: [docs/](docs/README.md)
+- The data of the real lines and its licences: [CREDITS.md](CREDITS.md)
 
 ## Run it
 

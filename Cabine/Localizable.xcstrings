@@ -451,6 +451,16 @@
         }
       }
     },
+    "About Cabine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À propos de Cabine"
+          }
+        }
+      }
+    },
     "Above the braking curve to the end of the movement authority: emergency brake": {
       "localizations": {
         "fr": {
@@ -1217,6 +1227,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aide de Cabine"
+          }
+        }
+      }
+    },
+    "Cabine is not an RATP product, and the RATP has not approved it. Ligne 21, the posters and the signage are invented.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cabine n’est pas un produit de la RATP, et la RATP ne l’a pas approuvé. La ligne 21, les affiches et la signalétique sont inventées."
+          }
+        }
+      }
+    },
+    "Cabine is not an RATP product, and the RATP has not approved it: of the RATP's it uses only the names and numbers of its lines and stations. Ligne 21, the posters and the signage are invented.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cabine n’est pas un produit de la RATP, et la RATP ne l’a pas approuvé : il n’en reprend que les noms et numéros de ses lignes et de ses stations. La ligne 21, les affiches et la signalétique sont inventées."
           }
         }
       }
@@ -2127,6 +2157,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cylindres (bar)"
+          }
+        }
+      }
+    },
+    "Data: %@, as of %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données : %@, au %@."
+          }
+        }
+      }
+    },
+    "Data: %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données : %@."
           }
         }
       }
@@ -3227,6 +3277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Graphismes"
+          }
+        }
+      }
+    },
+    "Ground levels: IGN, RGE ALTI, through the Géoplateforme, Licence Ouverte 2.0.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altitudes du terrain : IGN, RGE ALTI, par la Géoplateforme, Licence Ouverte 2.0."
           }
         }
       }
@@ -6821,6 +6881,16 @@
         }
       }
     },
+    "Stations, tracks and speed limits: © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0). openstreetmap.org/copyright": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stations, voies et limitations de vitesse : © les contributeurs d’OpenStreetMap, disponibles sous la licence Open Database License (ODbL 1.0). openstreetmap.org/copyright"
+          }
+        }
+      }
+    },
     "Step": {
       "localizations": {
         "fr": {
@@ -7411,6 +7481,16 @@
         }
       }
     },
+    "The data files of the real lines are a database derived from OpenStreetMap, and are available under the ODbL 1.0.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers de données des lignes réelles sont une base de données dérivée d’OpenStreetMap, disponible sous la licence ODbL 1.0."
+          }
+        }
+      }
+    },
     "The display in the middle of the desk gives the speed, with the limit marked on its scale, and four figures: the main reservoir pipe (CP), the brake cylinders of the leading car (CF), the traction current of the leading motor car (I) and the line voltage (U). Settings ▸ General puts three dials in its place.": {
       "localizations": {
         "fr": {
@@ -7581,6 +7661,26 @@
         }
       }
     },
+    "The real lines are built from open data. Their stations, tracks and speed limits are © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0); the track of lignes 4, 11 and 14 is Île-de-France Mobilités' (Tracés du réseau de transport ferré d'Île-de-France), and the ground levels are the IGN's (RGE ALTI), both under the Licence Ouverte 2.0. The start panel gives each line's sources and the date of its data. The game's data files of the real lines are a database derived from OpenStreetMap, and are available under the ODbL 1.0.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les lignes réelles sont construites à partir de données ouvertes. Leurs stations, leurs voies et leurs limitations de vitesse sont © les contributeurs d’OpenStreetMap, disponibles sous la licence Open Database License (ODbL 1.0) ; le tracé des lignes 4, 11 et 14 est celui d’Île-de-France Mobilités (Tracés du réseau de transport ferré d’Île-de-France), et les altitudes du terrain sont celles de l’IGN (RGE ALTI), tous deux sous Licence Ouverte 2.0. Le panneau de départ donne les sources de chaque ligne et la date de ses données. Les fichiers de données des lignes réelles du jeu sont une base de données dérivée d’OpenStreetMap, disponible sous la licence ODbL 1.0."
+          }
+        }
+      }
+    },
+    "The real lines are built from open data:": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les lignes réelles sont construites à partir de données ouvertes :"
+          }
+        }
+      }
+    },
     "The renderer could not be started (%@).": {
       "localizations": {
         "fr": {
@@ -7617,6 +7717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le système demande aux apps d’économiser les ressources ; Cabine fonctionne donc avec des effets réduits."
+          }
+        }
+      }
+    },
+    "The track of lignes 4, 11 and 14: Île-de-France Mobilités, Tracés du réseau de transport ferré d'Île-de-France, Licence Ouverte 2.0.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le tracé des lignes 4, 11 et 14 : Île-de-France Mobilités, Tracés du réseau de transport ferré d’Île-de-France, Licence Ouverte 2.0."
           }
         }
       }
@@ -8257,6 +8367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lorsque le voyant DÉPART s’allume, appuyez sur FERMETURE (C). Le signal sonore retentit, les portes se ferment et se verrouillent, et le voyant PORTES s’éteint. Vous pouvez alors prendre la traction."
+          }
+        }
+      }
+    },
+    "Where the lines come from": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D’où viennent les lignes"
           }
         }
       }

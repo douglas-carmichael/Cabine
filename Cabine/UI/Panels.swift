@@ -91,6 +91,12 @@ struct StartPanel: View {
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                            if let credit = model.lineSummary.credit {
+                                Text(verbatim: credit)
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                             if model.lineIsTheCentres {
                                 Text("In PCC mode the line is the control centre's choice.")
                                     .font(.callout)

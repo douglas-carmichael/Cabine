@@ -33,6 +33,12 @@ struct CabineCommands: Commands {
     }
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About Cabine") {
+                NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: Credits.aboutPanel])
+            }
+        }
+
         CommandGroup(replacing: .newItem) {
             Button("New Service…", systemImage: "plus") {
                 if model.isServiceActive {
@@ -149,5 +155,28 @@ struct CabineCommands: Commands {
             }
             .keyboardShortcut("?", modifiers: .command)
         }
+    }
+}
+
+/// What the About panel credits: the data the real lines are built from, and what the game is not. The
+/// same credits are in the help (Systems) and in CREDITS.md at the top of the repository.
+enum Credits {
+    static var aboutPanel: NSAttributedString {
+        let lines = [
+            String(localized: "The real lines are built from open data:"),
+            String(localized: "Stations, tracks and speed limits: © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0). openstreetmap.org/copyright"),
+            String(localized: "The track of lignes 4, 11 and 14: Île-de-France Mobilités, Tracés du réseau de transport ferré d'Île-de-France, Licence Ouverte 2.0."),
+            String(localized: "Ground levels: IGN, RGE ALTI, through the Géoplateforme, Licence Ouverte 2.0."),
+            String(localized: "The data files of the real lines are a database derived from OpenStreetMap, and are available under the ODbL 1.0."),
+            String(localized: "Cabine is not an RATP product, and the RATP has not approved it. Ligne 21, the posters and the signage are invented."),
+        ]
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.paragraphSpacing = 6
+        return NSAttributedString(string: lines.joined(separator: "\n"), attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: style,
+        ])
     }
 }

@@ -35,7 +35,7 @@ struct RealLineData: Decodable, Sendable {
 
     /// Where the data came from: the drawing of the track, the stations and tags, the ground levels, and
     /// the date of the OpenStreetMap extract.
-    struct Source: Decodable, Sendable {
+    struct Source: Decodable, Sendable, Equatable {
         let track: String
         let stations: String
         let ground: String
@@ -105,6 +105,8 @@ struct LineSummary: Identifiable, Sendable, Equatable {
     let service: String
     /// Metres of the real line in the open air, which the game draws in tunnel like the rest.
     let openAir: Double
+    /// Where a real line's data came from, as its data file says (`RealLineData.Source`); nil for Ligne 21.
+    var source: RealLineData.Source? = nil
 }
 
 extension LineSummary {
@@ -127,6 +129,37 @@ extension LineSummary {
             parts.append(String(localized: "Its \(kilometres(openAir)) km in the open air are drawn in tunnel for now."))
         }
         return parts.joined(separator: " ")
+    }
+
+    /// The credit the line's data asks for, for the start panel: whose it is, under which licence, and the
+    /// date of the extract. The ODbL wants "© OpenStreetMap contributors" wherever its data is used, and the
+    /// Licence Ouverte the source and its date. Nil for Ligne 21, whose data is the game's own.
+    var credit: String? {
+        guard let source else { return nil }
+        let credits = Self.credits(of: [source.stations, source.track, source.ground])
+        guard !credits.isEmpty else { return nil }
+        let list = credits.joined(separator: " · ")
+        return source.date.isEmpty ? String(localized: "Data: \(list).")
+                                   : String(localized: "Data: \(list), as of \(source.date).")
+    }
+
+    /// Each source named once, as its publisher asks to be credited; one the game does not know (a line a
+    /// control centre made from other data) as its data file names it.
+    static func credits(of sources: [String]) -> [String] {
+        var credits: [String] = []
+        for source in sources where !source.isEmpty {
+            let credit = if source.contains("OpenStreetMap") {
+                "© OpenStreetMap contributors (ODbL)"
+            } else if source.contains("Île-de-France Mobilités") {
+                "Île-de-France Mobilités (Licence Ouverte 2.0)"
+            } else if source.contains("IGN") {
+                "IGN (Licence Ouverte 2.0)"
+            } else {
+                source
+            }
+            if !credits.contains(credit) { credits.append(credit) }
+        }
+        return credits
     }
 }
 
@@ -311,6 +344,6 @@ enum LineCatalog {
                     colour: UInt32(data.colour, radix: 16) ?? 0x808080, textColour: UInt32(data.textColour, radix: 16) ?? 0xFFFFFF,
                     firstTerminus: data.stations[0].name, lastTerminus: data.stations[data.stations.count - 1].name,
                     stationCount: data.stations.count, length: data.length, isReal: true, service: data.service,
-                    openAir: data.openAir.reduce(0) { $0 + $1.to - $1.from })
+                    openAir: data.openAir.reduce(0) { $0 + $1.to - $1.from }, source: data.source)
     }
 }
