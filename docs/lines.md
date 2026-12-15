@@ -107,13 +107,9 @@ logo, no typeface, no recorded announcement.
 
 ### Before a release
 
-Cabine's source is public, but a built release of the app is to come only with the RATP's authorisation.
-That has still to be asked for and obtained: until it is, the paragraph above is the rule, and nothing in the game or its pages should say or suggest that the
-RATP has approved it. What a release needs, as far as this page can tell:
+Cabine is not an RATP product: the paragraph above is the rule, and nothing in the game or its pages should
+say or suggest that the RATP has approved it. What a release needs, as far as this page can tell:
 
-- **The RATP's agreement** to what the game takes from it: the names and numbers of the lines, their
-  colours, the names of the stations, and a train that is recognisably the MP 89. If the agreement extends
-  to the logo, the typeface or the announcements, they can come in then.
 - **The credits the data asks for, where a player can read them.** Done: OpenStreetMap's data is under the
   ODbL, which asks for "© OpenStreetMap contributors" and keeps the data files derived from it under that
   licence; Île-de-France Mobilités and the IGN publish under the Licence Ouverte 2.0, which asks for the
