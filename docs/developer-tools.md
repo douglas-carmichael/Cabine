@@ -853,7 +853,7 @@ to press: the train takes itself again when the operator lets the brake off.) Se
 run at once against one control centre, on the same line; give each a `--seed` of its own, since the
 cab's identity is made from it as well as the number of its set.
 
-The control centre to run it against is cabinePCC, from its own repository: the app, or one of its two
+The control centre to run it against is cabinePCC, from [its own repository](https://github.com/douglas-carmichael/cabinePCC): the app, or one of its two
 windowless forms. With the engine's daemon, which keeps the lines of the repository's `Lines/` folder and
 is put on one of them:
 

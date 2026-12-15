@@ -23,8 +23,13 @@ the RATP's authorisation, which has still to be obtained
 - English and French
 - How it works, module by module: [docs/](docs/README.md)
 - The data of the real lines and its licences: [CREDITS.md](CREDITS.md)
+- Its control centre, for PCC mode, is a separate app with its own repository: [cabinePCC](https://github.com/douglas-carmichael/cabinePCC)
 
 ## Run it
+
+```sh
+git clone https://github.com/douglas-carmichael/Cabine
+```
 
 Open `Cabine.xcodeproj` in Xcode 27 and press **Run** (the scheme runs the optimised Release build).
 
@@ -108,7 +113,7 @@ nothing of its load is shed, wait for its air, test its brakes and its vigilance
 centre and open the doors, each step told as you come to it.
 
 As it comes, the game is its own control centre. In **PCC mode** (Settings ▸ General) it takes its line, the
-other trains of that line and its movement authority from a real one on the network: cabinePCC, a control
+other trains of that line and its movement authority from a real one on the network: [cabinePCC](https://github.com/douglas-carmichael/cabinePCC), a control
 room of its own for Cabine cabs, with a windowless form for a machine without a screen. Start it, give
 Cabine its address (`127.0.0.1` when it is on the same Mac), and start a service. It keeps the lines and
 hands the game the one it is running, so the line is no longer yours to choose. It drives the automatic

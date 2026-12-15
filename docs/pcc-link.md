@@ -436,7 +436,7 @@ spoken or written, in the reader's language (`Session.hear`, `PCCLink.Word.gist`
 
 As it comes, the game is its own control centre. In PCC mode it is one cab among others on a line that a
 real control centre runs: another program, on this Mac or on the network, which the game dials. That program
-is cabinePCC, an app of its own in its own repository: the retro control room and the DCL terminal of
+is cabinePCC, an app of its own in [its own repository](https://github.com/douglas-carmichael/cabinePCC): the retro control room and the DCL terminal of
 metroSystem, turned to running and watching Cabine cabs, with a windowless form for a machine that has no
 screen. Anything else that speaks the same wire would do. It is then the simulation behind every Cabine
 connected to it:
@@ -467,7 +467,7 @@ may reach the local network, and says why in the words of `InfoPlist.xcstrings`.
 
 ### The wire
 
-The wire is the PCC's, which is its server: it is specified in `docs/cabine-link.md` of cabinePCC's
+The wire is the PCC's, which is its server: it is specified in [`docs/cabine-link.md`](https://github.com/douglas-carmichael/cabinePCC/blob/main/docs/cabine-link.md) of cabinePCC's
 repository, protocol version 1. The PCC listens on TCP port 5289 and each cab dials it; every message is
 one JSON object on a line, with a `type`. [`Sim/PCCWire.swift`](../Cabine/Sim/PCCWire.swift) has the
 messages as the cab sends and reads them, and [`Sim/CentreClient.swift`](../Cabine/Sim/CentreClient.swift)
