@@ -107,8 +107,8 @@ logo, no typeface, no recorded announcement.
 
 ### Before a release
 
-Cabine is to be released with the RATP's authorisation. That has still to be asked for and obtained: until
-it is, the paragraph above is the rule, and nothing in the game or its pages should say or suggest that the
+Cabine's source is public, but a built release of the app is to come only with the RATP's authorisation.
+That has still to be asked for and obtained: until it is, the paragraph above is the rule, and nothing in the game or its pages should say or suggest that the
 RATP has approved it. What a release needs, as far as this page can tell:
 
 - **The RATP's agreement** to what the game takes from it: the names and numbers of the lines, their

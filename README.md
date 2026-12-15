@@ -12,10 +12,11 @@ Cabine is an original game. It is inspired by the genre of browser metro simulat
 Driver, but shares no name, data, artwork, sounds or code with any of them. Ligne 21, the livery, the posters
 and the signage are invented. The real lines are built from open data (OpenStreetMap, Île-de-France Mobilités
 and IGN: see [The lines](#the-lines)), and the train's systems are modelled on a real one, the RATP's MP 89 CC
-(see [The train](#the-train)). Cabine is not an RATP product. As it stands it has no agreement with the RATP
-and uses nothing of its but the names and numbers of its lines and stations; it is to be released only with
-the RATP's authorisation, which has still to be obtained
-([Lines](docs/lines.md#before-a-release)).
+(see [The train](#the-train)). Cabine is not an RATP product, and the RATP has not approved it. As it stands
+it has no agreement with the RATP and uses nothing of its but the names and numbers of its lines and
+stations. The source is public; a built release of the app is to come only with the RATP's authorisation,
+which has still to be obtained ([Lines](docs/lines.md#before-a-release)). The data's credits and licences
+are in [CREDITS.md](CREDITS.md).
 
 - Swift 6 · SwiftUI app shell · Metal renderer · macOS 27
 - No art, model or sound assets: geometry, textures, signage, dial faces and audio are all generated in code.
