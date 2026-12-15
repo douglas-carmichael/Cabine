@@ -124,8 +124,9 @@ struct CabArt {
     }
 
     /// Row of lamp lenses: black legends on white, tinted by each lamp's own emissive colour.
-    func annunciatorStrip(_ legends: [String]) -> TextureID {
-        let cell = 256, height = 112
+    /// - Parameter cellAspect: width over height of one lens, so that its legend is drawn in proportion.
+    func annunciatorStrip(_ legends: [String], cellAspect: Float) -> TextureID {
+        let height = 112, cell = Int((Float(height) * cellAspect).rounded())
         return register(textures.make(width: cell * legends.count, height: height, label: "annunciator") { c in
             c.fill(Canvas.gray(1))
             let font = Canvas.font(CabArt.condensed, 62)

@@ -649,11 +649,21 @@ on 0 in ordinary service, which is what the check-list has the driver see to. `G
 It works from the moment the train is awake, in service or not; a train that is asleep has nothing to shed.
 `Game.stepSimulation` reads it into `DriverInput.loadShedding` at every step, and `updateSystems` passes it
 to the technical model, which says in `TrainSystems.shedding` whether the load is shed. When that changes
-the driver is told, since nothing of it can be seen from the cab: "Load shedding on: the saloons are on
-emergency lighting, with their ventilation and the cab's air conditioning stopped", as a warning, and "Load
-shedding off: the train carries its full load again". The journal has DÉLESTAGE EN SERVICE and DÉLESTAGE
-HORS SERVICE. For as long as the load is shed the RAME and ÉLEC pages say DÉLESTAGE in their title bands,
-and the service display's message line says DÉLESTAGE EN SERVICE when it has nothing else to say.
+the driver is told: "Load shedding on: the saloons are on emergency lighting, with their ventilation and
+the cab's air conditioning stopped", as a warning, and "Load shedding off: the train carries its full load
+again". The journal has DÉLESTAGE EN SERVICE and DÉLESTAGE HORS SERVICE.
+
+For as long as the load is shed it shows in the cab (`Game.syncCabFromSession` sets `Cab.shed` and the
+lamp from `TrainSystems.shedding`, so a train that is asleep shows nothing of it):
+
+- the amber DÉLESTAGE lamp is lit, beside HT on the strip of lamps over the instruments
+  (`CabLamp.shedding`);
+- the cab's own lighting is down to its emergency level, as the saloons' is. The ceiling lamp, if it is
+  on, burns at a third (`Cab.ceilingLampLevel`, `Cab.emergencyLighting`); the instrument lighting burns no
+  brighter than dim, wherever PUPITRE stands (`Cab.deskLighting`); and the three displays are at their
+  lowest backlight (`Cab.screenLevel`). Back on 0 everything burns again as its switch has it;
+- the RAME and ÉLEC pages say DÉLESTAGE in their title bands, and the service display's message line says
+  DÉLESTAGE EN SERVICE when it has nothing else to say.
 
 Nothing is scored for it, and nothing in the game takes the line voltage from a train in service: what it
 spares the batteries shows only in a train that is being put into service, between waking it and closing
@@ -723,7 +733,8 @@ The other penalties apply on every level.
 
 ## What the desk shows
 
-`Game.syncCabFromSession` drives the lamps (flashing ones at 0.7 s): HT lit; PORTES while the doors are not
+`Game.syncCabFromSession` drives the lamps (flashing ones at 0.7 s): HT lit; DÉLESTAGE while the low-voltage
+load is shed ([Load shedding](#load-shedding)); PORTES while the doors are not
 closed; FREIN above 0.25 bar in the leading car's brake cylinders; FU during any emergency application; VIGILANCE
 and SURVITESSE flashing during their alarms, SURVITESSE also while the driver is over the warning curve to
 the end of the movement authority; PA while automatic driving has the train; DÉPART with `departureReady`.

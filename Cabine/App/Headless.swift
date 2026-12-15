@@ -1592,7 +1592,16 @@ enum Headless {
         expect(stabled.systems.shedding && zip(lit, spared).allSatisfy { abs($1 - $0 - lamps) < 0.1 }
                && spared.allSatisfy { abs($0 + TrainSystems.shedBatteryCurrent + 4.4) < 0.1 },
                "awake on its batteries, a train with its load shed must spare them what the full lighting takes: \(lit.map { String(format: "%.1f", $0) }) A, then \(spared.map { String(format: "%.1f", $0) }) A")
-        print(failures == 0 ? String(format: "  load shedding ok: %.1f kW less at 72 V and %.1f kW less from the line in service, the saloons unventilated and %.1f °C warmer after five minutes full; %.0f A a battery off the line, where the full lighting takes %.0f A",
+        // The cab's lamp is lighting too: lit, it takes a third of what it takes in full while the load is shed.
+        hands.cabLight = true
+        wake(1)
+        let dimmed = stabled.systems.batteries.map(\.current)
+        hands.loadShedding = false
+        wake(1)
+        let bright = stabled.systems.batteries.map(\.current)
+        expect(zip(spared, dimmed).allSatisfy { abs($0 - $1 - 0.8 / 3) < 0.01 } && zip(lit, bright).allSatisfy { abs($0 - $1 - 0.8) < 0.01 },
+               "the cab's lamp must take a third of its current with the load shed: \(String(format: "%.2f", spared[0] - dimmed[0])) A shed, \(String(format: "%.2f", lit[0] - bright[0])) A in full")
+        print(failures == 0 ? String(format: "  load shedding ok: %.1f kW less at 72 V and %.1f kW less from the line in service, the saloons unventilated and %.1f °C warmer after five minutes full; %.0f A a battery off the line, where the full lighting takes %.0f A; the cab's lamp at a third",
                                      saved / 1000, relieved / 1000, warmer, -spared[0], -lit[0])
               : "  load shedding: \(failures) failed")
         return failures
@@ -1731,6 +1740,7 @@ enum Headless {
         expect(!cab.loadShedding, "the train must be found with DÉLESTAGE on 0")
         press(.toggleLoadShedding)
         expect(cab.loadShedding && game.session.systems.shedding, "the key of DÉLESTAGE must turn it to 1 and shed the load")
+        expect(cab.lampLevels[CabLamp.shedding.rawValue] == 1 && cab.shed, "awake on its batteries with its load shed, the train must light its DÉLESTAGE lamp")
         press(.closeBreakers)
         run(Session.sheddingCheck + 2)
         expect(game.session.preparation == .loadShedding && cab.display.preparationNote == "SUR 1 · REMETTRE SUR 0",
@@ -1759,16 +1769,32 @@ enum Headless {
             expect(false, "the service switch must be somewhere in front of the driver")
         }
         // DÉLESTAGE in service, by a click on its knob: the load is shed, and taken up again by another.
+        // It shows in the cab: the DÉLESTAGE lamp is lit, and the cab's own lighting, here with its lamp on
+        // and its desk lighting on bright, is down to its emergency level; back on 0 it is all as it was.
+        let lighting = (lamp: cab.cabLight, desk: cab.panelLight)
+        defer { (cab.cabLight, cab.panelLight) = lighting }
+        cab.cabLight = true
+        cab.panelLight = 2
+        run(0.1)
+        let full = (lamp: cab.lampColor, screens: cab.screenLevel)
+        expect(cab.lampLevels[CabLamp.shedding.rawValue] == 0 && !cab.shed && cab.deskLighting == 2 && cab.ceilingLampLevel == 1,
+               "with DÉLESTAGE on 0 its lamp must be out and the cab's lighting in full")
         if let at = game.viewPosition(of: .loadShedding, aspect: aspect) {
             game.pointerDown(ndc: at, aspect: aspect)
             game.pointerUp()
             run(0.3)
             expect(cab.hovered == .loadShedding && cab.loadShedding && game.session.systems.shedding,
                    "a click on DÉLESTAGE must turn it to 1 and shed the load (the pointer is on \(String(describing: cab.hovered)))")
+            expect(cab.lampLevels[CabLamp.shedding.rawValue] == 1 && cab.shed, "with the load shed the DÉLESTAGE lamp must be lit")
+            expect(cab.ceilingLampLevel == Cab.emergencyLighting && cab.deskLighting == 1 && cab.screenLevel < full.screens
+                   && simd_length(cab.lampColor) < simd_length(full.lamp) * 0.5,
+                   "with the load shed the cab's lamp must be at its emergency third, its desk lighting no brighter than dim and its displays at their lowest: lamp \(cab.ceilingLampLevel), desk \(cab.deskLighting), displays \(cab.screenLevel) from \(full.screens)")
             game.pointerDown(ndc: at, aspect: aspect)
             game.pointerUp()
             run(0.3)
             expect(!cab.loadShedding && !game.session.systems.shedding, "a second click on DÉLESTAGE must turn it back to 0")
+            expect(cab.lampLevels[CabLamp.shedding.rawValue] == 0 && !cab.shed && cab.lampColor == full.lamp && cab.screenLevel == full.screens,
+                   "with DÉLESTAGE back on 0 its lamp must go out and the cab's lighting come back in full")
             game.pointerMoved(ndc: nil, aspect: aspect)
         } else {
             expect(false, "DÉLESTAGE must be somewhere in front of the driver")
@@ -1791,7 +1817,7 @@ enum Headless {
         press(.radioAcknowledge)
         run(0.2)
         expect(game.session.link.unacknowledged == 0, "ACQUIT must acknowledge it")
-        print(failures == 0 ? "  desk ok: dark when stabled, started by the service switch, in service by its check-list; DÉLESTAGE sheds the load and holds the check-list; APPEL and ACQUIT answer" : "  desk: \(failures) failed")
+        print(failures == 0 ? "  desk ok: dark when stabled, started by the service switch, in service by its check-list; DÉLESTAGE sheds the load, lights its lamp, dims the cab and holds the check-list; APPEL and ACQUIT answer" : "  desk: \(failures) failed")
         return failures
     }
 

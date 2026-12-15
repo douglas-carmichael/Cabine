@@ -193,6 +193,11 @@ final class Cab {
     /// The rame's link to the control centre, for the page that shows it.
     var link: PCCLink?
 
+    /// True while the low-voltage load is shed (DÉLESTAGE on 1 in a train that is awake). The cab's own
+    /// lighting then burns at its emergency level, as the saloons' does: the ceiling lamp at a third, the
+    /// instrument lighting no brighter than dim, the displays at their lowest.
+    var shed = false
+
     var hovered: CabControlID?
     /// 0 in a dark tunnel … 1 in a brightly lit station; lamps and displays are driven harder in bright surroundings.
     var ambientLevel: Float = 0
@@ -448,21 +453,38 @@ final class Cab {
             let color = Cab.buttonColors[id] ?? Vec3(1, 1, 1)
             library.setEmissive(material, color * ((buttonLevels[id] ?? 0) * (1.3 + 2.6 * ambientLevel)))
         }
-        let panel: Float = panelLight == 0 ? 0 : (panelLight == 1 ? 0.045 : 0.13)
+        let lit = deskLighting
+        let panel: Float = lit == 0 ? 0 : (lit == 1 ? 0.045 : 0.13)
         let warm = lightTint(3300, strength: 0.7)
         library.setEmissive(m.dialFace, warm * panel)
         library.setEmissive(m.needleWhite, warm * panel * 1.3)
         library.setEmissive(m.needleRed, Vec3(1, 0.22, 0.08) * panel * 1.6)
-        library.setEmissive(m.domeLamp, cabLight ? lightTint(4000) * 9 : .zero)
-        let screenLevel: Float = panelLight == 0 ? 0.35 : (panelLight == 1 ? 0.6 : 0.95)
+        library.setEmissive(m.domeLamp, cabLight ? lightTint(4000) * (9 * ceilingLampLevel) : .zero)
         library.setEmissive(m.screen, Vec3(repeating: screenLevel * (1 + 2.2 * ambientLevel)))
+    }
+
+    /// What the cab's lighting is brought down to while the low-voltage load is shed.
+    static let emergencyLighting: Float = 1.0 / 3
+
+    /// The setting the instrument lighting burns at: where PUPITRE stands, and no brighter than dim while
+    /// the load is shed.
+    var deskLighting: Int { shed ? min(panelLight, 1) : panelLight }
+
+    /// How hard the ceiling lamp burns when it is on: in full, or at its emergency third with the load shed.
+    var ceilingLampLevel: Float { shed ? Cab.emergencyLighting : 1 }
+
+    /// The backlight of the displays, which follows PUPITRE, and is at its lowest while the load is shed.
+    var screenLevel: Float {
+        if shed { return 0.35 }
+        return panelLight == 0 ? 0.35 : (panelLight == 1 ? 0.6 : 0.95)
     }
 
     /// Intensity of the shadow-casting ceiling lamp (plus a faint desk wash from the instrument lighting).
     var lampColor: Vec3 {
         var c = Vec3.zero
-        if cabLight { c += lightTint(4000) * 14 }
-        if panelLight > 0 { c += lightTint(3300, strength: 0.7) * (panelLight == 1 ? 1.5 : 3.4) }
+        if cabLight { c += lightTint(4000) * (14 * ceilingLampLevel) }
+        let lit = deskLighting
+        if lit > 0 { c += lightTint(3300, strength: 0.7) * (lit == 1 ? 1.5 : 3.4) }
         return c
     }
 

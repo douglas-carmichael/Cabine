@@ -384,8 +384,8 @@ struct TrainSystems: Sendable {
     private(set) var cabTemperature = 22.4
     private(set) var cabCooling = false
     /// True while the low-voltage load is shed (DÉLESTAGE): the saloons are on their emergency lighting,
-    /// their ventilation and the cab's air conditioning are stopped. A train that is asleep has nothing
-    /// to shed, wherever its switch stands.
+    /// and so is the cab's lamp; their ventilation and the cab's air conditioning are stopped. A train
+    /// that is asleep has nothing to shed, wherever its switch stands.
     private(set) var shedding = false
     private(set) var motion = Motion()
     private(set) var energy = Energy()
@@ -939,14 +939,16 @@ struct TrainSystems: Sendable {
         for door in rightDoors { doorCurrent += door.current }
         dc += doorCurrent * Rame.batteryVoltage
         if x.headlights { dc += 320 }
-        if x.cabLight { dc += 60 }
+        // The cab's ceiling lamp is lighting too: at its emergency third with the load shed.
+        let cabLamp = shedding ? 1.0 / 3 : 1.0
+        if x.cabLight { dc += 60 * cabLamp }
 
         auxiliaryPower = 0
         guard x.power == .live else {
             // Off the line: the converters carry nothing, and the batteries feed what is awake. That is the
             // control electronics and the lighting, which is why the load is shed when they have to last.
             let lit = Double(Rame.cars.count) * (lighting - TrainSystems.emergencyLighting) / Double(batteries.count) / Rame.batteryVoltage
-            let drain = x.power == .asleep ? 3.0 : TrainSystems.shedBatteryCurrent + lit + (x.headlights ? 4.4 : 0) + (x.cabLight ? 0.8 : 0)
+            let drain = x.power == .asleep ? 3.0 : TrainSystems.shedBatteryCurrent + lit + (x.headlights ? 4.4 : 0) + (x.cabLight ? 0.8 * cabLamp : 0)
             for i in converters.indices {
                 converters[i].acLoad = 0
                 converters[i].dcLoad = 0

@@ -7121,12 +7121,12 @@
         }
       }
     },
-    "The DÉLESTAGE switch (X) sheds the low-voltage load when the batteries have to last, as they would if the train were long without its line voltage. On 1 the saloons keep only their emergency lighting, their ventilation and the cab's air conditioning stop, and the batteries give a little over half of what they otherwise would. It belongs on 0 in ordinary service, which is what the check-list has you see to; the displays say DÉLESTAGE for as long as it is on 1.": {
+    "The DÉLESTAGE switch (X) sheds the low-voltage load when the batteries have to last, as they would if the train were long without its line voltage. On 1 the saloons keep only their emergency lighting, their ventilation and the cab's air conditioning stop, and the batteries give a little over half of what they otherwise would. It shows in the cab for as long as it is on 1: the DÉLESTAGE lamp is lit, the cab's own lamp and desk lighting are down to their emergency level, and the displays say DÉLESTAGE. It belongs on 0 in ordinary service, which is what the check-list has you see to.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le commutateur DÉLESTAGE (X) déleste la basse tension quand les batteries doivent durer, comme ce serait le cas si la rame restait longtemps sans tension de ligne. Sur 1, les voitures ne gardent que leur éclairage de secours, leur ventilation et la climatisation de la cabine s’arrêtent, et les batteries débitent un peu plus de la moitié de ce qu’elles débiteraient autrement. Sa place est sur 0 en service normal, ce que la liste de préparation vous fait vérifier ; les écrans indiquent DÉLESTAGE tant qu’il est sur 1."
+            "value": "Le commutateur DÉLESTAGE (X) déleste la basse tension quand les batteries doivent durer, comme ce serait le cas si la rame restait longtemps sans tension de ligne. Sur 1, les voitures ne gardent que leur éclairage de secours, leur ventilation et la climatisation de la cabine s’arrêtent, et les batteries débitent un peu plus de la moitié de ce qu’elles débiteraient autrement. Cela se voit en cabine tant qu’il est sur 1 : le voyant DÉLESTAGE est allumé, le plafonnier et l’éclairage du pupitre sont à leur niveau de secours, et les écrans indiquent DÉLESTAGE. Sa place est sur 0 en service normal, ce que la liste de préparation vous fait vérifier."
           }
         }
       }

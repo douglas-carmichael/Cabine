@@ -118,7 +118,7 @@ more than 30 frames a second behind the panels. A frame does this, in order:
    - moves the people on the platforms and in the other trains (`Crowd.update`), with a time step of zero
      while the game is paused: they hold still, but they are there;
    - updates the sway springs and the glance into curves (`updateCameraMotion`);
-   - pushes the session into the cab (`syncCabFromSession`): the four needles, the eight annunciator lamps,
+   - pushes the session into the cab (`syncCabFromSession`): the four needles, the nine annunciator lamps,
      the button illumination (flashing when a button is wanted), the `CabDash.Data` of the instrument
      display, the `CabDisplayData` for the two page displays, the link to the control centre for its
      pages, and the number of the leading car for its plate;

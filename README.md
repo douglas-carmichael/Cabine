@@ -215,7 +215,7 @@ simulated inside the game, unless PCC mode is on ([The link to the control centr
 - **Cab**: shell, glazing and wrap-around desk; an 11-position controller, illuminated push buttons, selector
   switches, emergency stop; an instrument display with the speed and the limit on its scale, the two brake
   pressures, the traction current and the line voltage, or in its place (Settings ▸ General) a speedometer,
-  duplex brake gauge and ammeter with sprung needles; eight annunciator lamps; two live displays with page
+  duplex brake gauge and ammeter with sprung needles; nine annunciator lamps; two live displays with page
   keys: nine technical pages (doors, the rame at a glance, the forces on it, traction, braking, air, supply,
   tyres, passengers) and nine service pages (next stop and what lies before it, the profile of the line
   ahead, the whole line with its trains and timetable, energy, the figures of the service, journal, the link

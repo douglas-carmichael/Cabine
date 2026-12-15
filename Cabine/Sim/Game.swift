@@ -945,6 +945,10 @@ final class Game {
             }
         }
         cab.lampLevels[CabLamp.lineVoltage.rawValue] = 1
+        // The load shed shows in the cab: its lamp is lit, and the cab's own lighting is down to its
+        // emergency level with the saloons' (`Cab.shed`).
+        cab.lampLevels[CabLamp.shedding.rawValue] = s.systems.shedding ? 1 : 0
+        cab.shed = s.systems.shedding
         cab.lampLevels[CabLamp.doors.rawValue] = s.doors.isClosed ? 0 : 1
         cab.lampLevels[CabLamp.brake.rawValue] = s.brakeCylinder > 0.25 ? 1 : 0
         cab.lampLevels[CabLamp.emergency.rawValue] = (s.emergencyActive || driverEmergency) ? 1 : 0

@@ -334,12 +334,14 @@ line ([train-systems.md](train-systems.md#load-shedding)). It prints `LOAD SHEDD
 - a train that is asleep sheds anything with its switch on 1: `shedding` must stay false, the journal
   empty of it, and each battery at its 3 A;
 - awake with its breakers open, a train does not spare each battery what the two thirds of the lighting
-  take when the load is shed, or the batteries then give anything but 38 A and the 4.4 A of the headlights.
+  take when the load is shed, or the batteries then give anything but 38 A and the 4.4 A of the headlights;
+- the cab's lamp, lit, does not take a third of its 0.8 A from each battery while the load is shed, and the
+  whole of it once the load is carried again.
 
 Otherwise it prints what was shed:
 
 ```
-  load shedding ok: 4.3 kW less at 72 V and 17.8 kW less from the line in service, the saloons unventilated and 0.7 °C warmer after five minutes full; 42 A a battery off the line, where the full lighting takes 72 A
+  load shedding ok: 4.3 kW less at 72 V and 17.8 kW less from the line in service, the saloons unventilated and 0.7 °C warmer after five minutes full; 42 A a battery off the line, where the full lighting takes 72 A; the cab's lamp at a third
 ```
 
 ### 7. The radio
@@ -445,22 +447,26 @@ radio buttons. It prints `DESK FAILED: <rule>` if:
 - the service switch does not start the displays and light every lamp as a test;
 - once the computers are up the technical display does not show the check-list at its third step, or the HT
   lamp is lit before the breakers are closed;
-- the train is not found with DÉLESTAGE on 0; its key does not turn it to 1 and shed the load; with it on
-  1 the check-list does not wait at its fourth step and say SUR 1 · REMETTRE SUR 0; or the key does not
-  turn it back and pass the check;
+- the train is not found with DÉLESTAGE on 0; its key does not turn it to 1 and shed the load, or the
+  DÉLESTAGE lamp is not lit then; with it on 1 the check-list does not wait at its fourth step and say
+  SUR 1 · REMETTRE SUR 0; or the key does not turn it back and pass the check;
 - worked through its steps from the desk (by the game itself, `Game.demonstratesPreparation`), the train is
   not in service within 150 s with its displays as usual and HT lit;
 - the service switch of the train in service can be turned off, by its key, by a click on the knob or by
   the scroll wheel over it;
 - in service, a click on DÉLESTAGE does not turn it to 1 and shed the load, or a second click does not turn
   it back;
+- with the load shed the DÉLESTAGE lamp is not lit, or the cab's own lighting (here its lamp on and PUPITRE
+  on 2) is not down to its emergency level: the lamp at a third, the instrument lighting no brighter than
+  dim, the displays at their lowest; or with DÉLESTAGE back on 0 the lamp is not out and the lighting not
+  as it was ([operations.md](operations.md#load-shedding));
 - APPEL does not call the control centre and light, a written instruction does not flash ACQUIT, or ACQUIT
   does not acknowledge it.
 
 Otherwise it prints:
 
 ```
-  desk ok: dark when stabled, started by the service switch, in service by its check-list; DÉLESTAGE sheds the load and holds the check-list; APPEL and ACQUIT answer
+  desk ok: dark when stabled, started by the service switch, in service by its check-list; DÉLESTAGE sheds the load, lights its lamp, dims the cab and holds the check-list; APPEL and ACQUIT answer
 ```
 
 ### 13. The crowd
@@ -724,7 +730,7 @@ dark with their crosses, and CBTC with the movement authority on its displays
 | `--pax` | count | | Passengers aboard, 0 to 560, shared between the cars by their places |
 | `--panel` | 0, 1, 2 | 1 | Instrument lighting: off, dim, bright |
 | `--cab-light` | | | Ceiling lamp on |
-| `--shed` | | | DÉLESTAGE on 1: the low-voltage load is shed from the first frame rendered ([train-systems.md](train-systems.md#load-shedding)) |
+| `--shed` | | | DÉLESTAGE on 1: the low-voltage load is shed from the first frame rendered ([train-systems.md](train-systems.md#load-shedding)), with its lamp lit and the cab's lighting at its emergency level ([operations.md](operations.md#load-shedding)) |
 | `--no-headlights` | | | Headlights off |
 
 ## Page dump

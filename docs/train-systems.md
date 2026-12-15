@@ -204,7 +204,7 @@ depend on it, the auxiliaries and the compressors:
 | `Power` | When | The auxiliaries | The compressors |
 | --- | --- | --- | --- |
 | `asleep` | Stabled, until the service switch is turned | The converters carry nothing and draw nothing; each battery gives 3 A | Stopped |
-| `battery` | Awake, with the line breakers open | The converters carry nothing and draw nothing; each battery gives 68 A, or 38 A with the load shed ([Load shedding](#load-shedding)), 4.4 A more with the headlights on and 0.8 A more with the cab light | Stopped |
+| `battery` | Awake, with the line breakers open | The converters carry nothing and draw nothing; each battery gives 68 A, or 38 A with the load shed ([Load shedding](#load-shedding)), 4.4 A more with the headlights on and 0.8 A more with the cab light, or a third of that with the load shed | Stopped |
 | `live` | The breakers closed; any train in service | As in [Auxiliaries](#auxiliaries) | As in [Air](#air) |
 
 `Input.parked` is true until the train is in service. A stabled train stands on its parking brake, which
@@ -355,7 +355,8 @@ last when they are all the train has. `step` notes it in `shedding`, with a jour
 changes, and three things follow for as long as it lasts:
 
 - the lighting of every saloon is down to its emergency third, 1.3 kW ÷ 3 a car (`emergencyLighting`), which
-  takes 4.3 kW off the 72 V load of the five cars;
+  takes 4.3 kW off the 72 V load of the five cars; the cab's ceiling lamp, when it is on, burns at a third
+  too, 20 W for 60 ([what shows of it in the cab](operations.md#load-shedding));
 - the ventilation of every saloon is stopped, and so is the cab's air conditioning: with the fans on low
   that is 5.5 kW less at 400 V, on high 12 kW, and 2.6 kW more when the cab was being cooled;
 - a saloon without its fans exchanges heat with the tunnel at 450 W/K (`stillExchange`), through its vents,

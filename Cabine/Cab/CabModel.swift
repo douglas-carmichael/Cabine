@@ -90,11 +90,14 @@ enum CabNeedle: Int, CaseIterable {
 }
 
 enum CabLamp: Int, CaseIterable {
-    case lineVoltage, doors, brake, emergency, vigilance, overspeed, autopilot, departure
+    /// In the order they stand in on the strip, left to right. DÉLESTAGE is beside HT: both speak of what
+    /// the train has to run on.
+    case lineVoltage, shedding, doors, brake, emergency, vigilance, overspeed, autopilot, departure
 
     var legend: String {
         switch self {
         case .lineVoltage: "HT"
+        case .shedding: "DÉLESTAGE"
         case .doors: "PORTES"
         case .brake: "FREIN"
         case .emergency: "FU"
@@ -108,7 +111,7 @@ enum CabLamp: Int, CaseIterable {
     var color: Vec3 {
         switch self {
         case .lineVoltage: Vec3(1.0, 0.95, 0.85)
-        case .doors, .brake: Vec3(1.0, 0.55, 0.06)
+        case .shedding, .doors, .brake: Vec3(1.0, 0.55, 0.06)
         case .emergency, .vigilance, .overspeed: Vec3(1.0, 0.06, 0.03)
         case .autopilot: Vec3(0.15, 0.45, 1.0)
         case .departure: Vec3(0.12, 1.0, 0.25)
@@ -583,10 +586,11 @@ final class CabBuilder {
 
     private func buildAnnunciator() {
         let lamps = CabLamp.allCases
-        let texture = art.annunciatorStrip(lamps.map(\.legend))
         let frame = CabFrame.face(0) * Mat4.translation(0, 0.082, 0)
-        let cellW: Float = 0.052, cellH: Float = 0.0225, gap: Float = 0.004
-        let total = Float(lamps.count) * cellW + Float(lamps.count - 1) * gap
+        // The strip is as wide as the instrument display under it, however many lamps share it.
+        let total: Float = 0.444, cellH: Float = 0.0225, gap: Float = 0.004
+        let cellW = (total - Float(lamps.count - 1) * gap) / Float(lamps.count)
+        let texture = art.annunciatorStrip(lamps.map(\.legend), cellAspect: cellW / cellH)
         mb.material = m.satinBlack
         mb.transformed(frame) {
             mb.extrude(MeshBuilder.roundedRect(width: total + 0.016, height: cellH + 0.012, radius: 0.004), height: 0.005, bevel: 0.001)
