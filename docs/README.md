@@ -257,8 +257,12 @@ opens the app through LaunchServices and photographs the window from outside, an
 here were last taken:
 
 ```sh
-Tools/window_shot.sh $OUT/window-start.png 4 largest --ui-phase title --ui-delay 9 -line 21 -masterVolume 0
-Tools/window_shot.sh $OUT/window-driving.png 4 largest --ui-phase driving --ui-delay 9 -line 21 -masterVolume 0
+Tools/window_shot.sh $OUT/window-start.png 4 largest --ui-phase title --ui-delay 9 -line 21 -masterVolume 0 -controlCentre NO
+Tools/window_shot.sh $OUT/window-driving.png 4 largest --ui-phase driving --ui-delay 9 -line 21 -masterVolume 0 -controlCentre NO
 Tools/window_shot.sh $OUT/systems-window.png 3 smallest --ui-phase systems --ui-section traction --ui-delay 8 \
-     -line 21 -masterVolume 0
+     -line 21 -masterVolume 0 -controlCentre NO
 ```
+
+`-controlCentre NO` keeps PCC mode off for that launch alone, as the other two hold theirs: without it, a
+Mac whose Cabine is in PCC mode would put the picture's train on its control centre's line as its own cab.
+The PNGs are made JPEGs 1600 pixels wide (`sips -s format jpeg -s formatOptions 85 --resampleWidth 1600`).
