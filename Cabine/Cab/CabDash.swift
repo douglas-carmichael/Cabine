@@ -79,7 +79,10 @@ enum CabDash {
     private static func number(_ value: Float, _ places: Int = 0, signed: Bool = false) -> String {
         let nothing = abs(value) < 0.5 * pow(10, -Float(places))
         let format = signed && !nothing ? "%+.\(places)f" : "%.\(places)f"
-        return String(format: format, nothing ? 0 : value).replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: "-", with: "−")
+        // The zero is a Double like the figure: left to itself it would be an Int, which is no argument
+        // for %f, and Foundation says so in the log every time.
+        let shown: Double = nothing ? 0 : Double(value)
+        return String(format: format, shown).replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: "-", with: "−")
     }
 
     // MARK: Drawing

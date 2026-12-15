@@ -283,7 +283,10 @@ enum CabPages {
         // A figure that rounds to nothing carries no sign.
         let nothing = abs(value) < 0.5 * pow(10, -Double(places))
         let format = signed && !nothing ? "%+.\(places)f" : "%.\(places)f"
-        return String(format: format, nothing ? 0 : value).replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: "-", with: "−")
+        // The zero is a Double like the figure: left to itself it would be an Int, which is no argument
+        // for %f, and Foundation says so in the log every time.
+        let shown: Double = nothing ? 0 : value
+        return String(format: format, shown).replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: "-", with: "−")
     }
 
     /// Whole number with thin groups of three: 212 044.
